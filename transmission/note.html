@@ -1,0 +1,270 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>トランスミッション学習ノート</title>
+<style>
+:root{--bg:#fbfaf7;--fg:#1f2328;--muted:#5b6470;--line:#d9d5cc;--acc:#1f5fa8;--acc2:#b8561d;--box:#f1eee7;--eq:#eef3fa}
+@media (prefers-color-scheme:dark){:root{--bg:#17191c;--fg:#e6e6e3;--muted:#a3a9b1;--line:#3a3d42;--acc:#79aef0;--acc2:#f0a06b;--box:#212328;--eq:#1d2633}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.8 "Yu Gothic UI","Meiryo",sans-serif}
+.wrap{max-width:920px;margin:0 auto;padding:24px 20px 80px}
+h1{font-size:1.9em;margin:.2em 0 .1em}
+h2{font-size:1.4em;margin:2.2em 0 .6em;padding-bottom:.2em;border-bottom:2px solid var(--acc)}
+h3{font-size:1.12em;margin:1.6em 0 .4em;color:var(--acc)}
+.lead{color:var(--muted)}
+nav{background:var(--box);border:1px solid var(--line);border-radius:8px;padding:12px 18px;margin:20px 0}
+nav ol{margin:0;padding-left:1.4em;columns:2}
+nav a{color:var(--acc);text-decoration:none}
+.eq{background:var(--eq);border-left:4px solid var(--acc);padding:10px 16px;margin:12px 0;font-family:"Cambria Math","Cambria","Times New Roman",serif;font-size:1.12em;overflow-x:auto;white-space:nowrap}
+.eq .c{font-family:"Yu Gothic UI",sans-serif;font-size:.8em;color:var(--muted);margin-left:1.2em}
+.var{font-size:.92em;color:var(--muted);margin:-4px 0 12px 4px}
+.ex{background:var(--box);border:1px solid var(--line);border-left:4px solid var(--acc2);border-radius:6px;padding:10px 16px;margin:14px 0}
+.ex b.t{color:var(--acc2)}
+table{border-collapse:collapse;width:100%;margin:10px 0;font-size:.95em}
+th,td{border:1px solid var(--line);padding:6px 10px;text-align:left;vertical-align:top}
+th{background:var(--box)}
+.tbl{overflow-x:auto}
+figure{margin:16px 0;text-align:center}
+figure svg{max-width:100%;height:auto}
+figcaption{font-size:.9em;color:var(--muted)}
+svg text{fill:var(--fg);font-family:"Yu Gothic UI",sans-serif}
+.s{stroke:var(--fg);fill:none;stroke-width:2}
+.f1{fill:var(--acc);opacity:.25;stroke:var(--acc);stroke-width:2}
+.f2{fill:var(--acc2);opacity:.25;stroke:var(--acc2);stroke-width:2}
+.calc{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px;background:var(--box);padding:14px;border-radius:8px;border:1px solid var(--line)}
+.calc label{font-size:.9em;color:var(--muted);display:block}
+.calc input{width:100%;padding:5px 8px;font-size:1em;border:1px solid var(--line);border-radius:4px;background:var(--bg);color:var(--fg)}
+#out{margin-top:10px}
+#out td:nth-child(n+2){text-align:right;font-variant-numeric:tabular-nums}
+.note{font-size:.9em;color:var(--muted)}
+</style>
+</head>
+<body>
+<div class="wrap">
+<h1>トランスミッション学習ノート</h1>
+<p class="lead">仕組み・動作を図と物理式で理解するためのまとめ。Microsoft Edge などのブラウザでそのまま開けます（オフライン可）。末尾に計算ツールがあります。<br><b>▶ <a href="3d.html">3D構造ビューア</a></b>（歯車対・MT・遊星歯車・CVT・デフを立体的に動かして見られます。<a href="3d.html#5">⑥ 車両の走行と駆動系</a>では、走る車の中で駆動系全体が連動する様子を見られます）<br>関連：<b><a href="../engine/note.html">エンジン学習ノート</a></b>（入力側：トルクと燃費）／<b><a href="../vehicle-dynamics/note.html">タイヤと車両運動学習ノート</a></b>（出力側：路面と加速）</p>
+
+<nav><b>目次</b>
+<ol>
+<li><a href="#s1">なぜ変速機が必要か</a></li>
+<li><a href="#s2">歯車の基本式</a></li>
+<li><a href="#s3">駆動力と車速</a></li>
+<li><a href="#s4">走行抵抗とギヤ選択</a></li>
+<li><a href="#s5">MT（手動変速機）</a></li>
+<li><a href="#s6">クラッチ</a></li>
+<li><a href="#s7">AT：トルクコンバータ</a></li>
+<li><a href="#s8">AT：遊星歯車</a></li>
+<li><a href="#s9">CVT（無段変速機）</a></li>
+<li><a href="#s10">DCT（デュアルクラッチ）</a></li>
+<li><a href="#s11">終減速機とデファレンシャル</a></li>
+<li><a href="#s12">方式比較</a></li>
+<li><a href="#s13">計算ツール</a></li>
+</ol></nav>
+
+<h2 id="s1">1. なぜ変速機が必要か</h2>
+<p>エンジンは「回転数が低すぎると回らない」「よいトルクを出せる回転数の幅が狭い」という性質を持ちます。一方、車は停止から高速まで、また坂道発進のような大きな力が必要な場面まで対応しなければなりません。変速機は<b>エンジンの回転とトルクを、走行状況に合わせて変換する装置</b>です。</p>
+<p>基本になるのは仕事率（出力）の式です。</p>
+<div class="eq">P = T · ω <span class="c">出力 = トルク × 角速度</span></div>
+<div class="eq">ω = 2π N / 60 <span class="c">回転数 N [rpm] → 角速度 ω [rad/s]</span></div>
+<p class="var">P：出力 [W]、T：トルク [N·m]、ω：角速度 [rad/s]</p>
+<p>損失を無視すると、変速機の入力と出力で出力 P は同じです。つまり<b>回転を 1/i に落とせばトルクは i 倍</b>になります。変速機は出力を増やすのではなく、「回転数」と「トルク」の配分を変えています。</p>
+<div class="eq">T<sub>in</sub> ω<sub>in</sub> · η = T<sub>out</sub> ω<sub>out</sub> <span class="c">η：伝達効率（MT 歯車で約 0.95〜0.98）</span></div>
+
+<h2 id="s2">2. 歯車の基本式</h2>
+<figure>
+<svg viewBox="0 0 460 200" width="460">
+<circle class="f1" cx="130" cy="100" r="50"/><circle class="f2" cx="280" cy="100" r="100"/>
+<circle cx="130" cy="100" r="4" fill="currentColor"/><circle cx="280" cy="100" r="4" fill="currentColor"/>
+<text x="105" y="104">入力</text><text x="268" y="104">出力</text>
+<text x="96" y="40">z₁, r₁</text><text x="300" y="20">z₂, r₂</text>
+<path class="s" d="M130 160 a60 60 0 0 1 -50 -40" marker-end="url(#a)"/>
+<path class="s" d="M380 60 a110 110 0 0 1 10 60" marker-end="url(#a)"/>
+<text x="40" y="180">ω₁（速い）</text><text x="385" y="150">ω₂（遅い）</text>
+<defs><marker id="a" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0L10 5L0 10z" fill="currentColor"/></marker></defs>
+</svg>
+<figcaption>図1 歯車のかみ合い。小歯車→大歯車で減速し、回転方向は逆になる</figcaption>
+</figure>
+<p>かみ合う点では、両方の歯車のピッチ円上の周速度が同じです。</p>
+<div class="eq">v = r<sub>1</sub>ω<sub>1</sub> = r<sub>2</sub>ω<sub>2</sub> <span class="c">接点の周速度は等しい</span></div>
+<p>歯の大きさ（モジュール m）が同じなので、半径は歯数に比例します（r = m z / 2）。これで変速比 i が決まります。</p>
+<div class="eq">i = ω<sub>1</sub> / ω<sub>2</sub> = z<sub>2</sub> / z<sub>1</sub> = r<sub>2</sub> / r<sub>1</sub></div>
+<div class="eq">T<sub>2</sub> = i · η · T<sub>1</sub> <span class="c">減速（i &gt; 1）でトルクが増える</span></div>
+<p>歯面を押す力（接線力）F<sub>t</sub> は両方の歯車で共通です（作用・反作用）。</p>
+<div class="eq">F<sub>t</sub> = T<sub>1</sub> / r<sub>1</sub> = T<sub>2</sub> / r<sub>2</sub> <span class="c">同じ力でも半径が大きいほどトルクが大きい</span></div>
+<p>MT では、主にヘリカルギヤ（はすば歯車）が使われます。歯が斜めに付いていて少しずつかみ合うので静かですが、ねじれ角 β の分だけ軸方向の力 F<sub>a</sub> = F<sub>t</sub> tanβ が生じ、これをベアリングで受けます。</p>
+<div class="ex"><b class="t">例</b>　入力歯車 z₁ = 15、出力歯車 z₂ = 45、入力 200 N·m・3000 rpm、η = 0.97 の場合<br>
+i = 45/15 = 3.0 → 出力回転 = 3000/3 = 1000 rpm、出力トルク = 3.0 × 0.97 × 200 = 582 N·m</div>
+
+<h2 id="s3">3. 駆動力と車速</h2>
+<p>エンジンからタイヤまでの経路は、エンジン → 変速機（ギヤ比 i<sub>g</sub>）→ 終減速機（i<sub>f</sub>）→ タイヤ（動半径 r）です。全体の減速比は 2 つのギヤ比の積 i<sub>g</sub>·i<sub>f</sub> です。</p>
+<div class="eq">F = T<sub>e</sub> · i<sub>g</sub> · i<sub>f</sub> · η<sub>t</sub> / r <span class="c">タイヤが路面を押す力（駆動力）</span></div>
+<div class="eq">v = ω<sub>e</sub> · r / (i<sub>g</sub> · i<sub>f</sub>) = 2π N<sub>e</sub> r / (60 i<sub>g</sub> i<sub>f</sub>) <span class="c">車速 [m/s]（×3.6 で km/h）</span></div>
+<p class="var">T<sub>e</sub>：エンジントルク、η<sub>t</sub>：駆動系全体の効率（約 0.85〜0.92）、r：タイヤ動半径 [m]</p>
+<p>2 つの式を掛け合わせると、トレードオフがはっきり見えます。</p>
+<div class="eq">F · v = T<sub>e</sub> ω<sub>e</sub> η<sub>t</sub> = P<sub>e</sub> η<sub>t</sub> <span class="c">ギヤ比を大きくすると駆動力↑・車速↓（積は一定）</span></div>
+<div class="ex"><b class="t">例</b>　T<sub>e</sub> = 200 N·m、1 速 i<sub>g</sub> = 3.5、i<sub>f</sub> = 4.1、η<sub>t</sub> = 0.9、r = 0.30 m<br>
+F = 200 × 3.5 × 4.1 × 0.9 / 0.30 = <b>8,610 N</b>（車重 1,300 kg なら加速度は約 6.6 m/s²、抵抗を無視した場合）<br>
+6000 rpm での車速：ω = 628.3 rad/s → v = 628.3 × 0.30 / 14.35 = 13.1 m/s ≈ <b>47 km/h</b></div>
+
+<h2 id="s4">4. 走行抵抗とギヤ選択</h2>
+<p>車を走らせるために必要な力は次の和です。</p>
+<div class="eq">F<sub>req</sub> = μ<sub>r</sub> m g cosθ + m g sinθ + ½ ρ C<sub>d</sub> A v² + (m + m<sub>r</sub>) a</div>
+<div class="tbl"><table>
+<tr><th>項</th><th>意味</th><th>典型値</th></tr>
+<tr><td>μ<sub>r</sub> m g cosθ</td><td>転がり抵抗</td><td>μ<sub>r</sub> ≈ 0.01〜0.015</td></tr>
+<tr><td>m g sinθ</td><td>勾配抵抗（θ：坂の角度）</td><td>10% 勾配で θ ≈ 5.7°</td></tr>
+<tr><td>½ ρ C<sub>d</sub> A v²</td><td>空気抵抗（速度の 2 乗に比例）</td><td>ρ = 1.2 kg/m³、C<sub>d</sub>A ≈ 0.6〜0.8 m²</td></tr>
+<tr><td>(m + m<sub>r</sub>) a</td><td>加速抵抗（m<sub>r</sub>：回転部分の慣性を質量に換算した値）</td><td>低いギヤほど m<sub>r</sub> が大きい</td></tr>
+</table></div>
+<p>回転部分の等価質量は、慣性モーメントを減速比の 2 乗で換算して求めます。低いギヤではエンジンの慣性が大きく効きます。</p>
+<div class="eq">m<sub>r</sub> = ( J<sub>w</sub> + J<sub>e</sub> (i<sub>g</sub> i<sub>f</sub>)² η<sub>t</sub> ) / r²</div>
+<p>余裕駆動力 F − F<sub>req</sub>（a = 0 とした場合）が、そのギヤで加速や登坂に使える力です。各ギヤの比は、隣どうしの比がおおむね一定になる<b>等比配列</b>を基本に、高いギヤほど間隔を詰めて決めます。</p>
+<div class="eq">i<sub>n</sub> / i<sub>n+1</sub> ≈ 一定、　レシオカバレッジ = i<sub>1</sub> / i<sub>top</sub> <span class="c">（6 速 AT で約 6、10 速 AT で約 7〜10）</span></div>
+
+<h2 id="s5">5. MT（マニュアルトランスミッション）</h2>
+<h3>構造</h3>
+<p>FF 車に多い 2 軸式では、<b>入力軸</b>の歯車と<b>出力軸</b>の歯車が各段とも<b>常にかみ合って</b>います。出力軸側の歯車は軸の上で空転していて、変速するときは<b>スリーブ</b>を左右に動かし、選んだ歯車を軸に固定します。歯車のかみ合いを変えるのではなく、<b>どの歯車を軸に固定するか</b>を選んでいます（常時かみ合い式）。</p>
+<p>後退は、アイドラギヤを 1 枚はさんで回転方向を逆にしています（歯車の数が奇数か偶数かで回転方向が決まる）。</p>
+
+<h3>シンクロメッシュ（同期機構）</h3>
+<p>変速の直前は、スリーブ（出力軸と同じ回転）と、これから選ぶ歯車（入力軸側の回転 × 歯数比）の回転数が違います。このまま入れると歯が衝突するので、円すい形の摩擦面（コーン）で回転をそろえてから入れます。</p>
+<div class="eq">T<sub>c</sub> = μ<sub>c</sub> F<sub>a</sub> r<sub>c</sub> / sinα <span class="c">コーンの同期トルク（くさび効果で 1/sinα 倍）</span></div>
+<div class="eq">t<sub>s</sub> = J<sub>r</sub> · Δω / T<sub>c</sub> <span class="c">同期にかかる時間</span></div>
+<p class="var">μ<sub>c</sub>：コーンの摩擦係数（≈0.1）、F<sub>a</sub>：シフトレバーからの軸方向力、r<sub>c</sub>：コーンの平均半径、α：コーンの半角（≈6〜7°）、J<sub>r</sub>：同期させる側（クラッチディスク＋入力軸＋歯車）の慣性モーメント、Δω：回転差</p>
+<p>回転差が残っているあいだは、ブロッキングリングの歯がスリーブを押し止め（ブロッキング）、同期が終わるとスリーブが通り抜けてかみ合います。ダブルシフト・ダブルクラッチ操作が速くなるのは Δω が小さくなるためです。</p>
+<div class="ex"><b class="t">例</b>　F<sub>a</sub> = 300 N、μ<sub>c</sub> = 0.1、r<sub>c</sub> = 0.035 m、α = 6.5° → T<sub>c</sub> = 0.1×300×0.035/sin6.5° ≈ 9.3 N·m<br>
+J<sub>r</sub> = 0.01 kg·m²、Δω = 150 rad/s → t<sub>s</sub> = 0.01×150/9.3 ≈ 0.16 s</div>
+
+<h2 id="s6">6. クラッチ（乾式単板）</h2>
+<p>ダイアフラムスプリングがプレッシャープレートを押し、エンジン側のフライホイールとの間にディスクをはさんで、摩擦でトルクを伝えます。</p>
+<div class="eq">T<sub>c</sub> = n · μ · F · r<sub>m</sub>， r<sub>m</sub> ≈ (r<sub>o</sub> + r<sub>i</sub>) / 2 <span class="c">伝達できるトルクの上限</span></div>
+<p class="var">n：摩擦面の数（単板は両面なので 2）、μ：摩擦係数（≈0.3）、F：押し付け力、r<sub>o</sub>, r<sub>i</sub>：摩擦材の外半径・内半径</p>
+<p>発進時の半クラッチでは、ディスクとフライホイールが滑りながらトルクを伝えます。滑っているあいだは熱が発生します。</p>
+<div class="eq">P<sub>loss</sub> = T<sub>c</sub> · (ω<sub>e</sub> − ω<sub>c</sub>)， E = ∫ T<sub>c</sub> Δω dt <span class="c">滑り損失 → 熱になる</span></div>
+<div class="ex"><b class="t">例</b>　F = 4,000 N、μ = 0.3、r<sub>m</sub> = 0.10 m → T<sub>c</sub> = 2×0.3×4000×0.10 = 240 N·m（エンジン最大トルク 200 N·m に対して余裕 1.2 倍）</div>
+
+<h2 id="s7">7. AT：トルクコンバータ</h2>
+<p>AT はクラッチの代わりに、オイルの流れで動力を伝える<b>トルクコンバータ</b>を使います。</p>
+<ul>
+<li><b>ポンプ（インペラ）</b>：エンジンと一緒に回り、オイルを外側へ送り出す</li>
+<li><b>タービン</b>：オイルを受けて回り、変速機側へ動力を伝える</li>
+<li><b>ステータ</b>：ワンウェイクラッチで固定されており、タービンから戻るオイルの向きを変えてポンプの回転を助ける → <b>トルクが増える</b></li>
+</ul>
+<p>トルクコンバータの状態は、速度比 e とトルク比 t で表します。</p>
+<div class="eq">e = ω<sub>t</sub> / ω<sub>p</sub>，　t = T<sub>t</sub> / T<sub>p</sub>，　η = t · e</div>
+<p>ポンプがエンジンから受け取るトルクは、回転数の 2 乗と直径の 5 乗に比例します（流体機械の相似則）。</p>
+<div class="eq">T<sub>p</sub> = τ(e) · ρ · D⁵ · ω<sub>p</sub>²  <span class="c">τ：容量係数、D：トルコン直径</span></div>
+<p>角運動量の式で見ると、ステータがオイルの流れの向きを変えることで受ける反力トルク T<sub>s</sub> の分だけ、出力トルクが増えます。</p>
+<div class="eq">T<sub>t</sub> = T<sub>p</sub> + T<sub>s</sub> <span class="c">3 要素のトルクの和は 0（T<sub>p</sub> − T<sub>t</sub> + T<sub>s</sub> = 0）</span></div>
+<div class="tbl"><table>
+<tr><th>状態</th><th>速度比 e</th><th>トルク比 t</th><th>効率 η</th></tr>
+<tr><td>ストール（停止・発進直前）</td><td>0</td><td>約 1.8〜2.5（最大）</td><td>0</td></tr>
+<tr><td>加速中（コンバータ域）</td><td>0〜0.85</td><td>1 より大きい</td><td>最大 0.8〜0.85 程度</td></tr>
+<tr><td>カップリング点以降</td><td>0.85〜1</td><td>1（ステータは空転）</td><td>e と同じ値（滑り損失が残る）</td></tr>
+<tr><td>ロックアップ</td><td>1</td><td>1</td><td>ほぼ 1</td></tr>
+</table></div>
+<p>滑りによる損失をなくすため、現在の AT では低速から<b>ロックアップクラッチ</b>でポンプとタービンを直結します。</p>
+
+<h2 id="s8">8. AT：遊星歯車（プラネタリギヤ）</h2>
+<figure>
+<svg viewBox="0 0 260 260" width="260">
+<circle class="f2" cx="130" cy="130" r="110"/><circle cx="130" cy="130" r="96" fill="var(--bg)" stroke="var(--fg)"/>
+<circle class="f1" cx="130" cy="130" r="38"/>
+<circle class="s" cx="130" cy="63" r="28"/><circle class="s" cx="188" cy="163" r="28"/><circle class="s" cx="72" cy="163" r="28"/>
+<path d="M130 63 L188 163 L72 163 Z" fill="none" stroke="var(--acc2)" stroke-dasharray="5 4" stroke-width="2"/>
+<text x="113" y="135">サン</text><text x="110" y="68">ピニオン</text><text x="85" y="255">リング（内歯）</text>
+<text x="165" y="215">キャリア（点線）</text>
+</svg>
+<figcaption>図2 遊星歯車。サン・ピニオン（キャリアで保持）・リングの 3 要素</figcaption>
+</figure>
+<p>3 つの要素（サンギヤ S、リングギヤ R、キャリア C）のうち、<b>1 つを固定して 1 つから入力すると、残りの 1 つから決まった比で出力</b>されます。どの要素を固定・入力・出力にするかは、多板クラッチとブレーキで切り替えます。これが AT の変速の仕組みです。</p>
+<p>3 要素の回転の関係は、ウィリスの式で表されます。</p>
+<div class="eq">z<sub>s</sub> ω<sub>s</sub> + z<sub>r</sub> ω<sub>r</sub> = (z<sub>s</sub> + z<sub>r</sub>) ω<sub>c</sub></div>
+<p class="var">キャリアと一緒に回る座標系で見ると、普通の歯車列（S→ピニオン→R、比 −z<sub>r</sub>/z<sub>s</sub>）になる、という考え方から導かれます：(ω<sub>s</sub> − ω<sub>c</sub>)/(ω<sub>r</sub> − ω<sub>c</sub>) = −z<sub>r</sub>/z<sub>s</sub></p>
+<p>トルクの関係（損失なし）は、つり合いと出力保存から次のようになります。</p>
+<div class="eq">T<sub>s</sub> : T<sub>r</sub> : T<sub>c</sub> = z<sub>s</sub> : z<sub>r</sub> : −(z<sub>s</sub>+z<sub>r</sub>)</div>
+<div class="tbl"><table>
+<tr><th>固定</th><th>入力</th><th>出力</th><th>変速比 i（z<sub>s</sub>=30, z<sub>r</sub>=70）</th><th>用途</th></tr>
+<tr><td>R</td><td>S</td><td>C</td><td>1 + z<sub>r</sub>/z<sub>s</sub> = 3.33</td><td>大きく減速（1 速向き）</td></tr>
+<tr><td>S</td><td>R</td><td>C</td><td>1 + z<sub>s</sub>/z<sub>r</sub> = 1.43</td><td>少し減速</td></tr>
+<tr><td>S</td><td>C</td><td>R</td><td>z<sub>r</sub>/(z<sub>s</sub>+z<sub>r</sub>) = 0.70</td><td>増速（オーバードライブ）</td></tr>
+<tr><td>C</td><td>S</td><td>R</td><td>−z<sub>r</sub>/z<sub>s</sub> = −2.33</td><td>逆転（後退）</td></tr>
+<tr><td colspan="3">2 要素を結合</td><td>1.00</td><td>直結</td></tr>
+</table></div>
+<p>実際の 6〜10 速 AT は、遊星歯車を 3〜4 組と、クラッチ・ブレーキを 5〜6 個組み合わせています。変速するときは、締結しているクラッチを放しながら次のクラッチを締める<b>クラッチ・トゥ・クラッチ制御</b>を行い、駆動力がとぎれないようにしています。</p>
+
+<h2 id="s9">9. CVT（ベルト式無段変速機）</h2>
+<figure>
+<svg viewBox="0 0 460 180" width="460">
+<circle class="f1" cx="110" cy="90" r="40"/><circle class="f2" cx="340" cy="90" r="70"/>
+<path class="s" d="M110 50 L340 20 M110 130 L340 160"/>
+<text x="75" y="95">プライマリ</text><text x="300" y="95">セカンダリ</text>
+<text x="80" y="160">Rp（小）</text><text x="290" y="178">Rs（大）→ 減速</text>
+</svg>
+<figcaption>図3 ベルト式 CVT。プーリーの溝幅を変えるとベルトのかかる半径が連続的に変わる</figcaption>
+</figure>
+<p>V 字形の溝を持つ 2 つのプーリーを、スチールベルト（またはチェーン）でつなぎます。片側の円板を油圧で動かして溝幅を変えると、ベルトがかかる半径が変わり、変速比が<b>連続的に</b>変わります。</p>
+<div class="eq">i = ω<sub>p</sub> / ω<sub>s</sub> = R<sub>s</sub> / R<sub>p</sub> <span class="c">ベルトが滑らなければ周速度は同じ</span></div>
+<p>ベルトの長さ L は一定なので、一方の半径を大きくすると、もう一方は必ず小さくなります（軸間距離 a）。</p>
+<div class="eq">L ≈ π(R<sub>p</sub> + R<sub>s</sub>) + 2a + (R<sub>s</sub> − R<sub>p</sub>)² / a</div>
+<p>ベルトが滑らずに伝えられるトルクは、プーリーがベルトをはさむ力（推力 F<sub>ax</sub>）で決まります。くさび効果で垂直抗力が大きくなります。</p>
+<div class="eq">T<sub>max</sub> ≈ 2 μ F<sub>ax</sub> R<sub>p</sub> / cos β <span class="c">β：プーリー溝の半角（≈11°）、μ ≈ 0.09（油中の金属）</span></div>
+<p>推力を上げるほど大きなトルクに耐えられますが、油圧ポンプの損失が増えます。必要以上にはさまないことが燃費のポイントです。変速比の幅は約 6〜7 で、エンジンを最も効率のよい回転数に保ったまま車速を変えられるのが CVT の長所です。</p>
+<div class="ex"><b class="t">例</b>　R<sub>p</sub> = 0.03 m、F<sub>ax</sub> = 30 kN、μ = 0.09、β = 11° → T<sub>max</sub> ≈ 2×0.09×30000×0.03/0.982 ≈ 165 N·m</div>
+
+<h2 id="s10">10. DCT（デュアルクラッチトランスミッション）</h2>
+<p>中身は MT と同じ歯車の構造ですが、<b>奇数段用と偶数段用の 2 本の入力軸</b>（二重構造）に、それぞれクラッチ（C1・C2）が付いています。いま使っていない側の軸では、次のギヤをあらかじめ選んでおき（プリセレクト）、2 つのクラッチを掛け替えるだけで変速します。</p>
+<div class="eq">T<sub>out</sub> = (T<sub>C1</sub> i<sub>odd</sub> + T<sub>C2</sub> i<sub>even</sub>) · η，　T<sub>C1</sub> + T<sub>C2</sub> ≈ T<sub>e</sub> <span class="c">掛け替え中（トルクフェーズ）の出力</span></div>
+<p>掛け替え中もトルクがとぎれないので、駆動力の抜けがほとんどない速い変速ができます（約 0.1〜0.3 秒）。トルクの受け渡しが終わったあとは、イナーシャフェーズでエンジン回転を次のギヤの回転に合わせます。このとき、慣性によるトルク J<sub>e</sub>·dω<sub>e</sub>/dt が出力に現れます。</p>
+<div class="eq">ω<sub>e</sub>' = ω<sub>e</sub> · i<sub>n+1</sub> / i<sub>n</sub> <span class="c">シフトアップ後のエンジン回転（車速一定とした場合）</span></div>
+
+<h2 id="s11">11. 終減速機とデファレンシャル</h2>
+<p>変速機の出力をさらに減速したうえで（終減速比 i<sub>f</sub> ≈ 3〜4.5）、左右の車輪に分配します。カーブでは外側の車輪のほうが長い距離を走るため、左右の回転差を許す<b>デファレンシャル（差動装置）</b>が必要です。</p>
+<div class="eq">ω<sub>L</sub> + ω<sub>R</sub> = 2 ω<sub>case</sub>，　T<sub>L</sub> = T<sub>R</sub> = T<sub>case</sub> / 2</div>
+<p>左右には常に同じトルクが配られるので、片方のタイヤが空転すると（T<sub>L</sub> ≈ 0）、反対側にもトルクが伝わりません。これを防ぐのが LSD（差動制限装置）です。</p>
+<div class="eq">旋回時：ω<sub>out</sub> / ω<sub>in</sub> = (R + b/2) / (R − b/2) <span class="c">R：旋回半径、b：トレッド</span></div>
+
+<h2 id="s12">12. 方式比較</h2>
+<div class="tbl"><table>
+<tr><th>方式</th><th>発進装置</th><th>変速要素</th><th>効率</th><th>長所</th><th>短所</th></tr>
+<tr><td>MT</td><td>乾式クラッチ</td><td>スリーブ＋シンクロ</td><td>◎ 95〜98%</td><td>軽量・安価・高効率</td><td>操作が必要、変速中に駆動力が抜ける</td></tr>
+<tr><td>AT</td><td>トルコン</td><td>遊星歯車＋クラッチ・ブレーキ</td><td>○ 88〜93%</td><td>滑らか、多段化</td><td>重い、構造が複雑</td></tr>
+<tr><td>CVT</td><td>トルコン等</td><td>ベルト＋プーリー</td><td>△ 85〜90%</td><td>エンジンを効率のよい回転に保てる</td><td>大トルクに不向き、油圧の損失</td></tr>
+<tr><td>DCT</td><td>湿式／乾式クラッチ×2</td><td>MT の構造＋2 軸</td><td>◎ 93〜96%</td><td>変速が速い、高効率</td><td>低速の微妙な操作が苦手、高価</td></tr>
+</table></div>
+<p class="note">※ 効率の値は目安です。条件（負荷・油温・ギヤ段）によって大きく変わります。</p>
+
+<h2 id="s13">13. 計算ツール：ギヤ比ごとの駆動力と車速</h2>
+<p>値を変えると、各ギヤの駆動力・最高車速と、そのときの走行抵抗（平坦路、等速）がすぐに計算されます。</p>
+<div class="calc">
+<div><label>エンジントルク T<sub>e</sub> [N·m]</label><input id="te" type="number" value="200"></div>
+<div><label>最高回転数 N<sub>max</sub> [rpm]</label><input id="nm" type="number" value="6500"></div>
+<div><label>ギヤ比（カンマ区切り）</label><input id="ig" value="3.5,2.0,1.4,1.0,0.8,0.65"></div>
+<div><label>終減速比 i<sub>f</sub></label><input id="if" type="number" step="0.01" value="4.1"></div>
+<div><label>駆動系の効率 η<sub>t</sub></label><input id="eta" type="number" step="0.01" value="0.9"></div>
+<div><label>タイヤ動半径 r [m]</label><input id="r" type="number" step="0.01" value="0.30"></div>
+<div><label>車両質量 m [kg]</label><input id="m" type="number" value="1300"></div>
+<div><label>C<sub>d</sub>·A [m²]</label><input id="cda" type="number" step="0.01" value="0.65"></div>
+</div>
+<div class="tbl" id="out"></div>
+<p class="note">走行抵抗 = 転がり抵抗（μ<sub>r</sub> = 0.012）＋空気抵抗（ρ = 1.2）。「余裕駆動力 &gt; 0」なら、その車速でさらに加速・登坂できます。最大加速度 = 余裕駆動力 / m（回転部分の慣性は無視）。</p>
+</div>
+<script>
+function calc(){
+  const g=id=>parseFloat(document.getElementById(id).value);
+  const te=g('te'),nm=g('nm'),fi=g('if'),eta=g('eta'),r=g('r'),m=g('m'),cda=g('cda');
+  const gears=document.getElementById('ig').value.split(',').map(Number).filter(x=>x>0);
+  let h='<table><tr><th>段</th><th>i<sub>g</sub></th><th>総減速比</th><th>駆動力 [N]</th><th>最高車速 [km/h]</th><th>その車速の抵抗 [N]</th><th>余裕駆動力 [N]</th><th>最大加速度 [m/s²]</th></tr>';
+  gears.forEach((ig,k)=>{
+    const tot=ig*fi, F=te*tot*eta/r, v=(2*Math.PI*nm/60)*r/tot;
+    const R=0.012*m*9.81+0.5*1.2*cda*v*v, ex=F-R;
+    h+=`<tr><td>${k+1}速</td><td>${ig.toFixed(2)}</td><td>${tot.toFixed(2)}</td><td>${F.toFixed(0)}</td><td>${(v*3.6).toFixed(1)}</td><td>${R.toFixed(0)}</td><td>${ex.toFixed(0)}</td><td>${(ex/m).toFixed(2)}</td></tr>`;
+  });
+  document.getElementById('out').innerHTML=h+'</table>';
+}
+document.querySelectorAll('.calc input').forEach(e=>e.addEventListener('input',calc));calc();
+</script>
+</body>
+</html>

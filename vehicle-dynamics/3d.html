@@ -1,0 +1,435 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>タイヤと車両運動3D構造</title>
+<style>
+:root{--bg:#fbfaf7;--fg:#1f2328;--muted:#5b6470;--line:#d9d5cc;--acc:#1f5fa8;--acc2:#b8561d;--box:#f1eee7;--eq:#eef3fa;--cv:#e9edf2}
+@media (prefers-color-scheme:dark){:root{--bg:#17191c;--fg:#e6e6e3;--muted:#a3a9b1;--line:#3a3d42;--acc:#79aef0;--acc2:#f0a06b;--box:#212328;--eq:#1d2633;--cv:#101418}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:15px/1.7 "Yu Gothic UI","Meiryo",sans-serif}
+.wrap{max-width:1100px;margin:0 auto;padding:16px 16px 60px}
+h1{font-size:1.6em;margin:.2em 0}
+a{color:var(--acc)}
+.tabs{display:flex;flex-wrap:wrap;gap:6px;margin:12px 0}
+.tabs button,.ctl button{font:inherit;padding:6px 14px;border:1px solid var(--line);border-radius:6px;background:var(--box);color:var(--fg);cursor:pointer}
+.tabs button.on,.ctl button.on{background:var(--acc);color:#fff;border-color:var(--acc)}
+#cv{width:100%;height:62vh;min-height:360px;display:block;border-radius:10px;background:var(--cv);touch-action:none;cursor:grab}
+.bar{display:flex;flex-wrap:wrap;gap:14px;align-items:center;margin:10px 0;font-size:.92em;color:var(--muted)}
+.ctl{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;margin:8px 0}
+.ctl input[type=range]{width:220px}
+.row{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;width:100%}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+@media (max-width:800px){.grid{grid-template-columns:1fr}}
+.panel{background:var(--box);border:1px solid var(--line);border-radius:8px;padding:10px 16px}
+.panel h3{margin:.3em 0;color:var(--acc);font-size:1.05em}
+.eq{background:var(--eq);border-left:4px solid var(--acc);padding:6px 12px;margin:8px 0;font-family:"Cambria Math","Cambria","Times New Roman",serif;font-size:1.06em;overflow-x:auto;white-space:nowrap}
+table{border-collapse:collapse;width:100%;font-size:.92em}
+th,td{border:1px solid var(--line);padding:4px 8px;text-align:left}
+td.n{text-align:right;font-variant-numeric:tabular-nums}
+tr.on td{background:rgba(232,128,48,.22)}
+.warn{color:#d0402c;font-weight:bold}
+.lg span{display:inline-block;width:12px;height:12px;border-radius:2px;margin:0 4px 0 10px;vertical-align:-1px}
+</style>
+</head>
+<body>
+<div class="wrap">
+<h1>タイヤと車両運動3D構造</h1>
+<div class="bar">ドラッグで回転／ホイールで拡大縮小（外部ライブラリなし・オフラインで動作）　<a href="note.html">← 学習ノートへ</a>　<a href="../transmission/3d.html">← トランスミッション3D構造へ</a></div>
+<div class="tabs" id="tabs"></div>
+<canvas id="cv"></canvas>
+<div class="bar">
+<button id="play" style="font:inherit;padding:4px 12px">一時停止</button>
+<label>動きの速さ <input id="spd" type="range" min="0.1" max="3" step="0.1" value="1"></label>
+<span class="lg">矢印：<span style="background:rgb(66,128,214)"></span>前後力 F<sub>x</sub><span style="background:rgb(70,170,110)"></span>横力 F<sub>y</sub>・車速<span style="background:rgb(232,128,48)"></span>合力・周速<span style="background:rgb(150,110,200)"></span>接地荷重 F<sub>z</sub><span style="background:rgb(220,60,50)"></span>限界超え</span>
+</div>
+<div class="ctl" id="ctl"></div>
+<div class="grid">
+<div class="panel" id="desc"></div>
+<div class="panel" id="info"></div>
+</div>
+<div class="panel" id="parts" style="margin-top:16px"></div>
+</div>
+<script>
+// ---------- 数学 ----------
+const PI=Math.PI,cos=Math.cos,sin=Math.sin;
+const I3=[[1,0,0],[0,1,0],[0,0,1]];
+function mm(A,B){const C=[[0,0,0],[0,0,0],[0,0,0]];for(let i=0;i<3;i++)for(let j=0;j<3;j++)for(let k=0;k<3;k++)C[i][j]+=A[i][k]*B[k][j];return C}
+function mv(A,v){return[A[0][0]*v[0]+A[0][1]*v[1]+A[0][2]*v[2],A[1][0]*v[0]+A[1][1]*v[1]+A[1][2]*v[2],A[2][0]*v[0]+A[2][1]*v[1]+A[2][2]*v[2]]}
+function Rx(a){const c=cos(a),s=sin(a);return[[1,0,0],[0,c,-s],[0,s,c]]}
+function Ry(a){const c=cos(a),s=sin(a);return[[c,0,s],[0,1,0],[-s,0,c]]}
+function Rz(a){const c=cos(a),s=sin(a);return[[c,-s,0],[s,c,0],[0,0,1]]}
+const Q1=[[0,1,0],[0,0,1],[1,0,0]];      // 局所z → +y
+const O=[0,0,0],DEG=PI/180,G=9.81;
+// ---------- 色 ----------
+const ORANGE=[232,128,48],BLUE=[66,128,214],STEEL=[160,168,182],DARK=[85,88,96],MARK=[250,212,70],GREEN=[70,170,110],TIRE=[60,60,66],PURPLE=[150,110,200],REDC=[220,60,50],ROAD=[118,122,128],BODY=[170,185,205];
+// ---------- 形状生成 ----------
+function lathe(prof,n,c,stripes){const F=[];for(let i=0;i<n;i++){const a0=2*PI*i/n,a1=2*PI*(i+1)/n,d=(stripes&&Math.floor(i*stripes/n)%2)?0.72:1;
+ for(let j=0;j<prof.length-1;j++){const[r0,z0]=prof[j],[r1,z1]=prof[j+1];
+  F.push({v:[[r0*cos(a0),r0*sin(a0),z0],[r0*cos(a1),r0*sin(a1),z0],[r1*cos(a1),r1*sin(a1),z1],[r1*cos(a0),r1*sin(a0),z1]],c,d})}}return F}
+const cyl=(r,z0,z1,n,c,st)=>lathe([[0,z0],[r,z0],[r,z1],[0,z1]],n,c,st);
+const tube=(ri,ro,z0,z1,n,c,st)=>lathe([[ri,z0],[ro,z0],[ro,z1],[ri,z1],[ri,z0]],n,c,st);
+const sc=(F,k)=>F.map(f=>({...f,v:f.v.map(p=>p.map(x=>x*k))}));
+function tr(F,t){return F.map(f=>({...f,v:f.v.map(p=>[p[0]+t[0],p[1]+t[1],p[2]+t[2]])}))}
+function xf(F,R,T){return F.map(f=>({...f,v:f.v.map(p=>{const q=mv(R,p);return[q[0]+T[0],q[1]+T[1],q[2]+T[2]]})}))}
+function box(x0,x1,y0,y1,z0,z1,c){const p=(i,j,k)=>[[x0,x1][i],[y0,y1][j],[z0,z1][k]];
+ return[[p(0,0,0),p(1,0,0),p(1,1,0),p(0,1,0)],[p(0,0,1),p(1,0,1),p(1,1,1),p(0,1,1)],[p(0,0,0),p(1,0,0),p(1,0,1),p(0,0,1)],[p(0,1,0),p(1,1,0),p(1,1,1),p(0,1,1)],[p(0,0,0),p(0,1,0),p(0,1,1),p(0,0,1)],[p(1,0,0),p(1,1,0),p(1,1,1),p(1,0,1)]].map(v=>({v,c}))}
+// 矢印（局所 +y 向き、長さ len、太さ w）
+function arrowY(len,w){if(len<0.5)return[];const hd=Math.min(len*0.45,w*3.2);
+ return xf(cyl(w/2,0,len-hd,8),Q1,O).concat(xf(lathe([[0,len-hd],[w*1.6,len-hd],[0,len]],10),Q1,O))}
+// 方向 (dx,dy,dz) を向いた矢印を点 P から
+function arrow(P,d,w){const len=Math.hypot(...d);if(len<0.5)return[];const u=d.map(x=>x/len);
+ const ax=[u[2],0,-u[0]],s=Math.hypot(...ax),c=u[1];let R=I3;
+ if(s>1e-6){const k=ax.map(x=>x/s),a=Math.atan2(s,c),C=cos(a),S=sin(a),V=1-C;
+  R=[[C+k[0]*k[0]*V,k[0]*k[1]*V-k[2]*S,k[0]*k[2]*V+k[1]*S],[k[1]*k[0]*V+k[2]*S,C+k[1]*k[1]*V,k[1]*k[2]*V-k[0]*S],[k[2]*k[0]*V-k[1]*S,k[2]*k[1]*V+k[0]*S,C+k[2]*k[2]*V]]}
+ else if(c<0)R=Rx(PI);
+ return xf(arrowY(len,w),R,P)}
+// タイヤ（半径 r、幅 w）とホイール
+function tireMesh(r,w){const h=w/2;return lathe([[r*0.6,-h*0.8],[r*0.63,-h],[r*0.9,-h],[r*0.98,-h*0.85],[r,-h*0.55],[r,h*0.55],[r*0.98,h*0.85],[r*0.9,h],[r*0.63,h],[r*0.6,h*0.8]],48,TIRE,24)}
+function wheelMesh(r,w){const h=w/2;return tireMesh(r,w).concat(lathe([[0,-h*0.75],[r*0.6,-h*0.75],[r*0.6,h*0.75],[0,h*0.75]],24,STEEL,5),
+ box(r*0.3,r*0.55,-r*0.06,r*0.06,h*0.75,h*0.8,MARK))}
+
+// ---------- 描画エンジン（ペインタ法：トランスミッション3D構造と共通） ----------
+const cv=document.getElementById('cv'),ctx=cv.getContext('2d');
+const cam={yaw:0.5,pitch:0.4,dist:100};let RC=I3,W=0,H=0,FL=1,cur=null;
+const L=(()=>{const v=[-0.4,0.6,0.7],n=Math.hypot(...v);return v.map(x=>x/n)})();
+function project(p){const q=mv(RC,[p[0]-cur.target[0],p[1]-cur.target[1],p[2]-cur.target[2]]);const d=cam.dist-q[2];return d<5?null:[W/2+FL*q[0]/d,H/2-FL*q[1]/d]}
+function render(){
+ const dpr=window.devicePixelRatio||1,cw=cv.clientWidth,ch=cv.clientHeight;
+ if(cv.width!==Math.round(cw*dpr)||cv.height!==Math.round(ch*dpr)){cv.width=Math.round(cw*dpr);cv.height=Math.round(ch*dpr)}
+ ctx.setTransform(dpr,0,0,dpr,0,0);W=cw;H=ch;FL=Math.min(W,H)*1.25;ctx.clearRect(0,0,W,H);
+ RC=mm(Rx(cam.pitch),Ry(cam.yaw));const tg=cur.target,list=[];
+ for(const pt of cur.parts){if(pt.hide)continue;
+  let R=I3,T=O,faces=pt.mesh;if(pt.dyn)faces=pt.dyn();else if(pt.M){const M=pt.M();R=M.R;T=M.T}
+  const RR=mm(RC,R),TT=mv(RC,[T[0]-tg[0],T[1]-tg[1],T[2]-tg[2]]);
+  for(const f of faces){const n=f.v.length,q=new Array(n);let z=0,bad=false;
+   for(let i=0;i<n;i++){const p=f.v[i],a=mv(RR,p);a[0]+=TT[0];a[1]+=TT[1];a[2]=cam.dist-(a[2]+TT[2]);if(a[2]<5){bad=true;break}q[i]=a;z+=a[2]}
+   if(bad)continue;
+   let nx=0,ny=0,nz=0;for(let i=0;i<n;i++){const a=q[i],b=q[(i+1)%n];nx+=(a[1]-b[1])*(-a[2]-b[2]);ny+=(-a[2]+b[2])*(a[0]+b[0]);nz+=(a[0]-b[0])*(a[1]+b[1])}
+   const ln=Math.hypot(nx,ny,nz);if(ln<1e-9)continue;
+   const k=(0.3+0.7*Math.abs((nx*L[0]+ny*L[1]+nz*L[2])/ln))*(f.d||1),c=f.m?MARK:(f.c||pt.col);
+   list.push({p:q.map(a=>[W/2+FL*a[0]/a[2],H/2-FL*a[1]/a[2]]),z:z/n,s:`rgb(${c[0]*k|0},${c[1]*k|0},${c[2]*k|0})`,al:pt.alpha||1,L:pt.bg||0})}}
+ list.sort((a,b)=>a.L!==b.L?b.L-a.L:b.z-a.z);ctx.lineJoin='round';ctx.lineWidth=0.6;
+ for(const f of list){ctx.beginPath();ctx.moveTo(f.p[0][0],f.p[0][1]);for(let i=1;i<f.p.length;i++)ctx.lineTo(f.p[i][0],f.p[i][1]);ctx.closePath();
+  ctx.globalAlpha=f.al;ctx.fillStyle=f.s;ctx.fill();if(f.al===1){ctx.strokeStyle=f.s;ctx.stroke()}}
+ ctx.globalAlpha=1;ctx.font='13px "Yu Gothic UI",sans-serif';
+ for(const lb of (cur.labels?cur.labels():[])){const s=project(lb.p);if(!s)continue;const w=ctx.measureText(lb.t).width+10;
+  ctx.fillStyle='rgba(20,24,30,.72)';ctx.fillRect(s[0]-w/2,s[1]-11,w,20);ctx.fillStyle='#fff';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(lb.t,s[0],s[1])}
+ if(cur.hud)cur.hud(ctx,W,H);
+}
+// 操作
+let drag=null;cv.addEventListener('pointerdown',e=>{drag=[e.clientX,e.clientY];cv.setPointerCapture(e.pointerId);cv.style.cursor='grabbing'});
+cv.addEventListener('pointermove',e=>{if(!drag)return;cam.yaw+=(e.clientX-drag[0])*0.008;cam.pitch=Math.max(-1.5,Math.min(1.5,cam.pitch+(e.clientY-drag[1])*0.008));drag=[e.clientX,e.clientY]});
+cv.addEventListener('pointerup',()=>{drag=null;cv.style.cursor='grab'});
+cv.addEventListener('wheel',e=>{e.preventDefault();cam.dist=Math.max(30,Math.min(600,cam.dist*(e.deltaY>0?1.1:1/1.1)))},{passive:false});
+const f1=x=>x.toFixed(1),f2=x=>x.toFixed(2),f0=x=>x.toFixed(0),$=id=>document.getElementById(id);
+
+// ---------- 路面（Burckhardt モデル） ----------
+const ROADS=[{n:'乾燥',c:[1.2801,23.99,0.52],mu:1.0},{n:'湿潤',c:[0.857,33.822,0.347],mu:0.7},{n:'雪',c:[0.1946,94.129,0.0646],mu:0.3}];
+const muS=(c,s)=>c[0]*(1-Math.exp(-c[1]*s))-c[2]*s;
+const rbtn=(k)=>ROADS.map((r,i)=>`<button data-road="${i}" class="${i===k?'on':''}">${r.n}（μ≈${r.mu}）</button>`).join('');
+function bindRoad(st,cb){document.querySelectorAll('[data-road]').forEach(b=>b.onclick=()=>{st.road=+b.dataset.road;document.querySelectorAll('[data-road]').forEach(x=>x.classList.toggle('on',x===b));cb&&cb();updInfo()})}
+// 地面の白線（車が進む様子を地面の動きで表す）
+function groundMarks(getX,y,z0,z1,span,gap,w){return()=>{const F=[],X=getX();for(let k=-span;k<span;k+=gap){const x=((k-X)%(2*span)+3*span)%(2*span)-span;
+ if(x>-span+w&&x<span-w)F.push(...box(x-w,x+w,y,y+0.2,z0,z1,[235,235,235]))}return F}}
+
+// ================= モデル1：タイヤの接地とスリップ =================
+const R1=30,FZ=4000;   // 1 単位 = 1 cm
+const slip={name:'① タイヤの接地とスリップ',live:true,st:{s:10,drive:true,road:0,psi:0,X:0},cam:{yaw:0.35,pitch:0.2,dist:260},target:[0,0,0],
+ speeds(){const s=this.st,k=s.s/100;return s.drive?{u:1,v:1-k}:{u:1-k,v:1}},   // 周速 u と車速 v の比
+ fx(){const s=this.st;return muS(ROADS[s.road].c,s.s/100)*FZ*(s.drive?1:-1)},
+ build(){const s=this.st;
+  this.parts=[
+   {mesh:box(-160,160,-R1-3,-R1,-60,60),col:ROAD,bg:2},
+   {dyn:groundMarks(()=>s.X,-R1,-40,-36,160,40,6),col:[235,235,235],bg:1},
+   {mesh:box(-9,9,-R1,-R1+0.3,-10,10),col:[35,35,40],bg:1},
+   {mesh:wheelMesh(R1,20),col:TIRE,M:()=>({R:Rz(-s.psi),T:O})},
+   {mesh:cyl(2,-16,16,10),col:STEEL},
+   {dyn:()=>arrow([0,-R1+1,14],[this.fx()/FZ*60,0,0],3.5),col:BLUE},
+   {dyn:()=>arrow([0,R1+14,0],[this.speeds().v*50,0,0],3),col:GREEN},
+   {dyn:()=>arrow([0,R1+3,0],[this.speeds().u*50,0,0],3),col:ORANGE}]},
+ update(dt,w){const s=this.st,sp=this.speeds(),V=60*w;s.X+=sp.v*V*dt;s.psi+=sp.u*V*dt/R1},
+ ctrl(){const s=this.st;return`<div class="row"><button id="mDrv" class="${s.drive?'on':''}">駆動（加速中）</button><button id="mBrk" class="${s.drive?'':'on'}">制動（ブレーキ中）</button>
+  <label>スリップ率 s <input id="sl" type="range" min="0" max="100" step="1" value="${s.s}"> <b id="slv">${s.s}</b>%</label></div>
+  <div class="row"><span>路面：</span>${rbtn(s.road)}<span>プリセット：</span><button data-ps="3">ふつうの加速（3%）</button><button data-ps="12">ピーク付近（12%）</button><button data-ps="100">${s.drive?'空転':'ロック'}（100%）</button></div>`},
+ bind(){const s=this.st,re=()=>{$('ctl').innerHTML=this.ctrl();this.bind();updInfo()};
+  $('mDrv').onclick=()=>{s.drive=true;re()};$('mBrk').onclick=()=>{s.drive=false;re()};
+  $('sl').oninput=e=>{s.s=+e.target.value;$('slv').textContent=s.s;updInfo()};
+  document.querySelectorAll('[data-ps]').forEach(b=>b.onclick=()=>{s.s=+b.dataset.ps;$('sl').value=s.s;$('slv').textContent=s.s;updInfo()});bindRoad(s)},
+ desc:`<h3>見どころ</h3>タイヤ（黄色の目印つき）が地面の上を転がっています。地面の白線が流れる速さが<b>車速 v</b>（緑の矢印）、タイヤ表面が回る速さが<b>周速 rω</b>（オレンジの矢印）です。<br>
+ <b>駆動中</b>は周速が車速より速く（タイヤが少し空回り）、<b>制動中</b>は周速が遅く（少し引きずられる）なります。この差の割合が<b>スリップ率 s</b> で、タイヤが路面に伝える力 F<sub>x</sub>（青の矢印）は s で決まります。<br>
+ 右下の μ-s 曲線で、いまの s がどこにあるか確認してください。s を大きくしすぎる（空転・ロック）と、ピークより<b>かえって力が小さく</b>なります。TCS・ABS はこれを防ぐ装置です。<br>※ 動きはスローモーションです。黒い四角は接地面（実際はハガキ 1 枚程度の大きさ）です。`,
+ info(){const s=this.st,k=s.s/100,mu=muS(ROADS[s.road].c,k),v=72/3.6,u=s.drive?v/(1-Math.min(k,0.999)):v*(1-k);
+  let pk=[0,0];for(let x=0;x<=1;x+=0.005){const m=muS(ROADS[s.road].c,x);if(m>pk[1])pk=[x,m]}
+  return`<h3>${s.drive?'駆動中':'制動中'}・${ROADS[s.road].n}路面（荷重 F<sub>z</sub> = ${FZ} N）</h3>
+  ${s.drive?`<div class="eq">s = (rω − v) / (rω)　→　${k>=1?'車速 0 でタイヤだけ空転（s = 1）':`車速 72 km/h のとき rω = ${f1(u*3.6)} km/h`}</div>`
+   :`<div class="eq">s = (v − rω) / v　→　車速 72 km/h のとき rω = ${f1(u*3.6)} km/h${k>=1?'（車輪ロック）':''}</div>`}
+  <div class="eq">μ(s) = c₁(1 − e<sup>−c₂s</sup>) − c₃s = <b>${f2(mu)}</b></div>
+  <div class="eq">F<sub>x</sub> = μ·F<sub>z</sub> = ${f2(mu)} × ${FZ} = <b>${f0(mu*FZ)} N</b>${s.drive?'（前向き）':'（後ろ向き）'}</div>
+  <div class="eq">ピーク：μ = ${f2(pk[1])}（s ≈ ${f0(pk[0]*100)}%）→ いまはピークの ${f0(mu/pk[1]*100)}%${k>pk[0]+0.03?'　<span class="warn">ピーク超え</span>':''}</div>`},
+ labels(){const s=this.st,sp=this.speeds();return[{p:[sp.v*25,R1+22,0],t:`車速 v`},{p:[sp.u*25,R1+10,-8],t:`周速 rω`},
+  {p:[this.fx()/FZ*30,-R1+8,22],t:`F_x ${f0(Math.abs(this.fx()))} N`},{p:[0,-R1-2,-24],t:'接地面'}]},
+ hud(c,W,H){drawMu(c,W,H,this.st.road,this.st.s/100)}};
+function drawMu(c,W,H,road,s){const w=Math.min(300,W-20),h=170,x=W-w-10,y=H-h-10;c.fillStyle='rgba(20,24,30,.8)';c.fillRect(x,y,w,h);
+ const px=x+36,pw=w-48,py=y+28,ph=h-56,X=v=>px+v*pw,Y=v=>py+ph-v/1.3*ph;
+ c.font='12px "Yu Gothic UI",sans-serif';c.strokeStyle='rgba(255,255,255,.18)';c.lineWidth=1;c.fillStyle='rgba(255,255,255,.75)';c.textBaseline='middle';c.textAlign='right';
+ [0,0.5,1].forEach(v=>{c.beginPath();c.moveTo(px,Y(v));c.lineTo(px+pw,Y(v));c.stroke();c.fillText(v,px-5,Y(v))});
+ c.textAlign='center';[0,0.25,0.5,0.75,1].forEach(v=>c.fillText(v*100+'%',X(v),py+ph+12));
+ ROADS.forEach((r,k)=>{c.strokeStyle=k===road?'#f09040':'rgba(255,255,255,.35)';c.lineWidth=k===road?2.2:1.2;c.beginPath();
+  for(let v=0;v<=1.0001;v+=0.01){const m=muS(r.c,v);v?c.lineTo(X(v),Y(m)):c.moveTo(X(v),Y(m))}c.stroke();
+  c.fillStyle=k===road?'#f09040':'rgba(255,255,255,.6)';c.textAlign='right';c.fillText(r.n,X(1)-2,Y(muS(r.c,1))-9)});
+ const m=muS(ROADS[road].c,s);c.fillStyle='#fff';c.strokeStyle='#f09040';c.lineWidth=2;c.beginPath();c.arc(X(s),Y(m),5.5,0,7);c.fill();c.stroke();
+ c.textAlign='left';c.fillStyle='#fff';c.fillText('μ-s 曲線（横軸：スリップ率 s、縦軸：μ）',x+10,y+14)}
+
+// ================= モデル2：荷重移動 =================
+// 1 単位 = 2 cm。L = 2.7 m、h = 0.55 m、前輪荷重 60 %、トレッド 1.5 m、m = 1300 kg
+const CAR={m:1300,L:2.7,h:0.55,wf:0.6,u:50,rw:0.3,tw:1.5};
+CAR.lf=CAR.L*(1-CAR.wf);CAR.lr=CAR.L*CAR.wf;
+const load={name:'② 荷重移動（加速・制動）',live:false,st:{a:3,lay:'FF',road:0,body:true,psi:0,X:0},cam:{yaw:0.62,pitch:0.28,dist:420},target:[0,25,0],
+ calc(){const s=this.st,c=CAR,mu=ROADS[s.road].mu,a=s.a,tr=c.m*a*c.h/c.L;
+  const Fzf=c.m*G*c.lr/c.L-tr,Fzr=c.m*G*c.lf/c.L+tr,F=c.m*a;let Ff=0,Fr=0;
+  if(a>=0){if(s.lay==='FF')Ff=F;else if(s.lay==='FR')Fr=F;else{Ff=F*Fzf/(Fzf+Fzr);Fr=F-Ff}}else{Ff=F*Fzf/(Fzf+Fzr);Fr=F-Ff}
+  return{mu,Fzf,Fzr,Ff,Fr,okF:Math.abs(Ff)<=mu*Math.max(0,Fzf)+1e-6,okR:Math.abs(Fr)<=mu*Math.max(0,Fzr)+1e-6}},
+ build(){const s=this.st,c=CAR,u=c.u,r=c.rw*u,xf_=c.lf*u,xr=-c.lr*u,zt=c.tw/2*u,hc=c.h*u,CG=[0,hc,0];
+  this.geo={r,xf:xf_,xr,zt,hc};
+  const pitch=()=>({R:Rz(s.a*0.006),T:(()=>{const R=Rz(s.a*0.006),q=mv(R,CG);return[CG[0]-q[0],CG[1]-q[1],CG[2]-q[2]]})()});
+  const bodyMesh=box(xr-28,xf_+30,r*0.75,hc+14,-zt-6,zt+6).concat(box(xr+5,xf_-32,hc+14,hc+36,-zt+4,zt-4));
+  const parts=[{mesh:box(-260,260,-3,0,-110,110),col:ROAD,bg:2},
+   {dyn:groundMarks(()=>s.X,0,-6,6,260,60,10),col:[235,235,235],bg:1},
+   {mesh:bodyMesh,col:BODY,alpha:0.42,M:pitch,body:true},
+   {mesh:tr(cyl(3.2,-3.2,3.2,12,MARK),CG),col:MARK,M:pitch}];
+  [[xf_,zt],[xf_,-zt],[xr,zt],[xr,-zt]].forEach(([x,z])=>parts.push({mesh:wheelMesh(r,0.2*u),col:TIRE,M:()=>({R:Rz(-s.psi),T:[x,r,z]})}));
+  // 力の矢印（1 輪あたり。F_z：mg/4 → 30 単位、F_x：同じ縮尺）
+  const k=30/(c.m*G/4);
+  [[xf_,'f'],[xr,'r']].forEach(([x,ax])=>[1,-1].forEach(sd=>{const z=sd*(zt+18);
+   parts.push({dyn:()=>{const q=this.calc();return arrow([x,0.5,z],[0,(ax==='f'?q.Fzf:q.Fzr)/2*k,0],3.2)},col:PURPLE});
+   const fx={dyn:()=>{const q=this.calc();fx.col=(ax==='f'?q.okF:q.okR)?BLUE:REDC;return arrow([x,1.5,z],[(ax==='f'?q.Ff:q.Fr)/2*k,0,0],3.2)},col:BLUE};parts.push(fx)}));
+  parts.push({dyn:()=>arrow([0,hc,0],[-c.m*s.a*k/2,0,0],3),col:MARK});
+  this.parts=parts;this.bodyPart=parts[2]},
+ update(dt,w){const s=this.st,V=60*w;s.X+=V*dt;s.psi+=V*dt/this.geo.r;this.bodyPart.hide=!s.body},
+ ctrl(){const s=this.st;return`<div class="row"><label>加速度 a <input id="ac" type="range" min="-10" max="10" step="0.1" value="${s.a}"> <b id="acv">${f1(s.a)}</b> m/s²（マイナス＝制動）</label>
+  <button data-pa="2">ふつうの加速 2</button><button data-pa="4.9">FF の限界付近 4.9</button><button data-pa="-8">急ブレーキ −8</button></div>
+  <div class="row"><span>駆動方式：</span>${['FF','FR','4WD'].map(l=>`<button data-lay="${l}" class="${l===s.lay?'on':''}">${l}</button>`).join('')}<span>路面：</span>${rbtn(s.road)}
+  <label><input id="bd" type="checkbox" ${s.body?'checked':''}> ボディを表示</label></div>`},
+ bind(){const s=this.st,setA=v=>{s.a=v;$('ac').value=v;$('acv').textContent=f1(v);updInfo()};
+  $('ac').oninput=e=>setA(+e.target.value);document.querySelectorAll('[data-pa]').forEach(b=>b.onclick=()=>setA(+b.dataset.pa));
+  document.querySelectorAll('[data-lay]').forEach(b=>b.onclick=()=>{s.lay=b.dataset.lay;document.querySelectorAll('[data-lay]').forEach(x=>x.classList.toggle('on',x===b));updInfo()});
+  $('bd').onchange=e=>{s.body=e.target.checked};bindRoad(s)},
+ desc:`<h3>見どころ</h3>右向き（+x）に走る車です。加速すると<b>車体が後ろに傾き（ノーズアップ）</b>、前輪の接地荷重 F<sub>z</sub>（紫の矢印）が減って後輪が増えます。ブレーキでは逆に前輪が増えます。<br>
+ 重心（黄色）には、加速と逆向きの<b>慣性力 m·a</b>（黄色の矢印）がかかります。重心が路面より高い位置にあるので、この力が前後輪の荷重を入れ替えます。<br>
+ 青の矢印は、各輪が路面に伝える前後力 F<sub>x</sub> です。必要な力が <b>μ × 接地荷重</b>を超えると<b>赤</b>になり、その輪は空転（またはロック）します。駆動方式を FF → FR → 4WD と切り替えて、同じ加速度で赤になるかどうかを比べてください。<br>※ 傾きは見やすくするため誇張しています。空気抵抗・転がり抵抗は無視しています。`,
+ info(){const s=this.st,c=CAR,q=this.calc(),mu=q.mu,
+  am={FF:mu*G*c.wf/(1+mu*c.h/c.L),FR:mu*G*(1-c.wf)/(1-mu*c.h/c.L),'4WD':mu*G};
+  const lim=s.a>=0?am[s.lay]:mu*G,over=Math.abs(s.a)>lim+1e-6;
+  return`<h3>a = ${f1(s.a)} m/s²（${f2(s.a/G)} G）、${s.lay}、μ = ${mu}</h3>
+  <div class="eq">ΔF<sub>z</sub> = m·a·h / L = ${c.m}×${f1(s.a)}×${c.h}/${c.L} = <b>${f0(c.m*s.a*c.h/c.L)} N</b>　（前 → 後へ移る荷重）</div>
+  <table><tr><th></th><th>静止時 F<sub>z</sub></th><th>いまの F<sub>z</sub></th><th>必要な F<sub>x</sub></th><th>限界 μF<sub>z</sub></th><th></th></tr>
+  <tr><td>前輪（2 輪）</td><td class="n">${f0(c.m*G*c.lr/c.L)} N</td><td class="n">${f0(q.Fzf)} N</td><td class="n">${f0(Math.abs(q.Ff))} N</td><td class="n">${f0(mu*Math.max(0,q.Fzf))} N</td><td>${q.okF?'OK':'<span class="warn">空転／ロック</span>'}</td></tr>
+  <tr><td>後輪（2 輪）</td><td class="n">${f0(c.m*G*c.lf/c.L)} N</td><td class="n">${f0(q.Fzr)} N</td><td class="n">${f0(Math.abs(q.Fr))} N</td><td class="n">${f0(mu*Math.max(0,q.Fzr))} N</td><td>${q.okR?'OK':'<span class="warn">空転／ロック</span>'}</td></tr></table>
+  <table style="margin-top:8px"><tr><th>限界加速度</th><th>FF</th><th>FR</th><th>4WD</th><th>制動（理想配分）</th></tr>
+  <tr><td>μ = ${mu}</td>${['FF','FR','4WD'].map(l=>`<td class="n" ${s.a>=0&&l===s.lay?'style="font-weight:bold"':''}>${f2(am[l])}</td>`).join('')}<td class="n">${f2(mu*G)}</td></tr></table>
+  <p style="font-size:.88em">${over?`<span class="warn">この加速度（${f1(s.a)} m/s²）は限界 ${f2(lim)} m/s² を超えているので、実際には出せません。</span>`:`限界 ${f2(lim)} m/s² の ${f0(Math.abs(s.a)/lim*100)}% を使っています。`}
+  制動は前後の接地荷重に比例して配分（理想配分）した場合です。</p>`},
+ labels(){const g=this.geo,s=this.st,q=this.calc();return[{p:[g.xf,-8,g.zt+30],t:`前輪 F_z ${f0(q.Fzf/2)} N/輪`},{p:[g.xr,-8,g.zt+30],t:`後輪 F_z ${f0(q.Fzr/2)} N/輪`},
+  {p:[0,g.hc+8,0],t:'重心 G'},{p:[g.xf+70,4,0],t:'進行方向 →'}]}};
+
+// ================= モデル3：摩擦円 =================
+const RC_=70;   // 摩擦円の半径（= μF_z）を 70 単位で表示
+const circ={name:'③ 摩擦円',live:false,st:{fx:60,fy:50,road:0,psi:0},cam:{yaw:0.5,pitch:0.85,dist:330},target:[0,-20,0],
+ F(){const s=this.st,lim=ROADS[s.road].mu*FZ;return{lim,fx:s.fx/100*lim,fy:s.fy/100*lim,res:Math.hypot(s.fx,s.fy)/100*lim}},
+ build(){const s=this.st,y=-R1+0.6;
+  const res={dyn:()=>{const k=RC_/100;res.col=Math.hypot(s.fx,s.fy)>100?REDC:ORANGE;return arrow([0,y+1.2,0],[s.fx*k,0,s.fy*k],5)},col:ORANGE,bg:-2};   // bg が負：タイヤより手前に描く
+  this.parts=[{mesh:box(-140,140,-R1-3,-R1,-140,140),col:ROAD,bg:2},
+   {mesh:xf(cyl(RC_,0,0.2,64),Q1,[0,-R1,0]),col:[110,165,120],alpha:0.35,bg:1},
+   {mesh:xf(tube(RC_-1,RC_+1,0,0.4,64),Q1,[0,-R1,0]),col:GREEN,bg:1},
+   {mesh:wheelMesh(R1,20),col:TIRE,M:()=>({R:mm(Ry(-s.fy/100*10*DEG),Rz(-s.psi)),T:O})},
+   {dyn:()=>arrow([0,y,0],[s.fx*RC_/100,0,0],3.5),col:BLUE,bg:-1},
+   {dyn:()=>arrow([0,y,0],[0,0,s.fy*RC_/100],3.5),col:GREEN,bg:-1},res]},
+ update(dt,w){this.st.psi+=40*w*dt/R1},
+ ctrl(){const s=this.st;return`<div class="row"><label>前後力 F<sub>x</sub> <input id="fx" type="range" min="-120" max="120" value="${s.fx}"> <b id="fxv">${s.fx}</b>%</label>
+  <label>横力 F<sub>y</sub> <input id="fy" type="range" min="-120" max="120" value="${s.fy}"> <b id="fyv">${s.fy}</b>%</label><span style="font-size:.88em">（μF<sub>z</sub> を 100% とした割合）</span></div>
+  <div class="row"><span>場面：</span><button data-p="90,0">直線で全開加速</button><button data-p="0,85">一定速度でカーブ</button><button data-p="70,80">カーブ中にアクセル全開</button><button data-p="-60,60">ブレーキしながら曲がる</button><button data-p="-95,0">直線で急ブレーキ</button>
+  <span>路面：</span>${rbtn(s.road)}</div>`},
+ bind(){const s=this.st,set=(a,b)=>{s.fx=a;s.fy=b;$('fx').value=a;$('fy').value=b;$('fxv').textContent=a;$('fyv').textContent=b;updInfo()};
+  $('fx').oninput=e=>set(+e.target.value,s.fy);$('fy').oninput=e=>set(s.fx,+e.target.value);
+  document.querySelectorAll('[data-p]').forEach(b=>b.onclick=()=>{const[a,c]=b.dataset.p.split(',').map(Number);set(a,c)});bindRoad(s)},
+ desc:`<h3>見どころ</h3>地面に描いた緑の円が<b>摩擦円</b>です。半径はそのタイヤが出せる力の上限 <b>μ·F<sub>z</sub></b> を表します。<br>
+ 青の矢印が前後力 F<sub>x</sub>（右向き＝駆動、左向き＝制動）、緑の矢印が横力 F<sub>y</sub>（カーブで車を曲げる力）、オレンジの矢印が 2 つの<b>合力</b>です。合力が円からはみ出すと<b>赤</b>になり、タイヤは滑り出します。<br>
+ 「一定速度でカーブ」から「カーブ中にアクセル全開」に切り替えると、横力に使っている分だけ前後力の余裕が減ることがわかります。FF 車でカーブ中にアクセルを踏むと外へふくらむ（アンダーステア）のはこのためです。<br>
+ 横力を出すとき、タイヤは進行方向に対して少し斜めを向きます（<b>スリップ角</b>、ここでは誇張して表示）。`,
+ info(){const s=this.st,f=this.F(),u=Math.hypot(s.fx,s.fy),rem=Math.sqrt(Math.max(0,f.lim**2-f.fy**2));
+  return`<h3>${ROADS[s.road].n}路面（μ = ${ROADS[s.road].mu}、F<sub>z</sub> = ${FZ} N）</h3>
+  <div class="eq">√(F<sub>x</sub>² + F<sub>y</sub>²) = √(${f0(f.fx)}² + ${f0(f.fy)}²) = <b>${f0(f.res)} N</b></div>
+  <div class="eq">上限 μ·F<sub>z</sub> = ${ROADS[s.road].mu} × ${FZ} = <b>${f0(f.lim)} N</b>　→　使用率 <b>${f0(u)}%</b> ${u>100?'<span class="warn">（はみ出し：滑る）</span>':''}</div>
+  <div class="eq">この横力のまま出せる前後力 = √((μF<sub>z</sub>)² − F<sub>y</sub>²) = <b>${f0(rem)} N</b>　（直進時の ${f0(rem/f.lim*100)}%）</div>
+  <p style="font-size:.88em;color:var(--muted)">実際のタイヤは前後方向と横方向で上限が少し違い、円ではなく楕円（摩擦楕円）に近くなります。また荷重移動で F<sub>z</sub> が変わると円の大きさも変わります（②を参照）。</p>`},
+ labels(){const s=this.st,k=RC_/100;const l=[{p:[RC_*0.71,-R1+2,-RC_*0.71],t:'摩擦円（半径 μF_z）'}];
+  if(Math.abs(s.fx)>8)l.push({p:[s.fx*k+Math.sign(s.fx)*12,-R1+2,0],t:'F_x'});if(Math.abs(s.fy)>8)l.push({p:[0,-R1+2,s.fy*k+Math.sign(s.fy)*12],t:'F_y'});
+  if(Math.abs(s.fx)>8&&Math.abs(s.fy)>8)l.push({p:[s.fx*k*1.1,-R1+12,s.fy*k*1.1],t:'合力'});l.push({p:[RC_+20,-R1+2,0],t:'前 →'});return l}};
+
+// ================= 共通：車両の走行シミュレーション（トランスミッション3D構造の⑥と同じ FF・4 速の車） =================
+// 座標：x = 車の前方、y = 上、z = 車の右側。1 単位 = 4 cm（1 m = 25 単位）。動きは実際の 1/40 の速さで表示
+const SLOW=1/40,UM=25,TIRE_C=[60,60,66];
+const VEH={m:1200,r:0.32,L:2.6,lr:1.56,lf:1.04,h:0.55,tw:1.55,eta:0.92,iF:41/12,ig:[37/13,31/19,27/23,23/27],CdA:0.7,AX:28,XR:-37,ZW:19.4};
+const Tfull=N=>Math.max(0,190*(1-((N-4200)/5200)**2));      // 全負荷トルク [N·m]
+function newVeh(){return{thr:30,brk:0,steer:0,mu:1,road:0,v:0,Ne:800,n:1,shiftT:0,slipCl:true,ax:0,ay:0,yaw:0,ps:0,X:0,Z:0,wa:0,te:0,Te:0,Fd:0,lim:'',under:false,
+ Fz:[0,0,0,0],Fx:[0,0,0,0],Fy:[0,0,0,0],trail:[],tt:0,view:0,body:true}}
+function vehStep(s,dt,ks){const c=VEH,g=9.81,m=c.m,thr=s.thr/100,brk=s.brk/100,ap=(x,y,r)=>x+(y-x)*Math.min(1,dt*r),rpm=n=>s.v/c.r*c.ig[n-1]*c.iF*60/(2*PI);
+ // 自動変速（アクセルを踏んでいるほど高い回転までひっぱる）
+ if(s.shiftT>0)s.shiftT-=dt;
+ else if(!s.slipCl&&s.n<4&&s.Ne>2300+3700*thr&&brk===0){s.n++;s.shiftT=0.35}
+ else if(s.n>1&&rpm(s.n)<1300+900*thr){s.n--;s.shiftT=0.35}
+ // エンジンとクラッチ（発進時は半クラッチ、変速中は駆動力ゼロ）
+ const iT=c.ig[s.n-1]*c.iF,Nw=rpm(s.n),Nl=thr>0?1100+1700*thr:800,fric=12+s.Ne/350;
+ s.slipCl=s.n===1&&Nw<Nl;let Te;
+ if(s.shiftT>0){s.Ne=ap(s.Ne,Math.max(800,Nw),8);Te=0}
+ else if(s.slipCl){s.Ne=ap(s.Ne,Nl,4);Te=thr*Tfull(s.Ne)}
+ else{s.Ne=Nw;Te=thr*Tfull(s.Ne)-(1-thr)*fric;if(s.Ne>6600)Te=Math.min(Te,-fric)}
+ s.Te=Te;
+ // 旋回：ハンドル角 → 必要な横加速度。タイヤの限界を超えると曲がり切れない（アンダーステア）
+ const d=s.steer*0.45,mu=s.mu,ayDes=s.v*s.v*Math.tan(d)/c.L,ayMax=Math.sqrt(Math.max(0,(mu*g)**2-s.ax*s.ax));
+ s.under=Math.abs(ayDes)>ayMax&&s.v>1;s.ay=s.under?Math.sign(ayDes)*ayMax:ayDes;
+ s.yaw=s.v>0.5?s.ay/s.v:s.v*Math.tan(d)/c.L;
+ // 接地荷重（前後・左右の荷重移動）。並び：右前, 左前, 右後, 左後
+ const sf=c.lr/c.L,sr=c.lf/c.L,lt=m*s.ax*c.h/c.L,la=m*s.ay*c.h/c.tw,Fzf=m*g*sf-lt,Fzr=m*g*sr+lt;
+ s.Fz=[Fzf/2-la*sf,Fzf/2+la*sf,Fzr/2-la*sr,Fzr/2+la*sr].map(x=>Math.max(0,x));
+ const FyA=[m*s.ay*sf,m*s.ay*sr];
+ s.Fy=s.Fz.map((z,i)=>{const a=i<2?0:2,sum=s.Fz[a]+s.Fz[a+1];return sum>0?FyA[i<2?0:1]*z/sum:0});
+ const av=s.Fz.map((z,i)=>Math.sqrt(Math.max(0,(mu*z)**2-s.Fy[i]**2)));   // 横力を引いた残りの前後力の余裕
+ // 駆動力：デフは左右に等分するので、荷重の軽い方の輪で上限が決まる
+ const Fd=s.shiftT>0?0:Te*iT*c.eta/c.r,FdMax=2*Math.min(av[0],av[1]),Fda=Fd>0?Math.min(Fd,FdMax):Fd;
+ s.lim=Fd>FdMax+1?(s.Fz[0]<s.Fz[1]?'右':'左')+'前輪が空転（駆動力が頭打ち）':'';
+ // ブレーキ：接地荷重に比例して配分し、各輪の限界で止める（ABS）
+ const FbD=brk*0.9*m*g,sz=s.Fz.reduce((a,b)=>a+b,0);let Fb=s.Fz.map((z,i)=>Math.min(FbD*z/sz,av[i]));
+ if(s.v<0.05){const k=Math.max(0,Fda)/Math.max(1,Fb.reduce((a,b)=>a+b,0));if(k<1)Fb=Fb.map(x=>x*k)}
+ else if(brk>0&&FbD>Fb.reduce((a,b)=>a+b,0)+1)s.lim=s.lim||'ブレーキ力がタイヤの限界（ABS 作動中）';
+ s.Fx=s.Fz.map((z,i)=>(i<2?Fda/2:0)-Fb[i]);s.Fd=Fda;
+ const Fsum=s.Fx.reduce((a,b)=>a+b,0),R=s.v>0.01?0.012*m*g+0.5*1.2*c.CdA*s.v*s.v:0;
+ s.ax=(Fsum-R)/(m*1.08);s.v=Math.max(0,s.v+s.ax*dt);if(s.v===0&&s.ax<0)s.ax=0;
+ // 表示用の動き（実際の 1/40 の速さ）
+ const vt=dt*ks*SLOW;s.ps+=s.yaw*vt;s.X+=cos(s.ps)*s.v*UM*vt;s.Z+=sin(s.ps)*s.v*UM*vt;s.wa+=s.v/c.r*vt;s.te+=s.Ne*6*vt;
+ s.tt+=dt;if(s.tt>0.1){s.tt=0;s.trail.push([s.ax,s.ay,s.Ne,s.Te]);if(s.trail.length>60)s.trail.shift()}}
+function groundFaces(s){const T=30,F=[],ci=Math.round(s.X/T),cj=Math.round(s.Z/T),R=Ry(s.ps),c1=[176,178,172],c2=[146,150,146],P=(x,z)=>mv(R,[x-s.X,0,z-s.Z]);
+ for(let i=ci-7;i<=ci+7;i++)for(let j=cj-7;j<=cj+7;j++){const x0=i*T,z0=j*T;F.push({v:[P(x0,z0),P(x0+T,z0),P(x0+T,z0+T),P(x0,z0+T)],c:((i+j)&1)?c1:c2})}return F}
+function carBody(){const BP=[[-47,5],[-48,17],[-45,27],[-36,34],[-14,36],[2,35],[14,30],[40,28.5],[49,22],[50,10],[48,5]],BZ=21,bf=[];
+ for(let i=0;i<BP.length-1;i++){const a=BP[i],b=BP[i+1];bf.push({v:[[a[0],a[1],-BZ],[b[0],b[1],-BZ],[b[0],b[1],BZ],[a[0],a[1],BZ]]})}
+ [-BZ,BZ].forEach(z=>BP.forEach((a,i)=>{const b=BP[(i+1)%BP.length];bf.push({v:[[0,20,z],[a[0],a[1],z],[b[0],b[1],z]]})}));return bf}
+function carBase(s,parts){parts.push({dyn:()=>groundFaces(s),bg:2,col:STEEL},{mesh:[{v:[[-46,0.05,-20],[48,0.05,-20],[48,0.05,20],[-46,0.05,20]],c:[0,0,0]}],alpha:0.18,bg:1})}
+function carWheels(s,parts){const c=VEH,w=tube(5.4,8,-2.4,2.4,36,TIRE_C,12).concat(cyl(5.4,-1.4,1.4,20,STEEL,5),box(3.8,5.3,-0.7,0.7,-1.5,1.5,MARK));
+ [[c.AX,c.ZW,1],[c.AX,-c.ZW,1],[c.XR,c.ZW,0],[c.XR,-c.ZW,0]].forEach(([x,z,f])=>parts.push({mesh:w,col:TIRE_C,M:()=>({R:mm(Ry(f?-s.steer*0.45:0),Rz(-s.wa)),T:[x,8,z]})}));
+ parts.push({mesh:cyl(0.7,-17,17,12,STEEL,4),col:STEEL,M:()=>({R:Rz(-s.wa),T:[c.AX,8,0]})},{mesh:box(c.XR-1,c.XR+1,7,9,-17,17,DARK),col:DARK})}
+function vehCtrl(m,extra){const s=m.st;return`<div class="row"><label>アクセル <input id="thr" type="range" min="0" max="100" value="${s.thr}"> <b id="thrv">${s.thr}</b>%</label>
+ <label>ブレーキ <input id="brk" type="range" min="0" max="100" value="${s.brk}"> <b id="brkv">${s.brk}</b>%</label>
+ <label>ハンドル 左 <input id="str" type="range" min="-1" max="1" step="0.02" value="${s.steer}"> 右</label><button id="str0">まっすぐ</button></div>
+ <div class="row"><span>視点：</span>${m.VIEWS.map((v,k)=>`<button data-v="${k}">${v.n}</button>`).join('')}
+ <label><input id="bd" type="checkbox" ${s.body?'checked':''}> ボディを表示</label><button id="rst">停車に戻す</button></div>${extra||''}`}
+function vehView(m,k){const v=m.VIEWS[k];m.st.view=k;Object.assign(cam,{yaw:v.yaw,pitch:v.pitch,dist:v.dist});m.target=v.t.slice();
+ document.querySelectorAll('[data-v]').forEach(b=>b.classList.toggle('on',+b.dataset.v===k))}
+function vehBind(m){const s=m.st;
+ [['thr','thrv'],['brk','brkv']].forEach(([a,b])=>$(a).oninput=e=>{s[a]=+e.target.value;$(b).textContent=e.target.value});
+ $('str').oninput=e=>{s.steer=+e.target.value};$('str0').onclick=()=>{s.steer=0;$('str').value=0};
+ document.querySelectorAll('[data-v]').forEach(b=>b.onclick=()=>vehView(m,+b.dataset.v));
+ $('bd').onchange=e=>{s.body=e.target.checked};
+ $('rst').onclick=()=>{Object.assign(s,{v:0,thr:0,brk:0,steer:0,n:1,shiftT:0,ax:0,ay:0,trail:[]});['thr','brk','str'].forEach(k=>$(k).value=0);$('thrv').textContent=$('brkv').textContent='0'};
+ vehView(m,s.view)}
+function vehHud(c,s,W){const x=10,y=10,w=250,bw=w-20,F='"Yu Gothic UI",sans-serif';
+ c.fillStyle='rgba(20,24,30,.72)';c.fillRect(x,y,w,82);c.fillStyle='#fff';c.textAlign='left';c.textBaseline='alphabetic';
+ c.font='bold 24px '+F;c.fillText(f0(s.v*3.6)+' km/h',x+10,y+32);
+ c.font='13px '+F;c.fillText(`${f0(s.Ne)} rpm　${s.n}速${s.shiftT>0?'（変速中）':s.slipCl?(s.thr>0?'（発進：半クラッチ）':'（停車・クラッチ切）'):''}`,x+10,y+52);
+ c.fillStyle='rgba(255,255,255,.18)';c.fillRect(x+10,y+62,bw,8);c.fillStyle='rgba(230,70,60,.7)';c.fillRect(x+10+bw*6500/7500,y+62,bw*1000/7500,8);
+ c.fillStyle='#e88030';c.fillRect(x+10,y+62,bw*Math.min(1,s.Ne/7500),8);
+ const msg=s.under?'曲がり切れない：前輪が横に滑っている（アンダーステア）':s.lim;
+ if(msg){c.font='14px '+F;const m=c.measureText(msg).width+20;c.fillStyle='rgba(184,86,29,.92)';c.fillRect(W/2-m/2+60,y,m,28);
+  c.fillStyle='#fff';c.textAlign='center';c.textBaseline='middle';c.fillText(msg,W/2+60,y+14)}}
+
+// ================= モデル4：車両の走行とタイヤ =================
+const FK=11/3000;   // 力の表示倍率：3000 N → 11 単位（44 cm）
+const carT={name:'④ 車両の走行とタイヤ',live:true,st:newVeh(),
+ VIEWS:[{n:'全体',yaw:-2.35,pitch:0.42,dist:165,t:[-4,8,0]},{n:'前輪（近く）',yaw:-2.0,pitch:0.5,dist:75,t:[28,4,0]},{n:'真上',yaw:PI/2,pitch:1.45,dist:180,t:[-4,0,0]}],
+ cam:{yaw:-2.35,pitch:0.42,dist:165},target:[-4,8,0],
+ build(){const s=this.st,c=VEH,parts=[];carBase(s,parts);carWheels(s,parts);
+  [[c.AX,c.ZW],[c.AX,-c.ZW],[c.XR,c.ZW],[c.XR,-c.ZW]].forEach(([x,z],i)=>{
+   parts.push({dyn:()=>{const R=s.mu*s.Fz[i]*FK;return R<0.6?[]:xf(tube(R-0.35,R+0.35,0,0.2,40),Q1,[x,0.12,z])},col:GREEN,bg:1});
+   parts.push({dyn:()=>arrow([x,0.8,z],[s.Fx[i]*FK,0,0],1.3),col:BLUE,bg:-1});
+   parts.push({dyn:()=>arrow([x,0.8,z],[0,0,s.Fy[i]*FK],1.3),col:GREEN,bg:-1});
+   const rs={dyn:()=>{rs.col=this.use(i)>0.97?REDC:ORANGE;return arrow([x,1.3,z],[s.Fx[i]*FK,0,s.Fy[i]*FK],1.9)},col:ORANGE,bg:-2};parts.push(rs)});
+  // 重心とボディ（加減速で前後に、旋回で左右に傾く）
+  const P=[0,14,0],tilt=()=>{const R=mm(Rz(s.ax*0.012),Rx(-s.ay*0.012)),q=mv(R,P);return{R,T:[P[0]-q[0],P[1]-q[1],P[2]-q[2]]}};
+  parts.push({mesh:tr(cyl(1.6,-1.6,1.6,12,MARK),[0,c.h*UM,0]),col:MARK,M:tilt});
+  this.bodyPart={mesh:carBody(),col:[150,178,210],alpha:0.14,M:tilt};parts.push(this.bodyPart);this.parts=parts},
+ use(i){const s=this.st;return Math.hypot(s.Fx[i],s.Fy[i])/Math.max(1,s.mu*s.Fz[i])},
+ update(dt,w){const s=this.st;s.mu=ROADS[s.road].mu;vehStep(s,dt,w);this.bodyPart.hide=!s.body},
+ ctrl(){return vehCtrl(this,`<div class="row"><span>路面：</span>${rbtn(this.st.road)}<span style="font-size:.88em">ためしてみよう：乾燥路でアクセル全開 → 雪道で同じ操作、カーブ中にアクセル全開、高速からハンドルを大きく切る</span></div>`)},
+ bind(){vehBind(this);bindRoad(this.st)},
+ desc:`<h3>見どころ</h3>トランスミッション3D構造の「⑥ 車両の走行と駆動系」と同じ FF 車を走らせながら、<b>4 輪それぞれのタイヤの力</b>を表示しています。<br>
+ 各タイヤの足元の<b>緑の円が摩擦円</b>（半径 = μ × その輪の接地荷重）、青が前後力 F<sub>x</sub>、緑が横力 F<sub>y</sub>、オレンジが合力です。合力が円に届くと<b>赤</b>になり、それ以上の力は出せません。<br>
+ 加速すると前輪の円が小さく後輪の円が大きくなり（荷重移動）、カーブでは<b>外側の輪の円が大きく、内側が小さく</b>なります。FF 車はデフで左右の前輪に同じ駆動力を配るので、カーブ中にアクセルを踏むと<b>内側の前輪が先に空転</b>します。<br>
+ 右下の <b>G-G ダイアグラム</b>は、車にかかる加速度（縦：加速・制動、横：旋回）を点で表します。点は路面の μ で決まる円（μg）の外には出られません。<br>※ 動きはスローモーションです。車体の傾きは誇張しています。後輪駆動・横滑り（オーバーステア）は扱っていません。`,
+ info(){const s=this.st,c=VEH,nm=['右前','左前','右後','左後'];
+  let h=`<h3>${ROADS[s.road].n}路面（μ = ${s.mu}）：a<sub>x</sub> = ${f2(s.ax)} m/s²（${f2(s.ax/G)} G）、a<sub>y</sub> = ${f2(s.ay)} m/s²（${f2(s.ay/G)} G）</h3>
+  <table><tr><th>輪</th><th>接地荷重 F<sub>z</sub></th><th>前後力 F<sub>x</sub></th><th>横力 F<sub>y</sub></th><th>使用率 √(F<sub>x</sub>²+F<sub>y</sub>²)/μF<sub>z</sub></th></tr>`;
+  nm.forEach((n,i)=>{const u=this.use(i);h+=`<tr><td>${n}</td><td class="n">${f0(s.Fz[i])} N</td><td class="n">${f0(s.Fx[i])} N</td><td class="n">${f0(s.Fy[i])} N</td><td class="n">${u>0.97?'<span class="warn">':''}${f0(u*100)} %${u>0.97?'</span>':''}</td></tr>`});
+  return h+`</table>
+  <div class="eq">前後の荷重移動 ΔF<sub>z,x</sub> = m·a<sub>x</sub>·h / L = ${f0(c.m*s.ax*c.h/c.L)} N（前 → 後）</div>
+  <div class="eq">左右の荷重移動 ΔF<sub>z,y</sub> = m·a<sub>y</sub>·h / b = ${f0(Math.abs(c.m*s.ay*c.h/c.tw))} N（内 → 外、b：トレッド ${c.tw} m）</div>
+  <div class="eq">旋回：a<sub>y</sub> = v² / R，　R ≈ L / tanδ　→　${Math.abs(s.ay)>0.05?'R = '+f1(s.v*s.v/Math.abs(s.ay))+' m':'直進'}${s.under?'　<span class="warn">（タイヤの限界でこれ以上曲がれない）</span>':''}</div>
+  <div class="eq">G-G の限界：√(a<sub>x</sub>² + a<sub>y</sub>²) ≤ μg = ${f2(s.mu*G)} m/s²　→ いま ${f0(Math.hypot(s.ax,s.ay)/(s.mu*G)*100)} %</div>`},
+ labels(){const s=this.st,c=VEH;if(cam.dist<60)return[];
+  return[[c.AX,c.ZW],[c.AX,-c.ZW],[c.XR,c.ZW],[c.XR,-c.ZW]].map(([x,z],i)=>({p:[x,-2,z*1.55],t:`F_z ${f0(s.Fz[i])} N／${f0(this.use(i)*100)}%`}))},
+ hud(c,W,H){const s=this.st;vehHud(c,s,W);
+  const w=210,h=220,x=W-w-10,y=H-h-10,cx=x+w/2,cy=y+h/2+10,k=78/(1.05*G),R=s.mu*G*k;
+  c.fillStyle='rgba(20,24,30,.85)';c.fillRect(x,y,w,h);c.font='12px "Yu Gothic UI",sans-serif';
+  c.strokeStyle='rgba(255,255,255,.2)';c.lineWidth=1;c.beginPath();c.moveTo(cx-90,cy);c.lineTo(cx+90,cy);c.moveTo(cx,cy-88);c.lineTo(cx,cy+88);c.stroke();
+  c.beginPath();c.arc(cx,cy,G*k*0.5,0,7);c.stroke();
+  c.strokeStyle='#6cc58a';c.lineWidth=2;c.beginPath();c.arc(cx,cy,R,0,7);c.stroke();
+  s.trail.forEach((t,i)=>{c.fillStyle=`rgba(240,144,64,${0.12+0.5*i/s.trail.length})`;c.beginPath();c.arc(cx+t[1]*k,cy-t[0]*k,2.5,0,7);c.fill()});
+  const u=Math.hypot(s.ax,s.ay)/(s.mu*G);c.fillStyle=u>0.97?'#e04a3a':'#f09040';c.strokeStyle='#fff';c.lineWidth=2;c.beginPath();c.arc(cx+s.ay*k,cy-s.ax*k,6,0,7);c.fill();c.stroke();
+  c.fillStyle='rgba(255,255,255,.8)';c.textAlign='center';c.textBaseline='middle';c.fillText('加速',cx,cy-96+6);c.fillText('制動',cx,cy+96-4);
+  c.textAlign='left';c.fillText('右',cx+78,cy-10);c.textAlign='right';c.fillText('左',cx-78,cy-10);
+  c.textAlign='left';c.fillStyle='#fff';c.fillText('G-G ダイアグラム（緑の円 = μg）',x+10,y+14);
+  c.fillStyle='rgba(255,255,255,.65)';c.fillText('細い円 = 0.5 G',x+10,y+h-10)}};
+
+// ---------- 部品の説明 [部品名, 図での色・位置, 役割, ポイント] ----------
+const PARTS=[
+ [['トレッド','タイヤの外周（濃淡のしま）','路面と接して力を伝えるゴムの部分。溝が水を逃がす。','ゴムがたわんで少しずつ滑るので、力を出すと必ずスリップ率が生じる。'],
+  ['接地面（コンタクトパッチ）','タイヤの下の黒い四角','タイヤと路面が実際に触れている部分。すべての力はここを通る。','乗用車で 1 輪あたりハガキ 1 枚程度の面積。荷重と空気圧で大きさが変わる。'],
+  ['サイドウォール','タイヤの側面','荷重を支え、たわんで乗り心地をよくする。','扁平率が低い（側面が薄い）ほど、たわみが小さくハンドリングがシャープになる。'],
+  ['ホイール','銀色の円板（黄色い目印つき）','タイヤを支え、ドライブシャフトからのトルクを伝える。','黄色の目印で、ホイールの回転（周速）が見える。'],
+  ['車速 v・周速 rω','緑・オレンジの矢印','v：車が進む速さ。rω：タイヤ表面が回る速さ。','駆動：s = (rω − v)/rω、制動：s = (v − rω)/v。']],
+ [['重心 G','黄色の小さな円柱','車の質量 m が集まっているとみなせる点。','高さ h が高いほど荷重移動が大きい（ΔF<sub>z</sub> = m·a·h/L）。'],
+  ['ボディ（ばね上）','半透明の箱','サスペンションのばねに支えられている部分。','加速でノーズアップ、制動でノーズダイブ（前のめり）する。'],
+  ['前輪・後輪','黒いタイヤ','接地荷重 F<sub>z</sub> を受け、前後力 F<sub>x</sub> を出す。','ホイールベース L = l<sub>f</sub> + l<sub>r</sub>。この車は前輪荷重 60%（エンジンが前にある FF 車の典型）。'],
+  ['接地荷重 F<sub>z</sub>','紫の矢印（上向き）','路面がタイヤを押し上げる力。','4 輪の合計は常に m·g（平坦路）。加速・制動で前後の配分だけが変わる。'],
+  ['前後力 F<sub>x</sub>','青の矢印（限界を超えると赤）','駆動輪が路面を蹴る力、またはブレーキ力。','1 輪あたりの上限は μ·F<sub>z</sub>。'],
+  ['慣性力 m·a','黄色の矢印（重心）','加速と逆向きに重心にかかるとみなす力（ダランベールの原理）。','この力と F<sub>x</sub> が路面の高さで作るモーメントが、荷重移動を起こす。']],
+ [['摩擦円','地面の緑の円','タイヤが出せる力の上限。半径 = μ·F<sub>z</sub>。','前後力と横力は「合わせて」この円の内側に限られる。'],
+  ['前後力 F<sub>x</sub>','青の矢印','加速（前向き）・制動（後ろ向き）の力。','駆動輪の F<sub>x</sub> はトランスミッションからの駆動力で決まる。'],
+  ['横力 F<sub>y</sub>（コーナリングフォース）','緑の矢印','車を曲げる力。旋回の遠心力とつり合う。','F<sub>y</sub> = m·v²/R（旋回半径 R）。小さなスリップ角では F<sub>y</sub> ≈ C<sub>α</sub>·α。'],
+  ['合力','オレンジの矢印（はみ出すと赤）','タイヤが路面に実際に出している力。','√(F<sub>x</sub>² + F<sub>y</sub>²) ≤ μF<sub>z</sub>。'],
+  ['スリップ角 α','タイヤの向き（誇張）','タイヤの向きと実際に進む方向のずれ。','横力を出すために必要。数度で横力はほぼ最大になる。']],
+ [['摩擦円（各輪の足元）','緑の円','その輪が出せる力の上限。半径 = μ·F<sub>z</sub>。','荷重移動で F<sub>z</sub> が変わるので、円の大きさも走り方に合わせて変わる。'],
+  ['前後力 F<sub>x</sub>・横力 F<sub>y</sub>・合力','青・緑・オレンジの矢印（限界で赤）','各輪が路面に出している力。','前輪の F<sub>x</sub> はデフで左右等分。ブレーキは荷重に比例して 4 輪に配分（ABS で各輪の限界まで）。'],
+  ['重心・ボディ','黄色の円柱・半透明の外形','慣性力がかかる点と車体。','加速でノーズアップ、制動でノーズダイブ、旋回で外側へロール（傾きは誇張）。'],
+  ['前輪（駆動輪・操舵輪）','前の黒いタイヤ','駆動力と、曲がるための横力の両方を受け持つ。','FF 車は前輪の摩擦円を駆動と旋回で分け合うので、カーブ中の加速で外へふくらみやすい（アンダーステア）。'],
+  ['後輪','後ろの黒いタイヤ','車体を支え、旋回の横力を出し、ブレーキをかける。','加速すると荷重が増えて円が大きくなるが、FF 車では駆動に使えない。'],
+  ['G-G ダイアグラム（右下）','画面右下','車の前後加速度と横加速度を 1 つの点で表す。','点は半径 μg の円の内側に限られる（車全体の摩擦円）。']]];
+function partsHTML(k){return'<h3>部品・記号の説明</h3><div style="overflow-x:auto"><table><tr><th>名称</th><th>図での色・位置</th><th>役割</th><th>ポイント</th></tr>'+PARTS[k].map(r=>`<tr><td><b>${r[0]}</b></td><td>${r[1]}</td><td>${r[2]}</td><td>${r[3]}</td></tr>`).join('')+'</table></div>'}
+
+// ---------- アプリ ----------
+const models=[slip,load,circ,carT];let playing=true;
+function updInfo(){$('info').innerHTML=cur.info()}
+function setModel(k){cur=models[k];Object.assign(cam,cur.cam);cur.build();cur.update(0,0);
+ $('ctl').innerHTML=cur.ctrl();cur.bind();$('desc').innerHTML=cur.desc;$('parts').innerHTML=partsHTML(k);updInfo();
+ document.querySelectorAll('#tabs button').forEach((b,i)=>b.classList.toggle('on',i===k))}
+$('tabs').innerHTML=models.map((m,k)=>`<button>${m.name}</button>`).join('');
+document.querySelectorAll('#tabs button').forEach((b,k)=>b.onclick=()=>setModel(k));
+$('play').onclick=e=>{playing=!playing;e.target.textContent=playing?'一時停止':'再生'};
+let last=performance.now(),acc=0;
+function loop(now){const dt=Math.min(0.05,(now-last)/1000);last=now;
+ if(playing)cur.update(dt,+$('spd').value);render();
+ if(cur.live&&(acc+=dt)>0.25){acc=0;updInfo()}requestAnimationFrame(loop)}
+setModel(Math.min(models.length-1,+location.hash.slice(1)||0));requestAnimationFrame(loop);
+</script>
+</body>
+</html>

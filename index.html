@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CarStudy 自動車学習ノート</title>
+<style>
+:root{--bg:#fbfaf7;--fg:#1f2328;--muted:#5b6470;--line:#d9d5cc;--acc:#1f5fa8;--acc2:#b8561d;--box:#f1eee7}
+@media (prefers-color-scheme:dark){:root{--bg:#17191c;--fg:#e6e6e3;--muted:#a3a9b1;--line:#3a3d42;--acc:#79aef0;--acc2:#f0a06b;--box:#212328}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.8 "Yu Gothic UI","Meiryo",sans-serif}
+.wrap{max-width:920px;margin:0 auto;padding:32px 16px 80px}
+h1{font-size:1.9em;margin:.2em 0 .1em}
+.lead{color:var(--muted);margin:0 0 28px}
+.flow{display:grid;gap:14px}
+.card{background:var(--box);border:1px solid var(--line);border-left:4px solid var(--acc);border-radius:8px;padding:16px 20px}
+.card .step{font-size:.85em;color:var(--acc2);font-weight:bold}
+.card h2{font-size:1.3em;margin:.1em 0 .3em}
+.card p{margin:0 0 10px;color:var(--muted)}
+.links{display:flex;flex-wrap:wrap;gap:10px}
+.links a{display:inline-block;padding:6px 14px;border:1px solid var(--acc);border-radius:6px;color:var(--acc);text-decoration:none}
+.links a:hover{background:var(--acc);color:var(--bg)}
+.arrow{text-align:center;color:var(--muted);line-height:1}
+footer{margin-top:40px;font-size:.85em;color:var(--muted)}
+</style>
+</head>
+<body>
+<div class="wrap">
+<h1>CarStudy 自動車学習ノート</h1>
+<p class="lead">動力の流れ（エンジン → トランスミッション → タイヤ・車両）の順に、仕組みを図・物理式・3Dビューアで学べます。</p>
+<div class="flow">
+  <section class="card">
+    <div class="step">① 入力側</div>
+    <h2>エンジン</h2>
+    <p>トルク・出力、熱効率、燃費マップ</p>
+    <div class="links"><a href="engine/note.html">学習ノート</a><a href="engine/3d.html">3D構造ビューア</a></div>
+  </section>
+  <div class="arrow">▼</div>
+  <section class="card">
+    <div class="step">② 変速</div>
+    <h2>トランスミッション</h2>
+    <p>歯車対・MT・遊星歯車・CVT・デフの変速の仕組み</p>
+    <div class="links"><a href="transmission/note.html">学習ノート</a><a href="transmission/3d.html">3D構造ビューア</a></div>
+  </section>
+  <div class="arrow">▼</div>
+  <section class="card">
+    <div class="step">③ 出力側</div>
+    <h2>タイヤと車両運動</h2>
+    <p>スリップ、荷重移動、摩擦円、加速シミュレーション</p>
+    <div class="links"><a href="vehicle-dynamics/note.html">学習ノート</a><a href="vehicle-dynamics/3d.html">3D構造ビューア</a></div>
+  </section>
+</div>
+<footer>外部ライブラリなし・すべてブラウザだけで動作します。</footer>
+</div>
+</body>
+</html>

@@ -1,0 +1,375 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>エンジン学習ノート</title>
+<style>
+:root{--bg:#fbfaf7;--fg:#1f2328;--muted:#5b6470;--line:#d9d5cc;--acc:#1f5fa8;--acc2:#b8561d;--box:#f1eee7;--eq:#eef3fa;--grid:#e4e0d8}
+@media (prefers-color-scheme:dark){:root{--bg:#17191c;--fg:#e6e6e3;--muted:#a3a9b1;--line:#3a3d42;--acc:#79aef0;--acc2:#f0a06b;--box:#212328;--eq:#1d2633;--grid:#2c2f34}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.8 "Yu Gothic UI","Meiryo",sans-serif}
+.wrap{max-width:920px;margin:0 auto;padding:24px 16px 80px}
+h1{font-size:1.9em;margin:.2em 0 .1em}
+h2{font-size:1.4em;margin:2.2em 0 .6em;padding-bottom:.2em;border-bottom:2px solid var(--acc)}
+h3{font-size:1.12em;margin:1.6em 0 .4em;color:var(--acc)}
+.lead{color:var(--muted)}
+nav{background:var(--box);border:1px solid var(--line);border-radius:8px;padding:12px 18px;margin:20px 0}
+nav ol{margin:0;padding-left:1.4em;columns:2}
+nav a,.lead a{color:var(--acc);text-decoration:none}
+.eq{background:var(--eq);border-left:4px solid var(--acc);padding:10px 16px;margin:12px 0;font-family:"Cambria Math","Cambria","Times New Roman",serif;font-size:1.12em;overflow-x:auto;white-space:nowrap}
+.eq .c{font-family:"Yu Gothic UI",sans-serif;font-size:.8em;color:var(--muted);margin-left:1.2em}
+.var{font-size:.92em;color:var(--muted);margin:-4px 0 12px 4px}
+.ex{background:var(--box);border:1px solid var(--line);border-left:4px solid var(--acc2);border-radius:6px;padding:10px 16px;margin:14px 0}
+.ex b.t{color:var(--acc2)}
+table{border-collapse:collapse;width:100%;margin:10px 0;font-size:.95em}
+th,td{border:1px solid var(--line);padding:6px 10px;text-align:left;vertical-align:top}
+th{background:var(--box)}
+.tbl{overflow-x:auto}
+figure{margin:16px 0;text-align:center}
+figure svg{max-width:100%;height:auto}
+figcaption{font-size:.9em;color:var(--muted)}
+svg text{fill:var(--fg);font-family:"Yu Gothic UI",sans-serif}
+.s{stroke:var(--fg);fill:none;stroke-width:2}
+.f1{fill:var(--acc);opacity:.25;stroke:var(--acc);stroke-width:2}
+.f2{fill:var(--acc2);opacity:.25;stroke:var(--acc2);stroke-width:2}
+.calc{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px;background:var(--box);padding:14px;border-radius:8px;border:1px solid var(--line)}
+.calc label{font-size:.9em;color:var(--muted);display:block}
+.calc input,.calc select{width:100%;padding:5px 8px;font-size:1em;border:1px solid var(--line);border-radius:4px;background:var(--bg);color:var(--fg)}
+.num td:nth-child(n+2){text-align:right;font-variant-numeric:tabular-nums}
+.note{font-size:.9em;color:var(--muted)}
+.charts{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:14px;margin:12px 0}
+.chart{position:relative;background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:8px}
+.chart h4{margin:0 0 4px;font-size:.95em}
+.chart canvas{width:100%;display:block}
+.tip{position:absolute;pointer-events:none;background:var(--box);border:1px solid var(--line);border-radius:6px;padding:4px 8px;font-size:.82em;line-height:1.5;display:none;white-space:nowrap;box-shadow:0 2px 6px rgba(0,0,0,.15);z-index:2}
+.legend{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:.82em;color:var(--muted);margin-top:4px;align-items:center}
+.legend i{display:inline-block;width:18px;height:10px;border-radius:2px;margin-right:4px;vertical-align:middle}
+.best{background:#d8f0e0}
+@media (prefers-color-scheme:dark){.best{background:#1f3a2a}}
+</style>
+</head>
+<body>
+<div class="wrap">
+<h1>エンジン学習ノート</h1>
+<p class="lead">トランスミッションに「入力」されるトルクと回転はどう生まれるのか、そして燃費のよい使い方とは何かを、図と物理式でまとめます。ブラウザでそのまま開けます（オフライン可）。<br>
+<b>▶ <a href="3d.html">3D構造ビューア</a></b>（単気筒の4ストローク、直列4気筒とトルク変動を立体的に動かして見られます。③では車を運転しながら、エンジンの動きと燃費マップ上の動作点を見られます）<br>
+関連：<b><a href="../transmission/note.html">トランスミッション学習ノート</a></b>（変速の仕組み）／<b><a href="../vehicle-dynamics/note.html">タイヤと車両運動学習ノート</a></b>（出力側：路面と加速）</p>
+
+<nav><b>目次</b>
+<ol>
+<li><a href="#s1">パワートレインの全体像</a></li>
+<li><a href="#s2">4 ストロークサイクル</a></li>
+<li><a href="#s3">排気量と圧縮比</a></li>
+<li><a href="#s4">トルクと出力</a></li>
+<li><a href="#s5">平均有効圧（BMEP）</a></li>
+<li><a href="#s6">吸入空気量とトルク</a></li>
+<li><a href="#s7">損失：図示・正味・機械効率</a></li>
+<li><a href="#s8">熱効率と燃料消費率</a></li>
+<li><a href="#s9">性能曲線（トルクカーブ）</a></li>
+<li><a href="#s10">燃費マップと最良燃費線</a></li>
+<li><a href="#s11">変速機とのつながり</a></li>
+<li><a href="#s12">計算ツール：ギヤ段ごとの動作点と燃費</a></li>
+</ol></nav>
+
+<h2 id="s1">1. パワートレインの全体像</h2>
+<p>エンジンは燃料の化学エネルギーを熱に変え、ピストンとクランクで<b>回転（トルク × 回転数）</b>に変えます。その回転をトランスミッションが走行に合ったトルクと回転数に変換し、タイヤが路面を押して車が進みます。</p>
+<figure>
+<svg viewBox="0 0 760 130" width="760">
+<defs><marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="currentColor"/></marker></defs>
+<g style="color:var(--fg)">
+<rect class="f2" x="10" y="35" width="120" height="56" rx="8"/><text x="70" y="60" text-anchor="middle">燃料</text><text x="70" y="80" text-anchor="middle" font-size="12">化学エネルギー</text>
+<rect class="f1" x="170" y="35" width="120" height="56" rx="8" style="opacity:.45"/><text x="230" y="60" text-anchor="middle">エンジン</text><text x="230" y="80" text-anchor="middle" font-size="12">T<tspan font-size="9">e</tspan>, N<tspan font-size="9">e</tspan></text>
+<rect class="f1" x="330" y="35" width="120" height="56" rx="8"/><text x="390" y="60" text-anchor="middle">変速機・デフ</text><text x="390" y="80" text-anchor="middle" font-size="12">× i<tspan font-size="9">g</tspan>·i<tspan font-size="9">f</tspan></text>
+<rect class="f1" x="490" y="35" width="120" height="56" rx="8"/><text x="550" y="60" text-anchor="middle">タイヤ</text><text x="550" y="80" text-anchor="middle" font-size="12">÷ r</text>
+<rect class="f2" x="650" y="35" width="100" height="56" rx="8"/><text x="700" y="60" text-anchor="middle">車両</text><text x="700" y="80" text-anchor="middle" font-size="12">F, v</text>
+<path class="s" d="M130 63H166" marker-end="url(#a)"/><path class="s" d="M290 63H326" marker-end="url(#a)"/><path class="s" d="M450 63H486" marker-end="url(#a)"/><path class="s" d="M610 63H646" marker-end="url(#a)"/>
+<text x="230" y="120" text-anchor="middle" font-size="13" style="fill:var(--acc2)">このノート</text>
+<text x="390" y="120" text-anchor="middle" font-size="13" style="fill:var(--muted)">TM ノート</text>
+<text x="625" y="120" text-anchor="middle" font-size="13" style="fill:var(--muted)">タイヤと車両運動ノート</text>
+</g></svg>
+<figcaption>図1　エネルギーの流れ。エンジンはトランスミッションの「入力」を決める</figcaption>
+</figure>
+
+<h2 id="s2">2. 4 ストロークサイクル</h2>
+<p>一般的なガソリンエンジンは、ピストンの 4 行程（クランク 2 回転）で 1 サイクルを完了します。力を生むのは<b>膨張行程だけ</b>で、残り 3 行程はフライホイールの慣性や他の気筒の力で回されます。</p>
+<figure>
+<svg viewBox="0 0 720 210" width="720">
+<g font-size="13" text-anchor="middle">
+<!-- 吸気 -->
+<path class="s" d="M30 30V160H110V30"/><rect class="f1" x="32" y="110" width="76" height="30"/><path class="s" d="M70 140V185"/><text x="70" y="22">吸気 ↓</text><text x="70" y="203">吸気弁 開</text><path d="M40 60l8 -14l8 14" stroke="var(--acc)" fill="none" stroke-width="2"/>
+<!-- 圧縮 -->
+<path class="s" d="M210 30V160H290V30"/><rect class="f1" x="212" y="55" width="76" height="30"/><path class="s" d="M250 85V185"/><text x="250" y="22">圧縮 ↑</text><text x="250" y="203">両弁 閉</text>
+<!-- 膨張 -->
+<path class="s" d="M390 30V160H470V30"/><rect class="f2" x="392" y="110" width="76" height="30"/><path class="s" d="M430 140V185"/><text x="430" y="22">膨張 ↓（仕事）</text><text x="430" y="203">点火 → 燃焼</text><path d="M418 50l12 -10l12 10l-12 22z" fill="var(--acc2)" opacity=".7"/>
+<!-- 排気 -->
+<path class="s" d="M570 30V160H650V30"/><rect class="f1" x="572" y="55" width="76" height="30"/><path class="s" d="M610 85V185"/><text x="610" y="22">排気 ↑</text><text x="610" y="203">排気弁 開</text><path d="M626 46l8 -14l8 14" stroke="var(--muted)" fill="none" stroke-width="2"/>
+</g>
+<path class="s" d="M120 100h70M300 100h70M480 100h70" stroke-dasharray="4 4" style="stroke:var(--muted)"/>
+</svg>
+<figcaption>図2　吸気 → 圧縮 → 膨張 → 排気（クランク角 720° で 1 サイクル）</figcaption>
+</figure>
+<p>1 気筒あたり、<b>クランク 2 回転に 1 回</b>だけ燃焼します。これが後で出てくる「4π」や「N/2」の由来です。</p>
+
+<h2 id="s3">3. 排気量と圧縮比</h2>
+<div class="eq">V<sub>h</sub> = (π/4) · D<sup>2</sup> · S <span class="c">1 気筒の行程容積（D：ボア＝内径、S：ストローク＝行程）</span></div>
+<div class="eq">V<sub>d</sub> = z · V<sub>h</sub> <span class="c">総排気量（z：気筒数）</span></div>
+<div class="eq">ε = (V<sub>h</sub> + V<sub>c</sub>) / V<sub>c</sub> <span class="c">圧縮比（V<sub>c</sub>：燃焼室容積＝ピストン上死点での残り容積）</span></div>
+<div class="ex"><b class="t">例</b>　D = 86 mm、S = 86 mm、4 気筒 → V<sub>h</sub> = π/4 × 0.086² × 0.086 = 0.000500 m³ = 0.5 L、V<sub>d</sub> = 2.0 L。ε = 12 なら V<sub>c</sub> = 0.5 / 11 ≈ 0.045 L。</div>
+<p>圧縮比が高いほど熱効率は上がります（8 章）が、高すぎると<b>ノッキング</b>（混合気が点火前に自己着火する異常燃焼）が起きるため、ガソリンでは ε ≈ 10〜14 が一般的です。</p>
+
+<h2 id="s4">4. トルクと出力</h2>
+<p>トランスミッションノートと同じく、出力はトルクと角速度の積です。エンジンの仕様表で使う単位にすると次のようになります。</p>
+<div class="eq">P = T · ω = T · 2πN / 60</div>
+<div class="eq">P [kW] = T [N·m] × N [rpm] / 9549 <span class="c">9549 = 60000 / 2π</span></div>
+<div class="ex"><b class="t">例</b>　200 N·m を 4000 rpm で出すと P = 200 × 4000 / 9549 = 83.8 kW（≈ 114 PS、1 PS = 0.7355 kW）。</div>
+<p><b>トルクは「1 回の燃焼でどれだけ強く押せるか」</b>、<b>出力は「それを毎秒何回できるか」</b>を掛けたものです。最大出力が最大トルクより高回転で出るのはこのためです。</p>
+
+<h2 id="s5">5. 平均有効圧（BMEP）</h2>
+<p>排気量の違うエンジンを比べるため、トルクを「1 サイクルの間ピストンを押し続けた平均圧力」に換算したのが<b>正味平均有効圧 p<sub>me</sub>（BMEP）</b>です。4 ストロークでは 1 サイクル（4π rad）の仕事 = p<sub>me</sub> · V<sub>d</sub> なので、</p>
+<div class="eq">T · 4π = p<sub>me</sub> · V<sub>d</sub>　→　T = p<sub>me</sub> · V<sub>d</sub> / (4π)</div>
+<p class="var">p<sub>me</sub>：[Pa]、V<sub>d</sub>：[m³]</p>
+<div class="ex"><b class="t">例</b>　2.0 L、T = 200 N·m → p<sub>me</sub> = 4π × 200 / 0.002 = 1.26 MPa。自然吸気ガソリンの全負荷で 1.0〜1.3 MPa、ターボで 1.8〜2.5 MPa 程度です。BMEP がわかれば「排気量あたりの頑張り具合」が比較できます。</div>
+
+<h2 id="s6">6. 吸入空気量とトルク</h2>
+<p>ガソリンエンジンは、空気と燃料をほぼ一定の比（理論空燃比 A/F ≈ 14.7）で燃やします。つまり<b>吸える空気の量がトルクの上限</b>を決めます。</p>
+<div class="eq">ṁ<sub>a</sub> = η<sub>v</sub> · ρ<sub>a</sub> · V<sub>d</sub> · N / (2 · 60) <span class="c">吸入空気の質量流量 [kg/s]（2 回転に 1 回吸気）</span></div>
+<div class="eq">ṁ<sub>f</sub> = ṁ<sub>a</sub> / (A/F) <span class="c">燃料の質量流量</span></div>
+<p class="var">η<sub>v</sub>：体積効率（行程容積に対して実際に吸えた空気の割合。自然吸気で 0.8〜1.0）、ρ<sub>a</sub>：空気密度 ≈ 1.2 kg/m³</p>
+<p>体積効率は吸排気管の脈動（慣性過給）やバルブタイミングで回転数ごとに変わるため、<b>トルクカーブの形はほぼ η<sub>v</sub> の形</b>になります。ターボは ρ<sub>a</sub> を上げることでトルクを増やします。部分負荷では、スロットル（絞り弁）で空気を絞ってトルクを下げます。</p>
+
+<h2 id="s7">7. 損失：図示・正味・機械効率</h2>
+<p>燃焼ガスがピストンにした仕事（<b>図示仕事</b>）がすべてクランクから出てくるわけではありません。</p>
+<div class="eq">p<sub>me</sub> = p<sub>mi</sub> − p<sub>mf</sub> − p<sub>mp</sub> <span class="c">正味 = 図示 − 摩擦損失 − ポンプ損失</span></div>
+<div class="eq">η<sub>m</sub> = p<sub>me</sub> / p<sub>mi</sub> <span class="c">機械効率</span></div>
+<ul>
+<li><b>摩擦損失 p<sub>mf</sub></b>：ピストン・軸受・動弁系・補機（オイルポンプなど）。回転数が上がるほど増える（目安 0.1〜0.3 MPa）。</li>
+<li><b>ポンプ損失 p<sub>mp</sub></b>：スロットルで絞った吸気管の負圧に逆らって空気を吸い込む仕事。<b>低負荷（スロットルをあまり開けない）ほど大きい</b>。</li>
+</ul>
+<p>損失は「出力に関係なくほぼ一定でかかる」ので、<b>軽い負荷で回すほど、損失の割合が大きくなって効率が落ちます</b>。これが 10 章の燃費マップの形を決める一番大事な性質です。</p>
+
+<h2 id="s8">8. 熱効率と燃料消費率</h2>
+<h3>理論熱効率（オットーサイクル）</h3>
+<div class="eq">η<sub>th</sub> = 1 − 1 / ε<sup>κ−1</sup> <span class="c">κ：比熱比（空気で 1.4）</span></div>
+<div class="ex"><b class="t">例</b>　ε = 12 → η<sub>th</sub> = 1 − 1/12<sup>0.4</sup> = 0.63。実際は冷却損失・排気損失・不完全燃焼などで図示効率 η<sub>i</sub> ≈ 0.35〜0.42、そこからさらに機械損失を引いた正味熱効率 η<sub>e</sub> は最良点でも 0.35〜0.41 程度です。</div>
+<h3>正味熱効率と燃料消費率（BSFC）</h3>
+<div class="eq">η<sub>e</sub> = P / (ṁ<sub>f</sub> · H<sub>u</sub>) <span class="c">H<sub>u</sub>：燃料の低位発熱量（ガソリン ≈ 43.5 MJ/kg）</span></div>
+<div class="eq">b<sub>e</sub> [g/kWh] = 3600 / (η<sub>e</sub> · H<sub>u</sub> [MJ/kg]) <span class="c">正味燃料消費率（BSFC）：1 kWh の仕事に使う燃料の質量</span></div>
+<div class="ex"><b class="t">例</b>　η<sub>e</sub> = 0.35 → b<sub>e</sub> = 3600 / (0.35 × 43.5) = 236 g/kWh。η<sub>e</sub> = 0.20 なら 414 g/kWh。<b>BSFC は小さいほど燃費がよい</b>。</div>
+
+<h2 id="s9">9. 性能曲線（トルクカーブ）</h2>
+<p>スロットル全開（全負荷）で各回転数のトルクを測ったものが性能曲線です。下のグラフは計算ツール（12 章）に入力したトルクカーブから描いています。出力は P = T·N/9549 で計算しています。</p>
+<div class="charts">
+<div class="chart"><h4>全負荷トルク T<sub>max</sub> [N·m]</h4><canvas id="cT" height="220"></canvas><div class="tip"></div></div>
+<div class="chart"><h4>全負荷出力 P<sub>max</sub> [kW]</h4><canvas id="cP" height="220"></canvas><div class="tip"></div></div>
+</div>
+<p class="note">トルクと出力は単位が違うので、1 枚のグラフに 2 本の縦軸で重ねず、2 枚に分けています。横軸（回転数）は共通です。</p>
+<ul>
+<li><b>最大トルク回転数</b>：体積効率が最も高くなる回転数。ここより低いと「粘り」が弱い。</li>
+<li><b>最大出力回転数</b>：トルクが下がり始めても、回転数の増加が上回る間は出力が増える。</li>
+<li>トルクが平らな範囲が広いほど、ギヤ段の数が少なくても走りやすい。</li>
+</ul>
+
+<h2 id="s10">10. 燃費マップと最良燃費線</h2>
+<p>横軸に回転数、縦軸にトルクをとり、各点の効率（または BSFC）を色や等高線で表したものが<b>燃費マップ（BSFC マップ）</b>です。</p>
+<div class="chart"><h4>正味熱効率 η<sub>e</sub> のマップ（簡易モデル）と、各ギヤ段での動作点</h4><canvas id="cMap" height="360"></canvas><div class="tip"></div>
+<div class="legend" id="mapLegend"></div></div>
+<p class="note">色が濃いほど高効率（燃費がよい）。太い線は全負荷トルク、緑の破線は最良燃費線、細い破線は「今の車速で必要な出力」の等出力線、丸印は各ギヤ段で走ったときの動作点です。12 章の入力を変えると更新されます。</p>
+<h3>マップから読み取れること</h3>
+<ul>
+<li><b>効率が最も高いのは「低〜中回転 × 高負荷」</b>（全負荷の少し下）。摩擦損失が小さく、ポンプ損失もほぼない領域です。</li>
+<li><b>低負荷ほど効率が悪い</b>。7 章の通り、損失がほぼ一定で出力だけ小さくなるからです。</li>
+<li>同じ出力は「回転数 × トルク」の組み合わせで無数に出せます（等出力線 T = P/ω は双曲線）。その上で<b>最も効率のよい点をつないだ線が最良燃費線</b>です。</li>
+</ul>
+<h3>簡易モデルの式（このページの計算で使っているもの）</h3>
+<p>正確なマップは実測で作りますが、ここでは損失の考え方だけで形を再現します（Willans 線の考え方：燃料のエネルギーは「正味出力 ＋ 損失」に比例）。</p>
+<div class="eq">η<sub>e</sub> = η<sub>i</sub> · p<sub>me</sub> / (p<sub>me</sub> + p<sub>mf</sub> + p<sub>mp</sub>)</div>
+<div class="eq">p<sub>mf</sub> [kPa] = 90 + 0.012 N + 3×10<sup>−6</sup> N<sup>2</sup>，　p<sub>mp</sub> [kPa] = 70 · (1 − p<sub>me</sub> / p<sub>me,max</sub>(N))</div>
+<p class="note">係数は一般的な 2.0 L クラスの目安値です。実エンジンとの一致は保証しませんが、「低負荷で効率が落ちる」「高回転で摩擦が増える」という傾向は再現します。</p>
+
+<h2 id="s11">11. 変速機とのつながり</h2>
+<p>車速 v で走るとき、ギヤ段 i<sub>g</sub> を選ぶとエンジンの動作点（回転数・トルク）が決まります。</p>
+<div class="eq">N<sub>e</sub> = 60 · v · i<sub>g</sub> · i<sub>f</sub> / (2π r) <span class="c">エンジン回転数（クラッチ・トルコンの滑りなし）</span></div>
+<div class="eq">P<sub>e</sub> = R(v) · v / η<sub>t</sub>，　T<sub>e</sub> = P<sub>e</sub> / ω<sub>e</sub> <span class="c">R：走行抵抗、η<sub>t</sub>：駆動系の効率</span></div>
+<p>必要な出力 P<sub>e</sub> は<b>ギヤ段に関係なく同じ</b>です。ギヤを上げると回転数が下がり、その分トルクが上がって、動作点が<b>等出力線の上を左上へ移動</b>します。燃費マップでは左上ほど効率がよいので、</p>
+<ul>
+<li><b>巡航ではできるだけ高いギヤ</b>（低回転・高負荷）のほうが燃費がよい。</li>
+<li>ただし全負荷トルクを超える点は使えない（加速の余裕もなくなる）。</li>
+<li>多段 AT（8〜10 速）や CVT は、動作点を<b>最良燃費線の近くに置く</b>ための工夫です。CVT はギヤ比を連続的に変えられるので、理想的には最良燃費線の上を走れます。</li>
+</ul>
+<div class="eq">燃料消費 [L/100km] = b<sub>e</sub> · P<sub>e</sub> / (ρ<sub>f</sub> · v) × 10<sup>−1</sup> <span class="c">b<sub>e</sub> [g/kWh]、P<sub>e</sub> [kW]、ρ<sub>f</sub> [kg/L] ≈ 0.745、v [km/h]</span></div>
+<p class="note">導出：1 時間に使う燃料 = b<sub>e</sub>·P<sub>e</sub> [g]、1 時間に進む距離 = v [km]。100 km あたりの体積に直すと b<sub>e</sub>·P<sub>e</sub>/(1000·ρ<sub>f</sub>) × 100/v。</p>
+
+<h2 id="s12">12. 計算ツール：ギヤ段ごとの動作点と燃費</h2>
+<p>一定速度で平坦路を走るとき、各ギヤ段でのエンジン回転数・トルク・効率・燃費を計算します。結果は 9 章・10 章のグラフにも反映されます。</p>
+<div class="calc">
+<div><label>総排気量 V<sub>d</sub> [L]</label><input id="vd" type="number" step="0.1" value="2.0"></div>
+<div><label>回転数の点 [rpm]（カンマ区切り）</label><input id="tn" value="1000,1500,2000,3000,4000,5000,6000,6500"></div>
+<div><label>全負荷トルク [N·m]（上と同数）</label><input id="tt" value="150,170,185,200,200,195,180,165"></div>
+<div><label>図示効率 η<sub>i</sub></label><input id="ei" type="number" step="0.01" value="0.38"></div>
+<div><label>車速 v [km/h]</label><input id="v" type="number" value="60"></div>
+<div><label>ギヤ比（カンマ区切り）</label><input id="ig" value="3.5,2.0,1.4,1.0,0.8,0.65"></div>
+<div><label>終減速比 i<sub>f</sub></label><input id="if" type="number" step="0.01" value="4.1"></div>
+<div><label>駆動系の効率 η<sub>t</sub></label><input id="eta" type="number" step="0.01" value="0.9"></div>
+<div><label>タイヤ動半径 r [m]</label><input id="r" type="number" step="0.01" value="0.30"></div>
+<div><label>車両質量 m [kg]</label><input id="m" type="number" value="1300"></div>
+<div><label>C<sub>d</sub>·A [m²]</label><input id="cda" type="number" step="0.01" value="0.65"></div>
+<div><label>アイドル回転数 [rpm]</label><input id="nidle" type="number" value="800"></div>
+</div>
+<div class="tbl num" id="out"></div>
+<p class="note">走行抵抗 = 転がり抵抗（μ<sub>r</sub> = 0.012）＋空気抵抗（ρ = 1.2）。燃費が最もよいギヤ段を緑で示します。「×」は回転数がアイドル未満・最高回転超・全負荷トルク超のいずれかで、その車速では使えない段です。燃費はエンジンが燃料を噴いている定常走行の値で、補機・暖機などは含みません。</p>
+</div>
+
+<script>
+const $=id=>document.getElementById(id);
+const dark=matchMedia('(prefers-color-scheme: dark)');
+const css=n=>getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+// 効率マップ用の単色（青）の段階色：薄い→濃い ＝ 低効率→高効率。ダークは背景に対して逆向き
+const SEQ_L=['#eef3f9','#d3e1f1','#adc8e6','#7fa8d6','#4f84c2','#1f5fa8'];
+const SEQ_D=['#1c232d','#20334d','#28497a','#3767a6','#5590d6','#93c2f5'];
+const BANDS=[0.15,0.20,0.25,0.28,0.31,0.34]; // 各色の下限 η_e
+const GREEN=()=>dark.matches?'#6cc58a':'#2f7d4a';
+
+function params(){
+  const g=id=>parseFloat($(id).value);
+  const tn=$('tn').value.split(',').map(Number), tt=$('tt').value.split(',').map(Number);
+  const n=Math.min(tn.length,tt.length), pts=[];
+  for(let k=0;k<n;k++) if(isFinite(tn[k])&&isFinite(tt[k])) pts.push([tn[k],tt[k]]);
+  pts.sort((a,b)=>a[0]-b[0]);
+  return {vd:g('vd')/1000, pts, ei:g('ei'), v:g('v')/3.6, fi:g('if'), eta:g('eta'), r:g('r'), m:g('m'), cda:g('cda'), nidle:g('nidle'),
+    gears:$('ig').value.split(',').map(Number).filter(x=>x>0)};
+}
+function tmax(p,N){ // 全負荷トルク（線形補間）
+  const a=p.pts; if(!a.length) return 0;
+  if(N<=a[0][0]) return a[0][1]; if(N>=a[a.length-1][0]) return a[a.length-1][1];
+  for(let k=1;k<a.length;k++) if(N<=a[k][0]){const t=(N-a[k-1][0])/(a[k][0]-a[k-1][0]);return a[k-1][1]+t*(a[k][1]-a[k-1][1]);}
+}
+function effE(p,N,T){ // 簡易モデル：正味熱効率
+  if(T<=0) return 0;
+  const bm=4*Math.PI*T/p.vd/1000, bmax=4*Math.PI*tmax(p,N)/p.vd/1000; // kPa
+  const fm=90+0.012*N+3e-6*N*N, pm=70*Math.max(0,1-bm/bmax);
+  return p.ei*bm/(bm+fm+pm);
+}
+const bsfc=e=>3600/(e*43.5);
+
+// ---- 汎用：キャンバス準備
+function prep(cv){
+  const dpr=window.devicePixelRatio||1, w=cv.clientWidth, h=+cv.getAttribute('height');
+  cv.width=w*dpr; cv.height=h*dpr; cv.style.height=h+'px';
+  const c=cv.getContext('2d'); c.setTransform(dpr,0,0,dpr,0,0); c.clearRect(0,0,w,h);
+  c.font='12px "Yu Gothic UI",sans-serif'; return {c,w,h};
+}
+function axes(c,box,xr,yr,xl,yl,xt,yt){
+  const {l,t,r,b}=box;
+  c.strokeStyle=css('--grid'); c.lineWidth=1; c.fillStyle=css('--muted');
+  c.textAlign='right'; c.textBaseline='middle';
+  yt.forEach(y=>{const Y=b-(y-yr[0])/(yr[1]-yr[0])*(b-t);c.beginPath();c.moveTo(l,Y);c.lineTo(r,Y);c.stroke();c.fillText(y,l-5,Y);});
+  c.textAlign='center'; c.textBaseline='top';
+  xt.forEach(x=>{const X=l+(x-xr[0])/(xr[1]-xr[0])*(r-l);c.fillText(x,X,b+5);});
+  c.strokeStyle=css('--muted'); c.beginPath(); c.moveTo(l,b); c.lineTo(r,b); c.stroke();
+  c.fillText(xl,(l+r)/2,b+20);
+  c.save(); c.translate(12,(t+b)/2); c.rotate(-Math.PI/2); c.fillText(yl,0,-6); c.restore();
+}
+const ticks=(lo,hi,n)=>{const st=Math.pow(10,Math.floor(Math.log10((hi-lo)/n)));const s=[1,2,2.5,5,10].map(m=>m*st).find(s=>(hi-lo)/s<=n)||st*10;const a=[];for(let x=Math.ceil(lo/s)*s;x<=hi+1e-9;x+=s)a.push(+x.toFixed(6));return a;};
+function tip(cv,html,x,y){const t=cv.parentNode.querySelector('.tip');if(!html){t.style.display='none';return;}t.innerHTML=html;t.style.display='block';const pw=cv.parentNode.clientWidth;t.style.left=Math.min(x+14,pw-t.offsetWidth-4)+'px';t.style.top=(y+10)+'px';}
+
+// ---- 性能曲線（単系列×2枚、ホバーで十字線）
+function lineChart(id,fn,unit){
+  const cv=$(id),p=params(); if(p.pts.length<2) return;
+  const {c,w,h}=prep(cv), box={l:46,t:10,r:w-12,b:h-42};
+  const n0=p.pts[0][0], n1=p.pts[p.pts.length-1][0];
+  const ys=[]; for(let N=n0;N<=n1;N+=25) ys.push([N,fn(p,N)]);
+  const ymax=Math.max(...ys.map(a=>a[1]))*1.15, yt=ticks(0,ymax,5), yr=[0,yt[yt.length-1]];
+  axes(c,box,[n0,n1],yr,'エンジン回転数 [rpm]','',ticks(n0,n1,6),yt);
+  const X=N=>box.l+(N-n0)/(n1-n0)*(box.r-box.l), Y=v=>box.b-(v-yr[0])/(yr[1]-yr[0])*(box.b-box.t);
+  c.strokeStyle=css('--acc'); c.lineWidth=2; c.lineJoin='round'; c.beginPath();
+  ys.forEach(([N,v],k)=>k?c.lineTo(X(N),Y(v)):c.moveTo(X(N),Y(v))); c.stroke();
+  const pk=ys.reduce((a,b)=>b[1]>a[1]?b:a);
+  c.fillStyle=css('--fg'); c.textAlign='center'; c.textBaseline='bottom';
+  c.fillText(`最大 ${pk[1].toFixed(0)} ${unit} @ ${pk[0]} rpm`,Math.min(Math.max(X(pk[0]),110),w-110),Y(pk[1])-6);
+  const snap=c.getImageData(0,0,cv.width,cv.height);
+  cv.onmousemove=e=>{const rc=cv.getBoundingClientRect(),mx=e.clientX-rc.left;
+    const N=Math.round(Math.min(n1,Math.max(n0,n0+(mx-box.l)/(box.r-box.l)*(n1-n0)))/25)*25, v=fn(p,N);
+    c.putImageData(snap,0,0); c.strokeStyle=css('--muted'); c.lineWidth=1; c.beginPath(); c.moveTo(X(N),box.t); c.lineTo(X(N),box.b); c.stroke();
+    c.fillStyle=css('--acc'); c.strokeStyle=css('--bg'); c.lineWidth=2; c.beginPath(); c.arc(X(N),Y(v),5,0,7); c.fill(); c.stroke();
+    tip(cv,`<b>${N} rpm</b><br>${v.toFixed(1)} ${unit}`,X(N),Y(v));};
+  cv.onmouseleave=()=>{c.putImageData(snap,0,0);tip(cv);};
+}
+
+// ---- 効率マップ
+let OPS=[];
+function mapChart(){
+  const cv=$('cMap'),p=params(); if(p.pts.length<2) return;
+  const {c,w,h}=prep(cv), box={l:50,t:12,r:w-14,b:h-42};
+  const n0=Math.max(800,p.pts[0][0]), n1=p.pts[p.pts.length-1][0];
+  const tMaxAll=Math.max(...p.pts.map(a=>a[1])), yt=ticks(0,tMaxAll*1.1,6), yr=[0,yt[yt.length-1]];
+  const X=N=>box.l+(N-n0)/(n1-n0)*(box.r-box.l), Y=T=>box.b-T/yr[1]*(box.b-box.t);
+  const seq=dark.matches?SEQ_D:SEQ_L, cell=4;
+  for(let px=box.l;px<box.r;px+=cell){
+    const N=n0+(px+cell/2-box.l)/(box.r-box.l)*(n1-n0), tm=tmax(p,N);
+    for(let py=box.b-cell;py>=box.t-cell;py-=cell){
+      const T=(box.b-(py+cell/2))/(box.b-box.t)*yr[1]; if(T>tm) break;
+      const e=effE(p,N,T); let k=-1; BANDS.forEach((b,i)=>{if(e>=b)k=i;});
+      if(k>=0){c.fillStyle=seq[k]; c.fillRect(px,py,cell,cell);}
+    }
+  }
+  axes(c,box,[n0,n1],yr,'エンジン回転数 [rpm]','トルク [N·m]',ticks(n0,n1,6),yt);
+  // 全負荷線
+  c.strokeStyle=css('--fg'); c.lineWidth=2.5; c.beginPath();
+  for(let N=n0;N<=n1;N+=20){const y=Y(tmax(p,N));N==n0?c.moveTo(X(N),y):c.lineTo(X(N),y);} c.stroke();
+  // 最良燃費線：等出力ごとに効率最大の回転数
+  c.strokeStyle=GREEN(); c.lineWidth=2; c.setLineDash([7,4]); c.beginPath(); let first=true;
+  const pmax=Math.max(...p.pts.map(a=>a[0]*a[1]/9549));
+  for(let P=3;P<pmax*0.98;P+=1){let best=null;
+    for(let N=n0;N<=n1;N+=20){const T=P*9549/N; if(T>tmax(p,N)) continue; const e=effE(p,N,T); if(!best||e>best[2]) best=[N,T,e];}
+    if(best){first?c.moveTo(X(best[0]),Y(best[1])):c.lineTo(X(best[0]),Y(best[1])); first=false;}}
+  c.stroke(); c.setLineDash([]);
+  // 必要出力の等出力線と動作点
+  const P=OPS.length?OPS[0].P:0;
+  if(P>0){c.strokeStyle=css('--muted'); c.lineWidth=1.2; c.setLineDash([3,4]); c.beginPath(); let f=true;
+    for(let N=n0;N<=n1;N+=20){const T=P*9549/N; if(T>yr[1]) continue; f?c.moveTo(X(N),Y(T)):c.lineTo(X(N),Y(T)); f=false;} c.stroke(); c.setLineDash([]);}
+  c.textAlign='left'; c.textBaseline='bottom';
+  OPS.forEach(o=>{ if(o.N<n0||o.N>n1||o.T>yr[1]) return;
+    c.fillStyle=o.ok?css('--acc2'):css('--muted'); c.strokeStyle=css('--bg'); c.lineWidth=2;
+    c.beginPath(); c.arc(X(o.N),Y(o.T),6,0,7); c.fill(); c.stroke();
+    c.fillStyle=css('--fg'); c.fillText(o.name,X(o.N)+8,Y(o.T)-4);});
+  const snap=c.getImageData(0,0,cv.width,cv.height);
+  cv.onmousemove=e=>{const rc=cv.getBoundingClientRect(),mx=e.clientX-rc.left,my=e.clientY-rc.top;
+    if(mx<box.l||mx>box.r||my<box.t||my>box.b){tip(cv);return;}
+    const N=n0+(mx-box.l)/(box.r-box.l)*(n1-n0), T=(box.b-my)/(box.b-box.t)*yr[1];
+    const op=OPS.find(o=>Math.hypot(X(o.N)-mx,Y(o.T)-my)<10);
+    if(op){tip(cv,`<b>${op.name}</b><br>${op.N.toFixed(0)} rpm / ${op.T.toFixed(1)} N·m<br>η<sub>e</sub> ${(op.e*100).toFixed(1)}%　BSFC ${op.b.toFixed(0)} g/kWh`,mx,my);return;}
+    if(T>tmax(p,N)){tip(cv,`${N.toFixed(0)} rpm<br>全負荷トルクより上（出せない領域）`,mx,my);return;}
+    const ee=effE(p,N,T); tip(cv,`${N.toFixed(0)} rpm / ${T.toFixed(0)} N·m<br>出力 ${(N*T/9549).toFixed(1)} kW<br>η<sub>e</sub> ${(ee*100).toFixed(1)}%　BSFC ${ee>0?bsfc(ee).toFixed(0):'-'} g/kWh`,mx,my);};
+  cv.onmouseleave=()=>tip(cv);
+  // 凡例
+  let lg=BANDS.map((b,i)=>`<span><i style="background:${seq[i]};border:1px solid var(--line)"></i>η<sub>e</sub> ≥ ${(b*100).toFixed(0)}%</span>`).join('');
+  lg+=`<span><i style="height:3px;background:var(--fg)"></i>全負荷トルク</span><span><i style="height:0;border-top:2px dashed ${GREEN()}"></i>最良燃費線</span><span><i style="height:0;border-top:1.5px dotted var(--muted)"></i>必要出力の等出力線</span><span><i style="width:10px;height:10px;border-radius:50%;background:var(--acc2)"></i>動作点（灰色＝使えない段）</span>`;
+  $('mapLegend').innerHTML=lg;
+}
+
+function calc(){
+  const p=params(); OPS=[];
+  const R=0.012*p.m*9.81+0.5*1.2*p.cda*p.v*p.v, Pw=R*p.v/1000, P=Pw/p.eta, n1=p.pts.length?p.pts[p.pts.length-1][0]:0;
+  let h=`<p>走行抵抗 R = <b>${R.toFixed(0)} N</b>、車輪で必要な出力 = ${Pw.toFixed(2)} kW、エンジンに必要な出力 P<sub>e</sub> = <b>${P.toFixed(2)} kW</b></p>`;
+  h+='<table><tr><th>段</th><th>総減速比</th><th>回転数 [rpm]</th><th>トルク [N·m]</th><th>負荷率</th><th>η<sub>e</sub></th><th>BSFC [g/kWh]</th><th>燃費 [km/L]</th><th>[L/100km]</th></tr>';
+  p.gears.forEach((ig,k)=>{
+    const tot=ig*p.fi, N=p.v*tot/p.r*60/(2*Math.PI), T=P*9549/N, tm=tmax(p,N);
+    const ok=N>=p.nidle&&N<=n1&&T<=tm, e=effE(p,N,T), b=bsfc(e), l100=b*P/(745*p.v*3.6)*100;
+    OPS.push({name:`${k+1}速`,N,T,e,b,ok,P,l100});
+  });
+  const okOps=OPS.filter(o=>o.ok), best=okOps.length?okOps.reduce((a,b)=>b.l100<a.l100?b:a):null;
+  OPS.forEach(o=>{
+    h+=`<tr${o===best?' class="best"':''}><td>${o.name}${o.ok?'':' ×'}</td><td>${(o.N*2*Math.PI/60*p.r/p.v).toFixed(2)}</td><td>${o.N.toFixed(0)}</td><td>${o.T.toFixed(1)}</td><td>${(o.T/tmax(p,o.N)*100).toFixed(0)}%</td><td>${o.ok?(o.e*100).toFixed(1)+'%':'-'}</td><td>${o.ok?o.b.toFixed(0):'-'}</td><td>${o.ok?(100/o.l100).toFixed(1):'-'}</td><td>${o.ok?o.l100.toFixed(2):'-'}</td></tr>`;
+  });
+  $('out').innerHTML=h+'</table>';
+  lineChart('cT',(p,N)=>tmax(p,N),'N·m');
+  lineChart('cP',(p,N)=>tmax(p,N)*N/9549,'kW');
+  mapChart();
+}
+document.querySelectorAll('.calc input').forEach(e=>e.addEventListener('input',calc));
+addEventListener('resize',calc); dark.addEventListener('change',calc);
+calc();
+</script>
+</body>
+</html>

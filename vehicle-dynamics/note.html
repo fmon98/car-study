@@ -1,0 +1,407 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>タイヤと車両運動学習ノート</title>
+<style>
+:root{--bg:#fbfaf7;--fg:#1f2328;--muted:#5b6470;--line:#d9d5cc;--acc:#1f5fa8;--acc2:#b8561d;--acc3:#2f7d4a;--box:#f1eee7;--eq:#eef3fa;--grid:#e4e0d8;--band:rgba(184,86,29,.13)}
+@media (prefers-color-scheme:dark){:root{--bg:#17191c;--fg:#e6e6e3;--muted:#a3a9b1;--line:#3a3d42;--acc:#79aef0;--acc2:#f0a06b;--acc3:#6cc58a;--box:#212328;--eq:#1d2633;--grid:#2c2f34;--band:rgba(240,160,107,.16)}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.8 "Yu Gothic UI","Meiryo",sans-serif}
+.wrap{max-width:920px;margin:0 auto;padding:24px 16px 80px}
+h1{font-size:1.9em;margin:.2em 0 .1em}
+h2{font-size:1.4em;margin:2.2em 0 .6em;padding-bottom:.2em;border-bottom:2px solid var(--acc)}
+h3{font-size:1.12em;margin:1.6em 0 .4em;color:var(--acc)}
+.lead{color:var(--muted)}
+nav{background:var(--box);border:1px solid var(--line);border-radius:8px;padding:12px 18px;margin:20px 0}
+nav ol{margin:0;padding-left:1.4em;columns:2}
+nav a,.lead a{color:var(--acc);text-decoration:none}
+.eq{background:var(--eq);border-left:4px solid var(--acc);padding:10px 16px;margin:12px 0;font-family:"Cambria Math","Cambria","Times New Roman",serif;font-size:1.12em;overflow-x:auto;white-space:nowrap}
+.eq .c{font-family:"Yu Gothic UI",sans-serif;font-size:.8em;color:var(--muted);margin-left:1.2em}
+.var{font-size:.92em;color:var(--muted);margin:-4px 0 12px 4px}
+.ex{background:var(--box);border:1px solid var(--line);border-left:4px solid var(--acc2);border-radius:6px;padding:10px 16px;margin:14px 0}
+.ex b.t{color:var(--acc2)}
+table{border-collapse:collapse;width:100%;margin:10px 0;font-size:.95em}
+th,td{border:1px solid var(--line);padding:6px 10px;text-align:left;vertical-align:top}
+th{background:var(--box)}
+.tbl{overflow-x:auto}
+figure{margin:16px 0;text-align:center}
+figure svg{max-width:100%;height:auto}
+figcaption{font-size:.9em;color:var(--muted)}
+svg text{fill:var(--fg);font-family:"Yu Gothic UI",sans-serif}
+.s{stroke:var(--fg);fill:none;stroke-width:2}
+.f1{fill:var(--acc);opacity:.25;stroke:var(--acc);stroke-width:2}
+.f2{fill:var(--acc2);opacity:.25;stroke:var(--acc2);stroke-width:2}
+.calc{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px;background:var(--box);padding:14px;border-radius:8px;border:1px solid var(--line)}
+.calc label{font-size:.9em;color:var(--muted);display:block}
+.calc input,.calc select{width:100%;padding:5px 8px;font-size:1em;border:1px solid var(--line);border-radius:4px;background:var(--bg);color:var(--fg)}
+.num td:nth-child(n+2){text-align:right;font-variant-numeric:tabular-nums}
+.note{font-size:.9em;color:var(--muted)}
+.chart{position:relative;background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:8px;margin:12px 0}
+.chart h4{margin:0 0 4px;font-size:.95em}
+.chart canvas{width:100%;display:block}
+.tip{position:absolute;pointer-events:none;background:var(--box);border:1px solid var(--line);border-radius:6px;padding:4px 8px;font-size:.82em;line-height:1.5;display:none;white-space:nowrap;box-shadow:0 2px 6px rgba(0,0,0,.15);z-index:2}
+.legend{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:.82em;color:var(--muted);margin-top:4px;align-items:center}
+.legend i{display:inline-block;width:20px;height:0;margin-right:4px;vertical-align:middle}
+.kpi{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin:12px 0}
+.kpi div{background:var(--box);border:1px solid var(--line);border-radius:8px;padding:8px 12px}
+.kpi small{display:block;color:var(--muted);font-size:.82em}
+.kpi b{font-size:1.5em;font-variant-numeric:tabular-nums}
+</style>
+</head>
+<body>
+<div class="wrap">
+<h1>タイヤと車両運動学習ノート</h1>
+<p class="lead">トランスミッションから出た駆動力が、タイヤを通して路面に伝わり、車を加速させるまでを図と物理式でまとめます。ブラウザでそのまま開けます（オフライン可）。<br>
+<b>▶ <a href="3d.html">3D構造ビューア</a></b>（タイヤのスリップ、荷重移動、摩擦円を立体的に動かして見られます。④では車を運転しながら、4輪それぞれの摩擦円と G-G ダイアグラムを見られます）<br>
+関連：<b><a href="../engine/note.html">エンジン学習ノート</a></b>（入力側：トルクと燃費）／<b><a href="../transmission/note.html">トランスミッション学習ノート</a></b>（変速の仕組み）</p>
+
+<nav><b>目次</b>
+<ol>
+<li><a href="#s1">駆動力が車を動かすまで</a></li>
+<li><a href="#s2">タイヤの半径と回転</a></li>
+<li><a href="#s3">スリップ率</a></li>
+<li><a href="#s4">μ-s 曲線（摩擦係数とスリップ）</a></li>
+<li><a href="#s5">Magic Formula（タイヤ力の実験式）</a></li>
+<li><a href="#s6">摩擦円</a></li>
+<li><a href="#s7">荷重移動と限界駆動力</a></li>
+<li><a href="#s8">等価慣性質量</a></li>
+<li><a href="#s9">縦方向の運動方程式</a></li>
+<li><a href="#s10">駆動力線図</a></li>
+<li><a href="#s11">ブレーキと制動距離</a></li>
+<li><a href="#s12">計算ツール：0-100 km/h 加速シミュレーション</a></li>
+</ol></nav>
+
+<h2 id="s1">1. 駆動力が車を動かすまで</h2>
+<p>トランスミッションノートで求めた駆動力は「タイヤが路面をどれだけ強く押そうとするか」です。実際に車を押す力は、さらに次の 2 つで制限されます。</p>
+<div class="eq">F<sub>x</sub> = min( T<sub>e</sub> · i<sub>g</sub> · i<sub>f</sub> · η<sub>t</sub> / r ,　μ · F<sub>z,駆動輪</sub> ) <span class="c">駆動系が出せる力 と タイヤが路面に伝えられる力 の小さい方</span></div>
+<ul>
+<li><b>左側（駆動系の力）</b>：エンジン × ギヤ比で決まる。低いギヤほど大きい。</li>
+<li><b>右側（タイヤの限界）</b>：路面の摩擦係数 μ × 駆動輪にかかる荷重。これを超えるとタイヤが空転する。</li>
+</ul>
+<p>このノートでは右側のタイヤの性質と、力を受けた車がどう加速するか（運動方程式）を扱います。</p>
+
+<h2 id="s2">2. タイヤの半径と回転</h2>
+<p>タイヤはゴムなので、荷重でつぶれて半径が変わります。</p>
+<div class="tbl"><table>
+<tr><th>名称</th><th>意味</th><th>例（195/65R15）</th></tr>
+<tr><td>外径の半径 r<sub>0</sub></td><td>荷重なしの半径</td><td>約 0.317 m</td></tr>
+<tr><td>静荷重半径 r<sub>s</sub></td><td>静止時、車軸中心から路面までの距離</td><td>約 0.295 m</td></tr>
+<tr><td>動荷重半径 r<sub>d</sub></td><td>走行時に 1 回転で進む距離 ÷ 2π。駆動力・車速の計算に使う</td><td>約 0.305 m</td></tr>
+</table></div>
+<div class="eq">v = r<sub>d</sub> · ω<sub>w</sub> <span class="c">滑りがないときの車速と車輪角速度の関係</span></div>
+<div class="ex"><b class="t">タイヤサイズの読み方</b>　195/65R15 → 幅 195 mm、扁平率 65%（側面の高さ = 195 × 0.65 = 127 mm）、リム径 15 インチ（381 mm）。外径 = 381 + 2 × 127 = 635 mm → r<sub>0</sub> ≈ 0.317 m。</div>
+
+<h2 id="s3">3. スリップ率</h2>
+<p>タイヤが路面に力を伝えるとき、ゴムがたわむため<b>必ずわずかに滑り</b>ます。駆動中は車輪の周速が車速より速く、制動中は遅くなります。この差の割合がスリップ率 s です。</p>
+<div class="eq">駆動時：s = (r ω<sub>w</sub> − v) / (r ω<sub>w</sub>) <span class="c">0 ≤ s ≤ 1（s = 1：その場で空転）</span></div>
+<div class="eq">制動時：s = (v − r ω<sub>w</sub>) / v <span class="c">0 ≤ s ≤ 1（s = 1：車輪ロック）</span></div>
+<p class="note">分母は「速い方」にそろえて、0〜1 に収まるようにしています（文献によって定義が異なるので注意）。</p>
+<div class="ex"><b class="t">例</b>　車速 20 m/s、車輪の周速 21 m/s で加速中 → s = (21 − 20)/21 = 0.048（4.8%）。</div>
+
+<h2 id="s4">4. μ-s 曲線（摩擦係数とスリップ）</h2>
+<p>タイヤが出せる力 F<sub>x</sub> と荷重 F<sub>z</sub> の比 μ = F<sub>x</sub>/F<sub>z</sub> は、スリップ率によって変わります。</p>
+<div class="chart"><h4>μ-s 曲線（Burckhardt モデル）</h4><canvas id="cMu" height="280"></canvas><div class="tip"></div>
+<div class="legend" id="muLegend"></div></div>
+<div class="eq">μ(s) = c<sub>1</sub> (1 − e<sup>−c<sub>2</sub> s</sup>) − c<sub>3</sub> s <span class="c">Burckhardt モデル（路面ごとに c<sub>1</sub>〜c<sub>3</sub> を当てはめる）</span></div>
+<div class="tbl"><table>
+<tr><th>路面</th><th>c<sub>1</sub></th><th>c<sub>2</sub></th><th>c<sub>3</sub></th><th>ピーク μ</th></tr>
+<tr><td>乾燥アスファルト</td><td>1.280</td><td>23.99</td><td>0.52</td><td id="pk0"></td></tr>
+<tr><td>湿潤アスファルト</td><td>0.857</td><td>33.82</td><td>0.347</td><td id="pk1"></td></tr>
+<tr><td>雪</td><td>0.195</td><td>94.13</td><td>0.065</td><td id="pk2"></td></tr>
+</table></div>
+<ul>
+<li><b>s が小さい範囲（〜5%）では μ はほぼ s に比例</b>。普段の走行はこの線形の範囲です。</li>
+<li><b>ピーク（s ≈ 5〜20%）を超えると μ が下がる</b>。空転・ロックすると、かえって力が出ない。</li>
+<li><b>TCS（トラクションコントロール）や ABS</b> は、s をピーク付近に保つようにエンジントルクやブレーキ圧を制御する装置です。</li>
+</ul>
+
+<h2 id="s5">5. Magic Formula（タイヤ力の実験式）</h2>
+<p>車両シミュレーション（MBD：モデルベース開発）で最もよく使われるタイヤモデルが Pacejka の <b>Magic Formula</b> です。前後力・横力・セルフアライニングトルクを同じ形の式で表せます。</p>
+<div class="eq">F = D · sin( C · arctan( B x − E (B x − arctan(B x)) ) )</div>
+<div class="tbl"><table>
+<tr><th>係数</th><th>意味</th><th>前後力での目安</th></tr>
+<tr><td>x</td><td>入力：スリップ率 s（横力ではスリップ角 α）</td><td>—</td></tr>
+<tr><td>D</td><td>ピーク値 ＝ μ<sub>peak</sub> · F<sub>z</sub></td><td>乾燥で 1.0〜1.2 × F<sub>z</sub></td></tr>
+<tr><td>C</td><td>形状係数（曲線の形）</td><td>約 1.65</td></tr>
+<tr><td>B</td><td>剛性係数。原点の傾き B·C·D ＝ 駆動スティフネス</td><td>約 10</td></tr>
+<tr><td>E</td><td>曲率係数（ピーク付近の丸み）</td><td>約 0.97</td></tr>
+</table></div>
+<p>原点での傾き C<sub>x</sub> = B·C·D（<b>駆動スティフネス</b>）は「少し滑らせたときにどれだけ力が出るか」を表し、小さな s では F<sub>x</sub> ≈ C<sub>x</sub> · s と近似できます。</p>
+
+<h2 id="s6">6. 摩擦円</h2>
+<p>タイヤが出せる力は、前後方向と横方向で<b>合わせて</b>上限があります。</p>
+<div class="eq">√( F<sub>x</sub><sup>2</sup> + F<sub>y</sub><sup>2</sup> ) ≤ μ · F<sub>z</sub></div>
+<figure>
+<svg viewBox="0 0 520 260" width="520">
+<defs><marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="currentColor"/></marker></defs>
+<g style="color:var(--fg)">
+<circle class="f1" cx="150" cy="130" r="100"/>
+<path class="s" d="M150 250V12" marker-end="url(#a)" style="stroke:var(--muted);stroke-width:1.2"/><path class="s" d="M20 130H282" marker-end="url(#a)" style="stroke:var(--muted);stroke-width:1.2"/>
+<text x="158" y="22">F<tspan font-size="10">x</tspan>（駆動）</text><text x="250" y="122">F<tspan font-size="10">y</tspan></text><text x="158" y="248">制動</text>
+<path d="M150 130L211 51" stroke="var(--acc2)" stroke-width="3" marker-end="url(#a)" style="color:var(--acc2)"/>
+<path d="M150 130V51" stroke="var(--acc2)" stroke-width="1.5" stroke-dasharray="4 3"/><path d="M150 51H211" stroke="var(--acc2)" stroke-width="1.5" stroke-dasharray="4 3"/>
+<text x="216" y="46" style="fill:var(--acc2)">合力</text>
+<text x="40" y="232" font-size="13">半径 = μ F<tspan font-size="9">z</tspan></text>
+</g>
+<g font-size="14">
+<text x="310" y="60">・まっすぐ加速：F<tspan font-size="10">x</tspan> を全部使える</text>
+<text x="310" y="95">・旋回中：F<tspan font-size="10">y</tspan> に使った分だけ</text>
+<text x="322" y="117">F<tspan font-size="10">x</tspan> の余裕が減る</text>
+<text x="310" y="152">・円の外には出られない</text>
+<text x="322" y="174">→ 曲がりながらの急加速で</text>
+<text x="322" y="196">　 外へふくらむ・スピン</text>
+</g>
+</svg>
+<figcaption>図1　摩擦円（駆動力と横力の合力は円の内側に限られる）</figcaption>
+</figure>
+
+<h2 id="s7">7. 荷重移動と限界駆動力</h2>
+<p>加速すると車は後ろに傾き、<b>前輪の荷重が減って後輪の荷重が増え</b>ます（荷重移動）。重心が路面より高い位置 h にあるため、慣性力 m·a が前後輪の間でモーメントを生むからです。</p>
+<figure>
+<svg viewBox="0 0 560 220" width="560">
+<defs><marker id="b" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="currentColor"/></marker></defs>
+<g style="color:var(--fg)">
+<path class="s" d="M20 180H540" style="stroke:var(--muted)"/>
+<path class="f1" d="M80 140L110 90L200 70L380 70L460 100L490 140Z"/>
+<circle class="s" cx="140" cy="150" r="28"/><circle class="s" cx="420" cy="150" r="28"/>
+<circle cx="270" cy="105" r="7" fill="var(--acc2)"/><text x="282" y="100" font-size="13">重心 G</text>
+<path class="s" d="M270 105V180" stroke-dasharray="3 3" style="stroke:var(--muted);stroke-width:1"/><text x="276" y="150" font-size="13">h</text>
+<path d="M260 105H190" stroke="var(--acc2)" stroke-width="2.5" marker-end="url(#b)" style="color:var(--acc2)"/><text x="186" y="125" font-size="13" style="fill:var(--acc2)">慣性力 m·a</text>
+<path d="M420 180V210" stroke="var(--acc)" stroke-width="3" style="color:var(--acc)"/><path d="M140 180V198" stroke="var(--acc)" stroke-width="3"/>
+<path d="M420 46V14" stroke="var(--acc)" stroke-width="3" marker-end="url(#b)" style="color:var(--acc)"/><text x="428" y="30" font-size="13">F<tspan font-size="9">zr</tspan>（増える）</text>
+<path d="M140 46V30" stroke="var(--acc)" stroke-width="3" marker-end="url(#b)" style="color:var(--acc)"/><text x="148" y="38" font-size="13">F<tspan font-size="9">zf</tspan>（減る）</text>
+<path d="M140 200H420" class="s" style="stroke-width:1" marker-end="url(#b)"/><text x="270" y="216" font-size="13" text-anchor="middle">ホイールベース L（前 l<tspan font-size="9">f</tspan> ／ 後 l<tspan font-size="9">r</tspan>）</text>
+<path d="M490 120H540" stroke="var(--fg)" stroke-width="2" marker-end="url(#b)"/><text x="498" y="112" font-size="13">進行</text>
+</g></svg>
+<figcaption>図2　加速時の荷重移動（進行方向は右。前輪は左側）</figcaption>
+</figure>
+<div class="eq">F<sub>zf</sub> = m g · l<sub>r</sub>/L − m a · h/L，　F<sub>zr</sub> = m g · l<sub>f</sub>/L + m a · h/L</div>
+<p class="var">l<sub>f</sub>, l<sub>r</sub>：重心から前軸・後軸までの距離（l<sub>f</sub> + l<sub>r</sub> = L）、h：重心高さ</p>
+<p>駆動輪の荷重 × μ が限界駆動力です。a = F/m を代入して解くと、空気抵抗などを無視した<b>最大加速度</b>が駆動方式ごとに求まります。</p>
+<div class="tbl"><table>
+<tr><th>駆動方式</th><th>最大加速度 a<sub>max</sub></th><th>荷重移動の影響</th></tr>
+<tr><td>FF（前輪駆動）</td><td>μ g · (l<sub>r</sub>/L) / (1 + μ h/L)</td><td>不利（加速するほど駆動輪が軽くなる）</td></tr>
+<tr><td>FR / RR（後輪駆動）</td><td>μ g · (l<sub>f</sub>/L) / (1 − μ h/L)</td><td>有利（加速するほど駆動輪が重くなる）</td></tr>
+<tr><td>4WD</td><td>μ g</td><td>なし（全輪で受ける）</td></tr>
+</table></div>
+<div class="ex"><b class="t">例</b>　μ = 1.0、L = 2.7 m、h = 0.55 m、前輪荷重 60%（l<sub>r</sub>/L = 0.6）<br>
+FF：9.81 × 0.6 / (1 + 0.204) = <b>4.89 m/s²</b>　／　FR：9.81 × 0.4 / (1 − 0.204) = <b>4.93 m/s²</b>　／　4WD：<b>9.81 m/s²</b><br>
+同じ重量配分でも、雪道（μ = 0.3）だと FF 1.67、FR 1.24、4WD 2.94 m/s² と差が開きます。1 速の駆動力（トランスミッションノートの例で約 8600 N → 6.6 m/s²）は乾燥路でもタイヤの限界を超えるため、<b>発進直後は「タイヤで頭打ち」</b>になります。</div>
+
+<h2 id="s8">8. 等価慣性質量</h2>
+<p>車を加速するには、車体だけでなく<b>回転している部品（エンジン、フライホイール、変速機、車輪）も回転を速める</b>必要があります。これを質量に換算して足したものが等価慣性質量です。</p>
+<div class="eq">m<sub>eq</sub> = m + ( J<sub>w</sub> + J<sub>t</sub> · i<sub>f</sub><sup>2</sup> + J<sub>e</sub> · (i<sub>g</sub> i<sub>f</sub>)<sup>2</sup> ) / r<sup>2</sup> <span class="c">J：慣性モーメント（e：エンジン、t：変速機出力側、w：全車輪）</span></div>
+<p>導出：車輪の角速度 ω<sub>w</sub> = v/r、エンジンの角速度 ω<sub>e</sub> = i<sub>g</sub> i<sub>f</sub> · v/r。回転の運動エネルギー ½Jω² を ½m<sub>eq</sub>v² の形にまとめると上の式になります。<b>エンジンの慣性は総減速比の 2 乗で効く</b>ので、1 速では非常に大きくなります。</p>
+<div class="eq">m<sub>eq</sub> = m (1 + δ)，　δ ≈ 0.04 + 0.0022 · (i<sub>g</sub> i<sub>f</sub>)<sup>2</sup> <span class="c">δ：回転部分相当質量係数（乗用車の経験式の目安）</span></div>
+<div class="ex"><b class="t">例</b>　J<sub>e</sub> = 0.15 kg·m²、i<sub>g</sub> i<sub>f</sub> = 14.35（1 速）、r = 0.30 m → エンジン分だけで 0.15 × 14.35² / 0.3² = 343 kg。トップギヤ（2.67）では 12 kg。<b>1 速の加速では、車が 300 kg 以上重くなったのと同じ</b>です。</div>
+
+<h2 id="s9">9. 縦方向の運動方程式</h2>
+<p>ここまでをまとめると、車の前後方向の運動は 1 本の式で書けます。</p>
+<div class="eq">m (1 + δ) · dv/dt = F<sub>x</sub> − ( μ<sub>r</sub> m g cos θ + m g sin θ + ½ ρ C<sub>d</sub> A v<sup>2</sup> )</div>
+<div class="eq">F<sub>x</sub> = min( T<sub>e</sub>(N<sub>e</sub>) · i<sub>g</sub> i<sub>f</sub> η<sub>t</sub> / r ,　μ F<sub>z,駆動輪</sub>(a) )，　N<sub>e</sub> = 60 v i<sub>g</sub> i<sub>f</sub> / (2π r)</div>
+<p class="var">θ：路面の勾配、μ<sub>r</sub>：転がり抵抗係数（≈ 0.010〜0.015）、ρ：空気密度、C<sub>d</sub>：空気抵抗係数、A：前面投影面積</p>
+<p>右辺は v によって変わるので手計算では解けませんが、<b>短い時間 Δt ごとに速度を少しずつ更新する</b>（数値積分：オイラー法）と簡単に計算できます。</p>
+<div class="eq">v<sub>k+1</sub> = v<sub>k</sub> + a<sub>k</sub> · Δt，　x<sub>k+1</sub> = x<sub>k</sub> + v<sub>k</sub> · Δt</div>
+<p>12 章の計算ツールはこの方法で、変速（シフトアップ中は駆動力ゼロ）とタイヤの限界まで含めて 0-100 km/h 加速を計算しています。MBD の車両モデルも、基本はこの式をブロック線図で組んだものです。</p>
+
+<h2 id="s10">10. 駆動力線図</h2>
+<p>横軸に車速、縦軸に駆動力をとり、各ギヤ段の駆動力と走行抵抗、タイヤの限界を重ねたものが<b>駆動力線図</b>です。エンジン・トランスミッション・タイヤの 3 つの関係が 1 枚でわかります。</p>
+<div class="chart"><h4>駆動力線図（12 章の入力値で計算）</h4><canvas id="cDF" height="320"></canvas><div class="tip"></div>
+<div class="legend" id="dfLegend"></div></div>
+<ul>
+<li>ギヤ段の曲線と<b>走行抵抗の交点</b>が、そのギヤでの最高速度です。</li>
+<li>曲線と走行抵抗の<b>差（余裕駆動力）</b>が加速と登坂に使えます。</li>
+<li>隣り合うギヤの曲線の<b>すき間</b>が、変速で失う駆動力です。段数が多い・ギヤ比の間隔が狭いほど、すき間が小さくなります。</li>
+<li>タイヤ限界より上の部分は、路面に伝わらない（空転する）ので意味がありません。</li>
+</ul>
+
+<h2 id="s11">11. ブレーキと制動距離</h2>
+<p>減速も同じ運動方程式で、F<sub>x</sub> がマイナスになっただけです。全輪がピーク μ で制動できたとすると、</p>
+<div class="eq">a = −μ g，　制動距離 d<sub>b</sub> = v<sup>2</sup> / (2 μ g)</div>
+<div class="eq">停止距離 d = v · t<sub>r</sub> + v<sup>2</sup> / (2 μ g) <span class="c">t<sub>r</sub>：反応時間（≈ 0.75〜1.0 s）＝空走距離 ＋ 制動距離</span></div>
+<div class="ex"><b class="t">例</b>　100 km/h（27.8 m/s）、μ = 0.8、t<sub>r</sub> = 0.75 s → 空走 20.8 m ＋ 制動 49.2 m ＝ <b>70 m</b>。μ = 0.3（雪）なら制動だけで 131 m。</div>
+<p><b>制動時は逆に前輪の荷重が増える</b>ので、ブレーキ力は前輪を大きく配分します（理想配分：F<sub>bf</sub> : F<sub>br</sub> = F<sub>zf</sub> : F<sub>zr</sub>）。後輪が先にロックすると車が不安定になるため、実際の配分は理想より少し前寄りにします。電動車ではこの減速のエネルギーをモーターで回収（回生ブレーキ）します。</p>
+
+<h2 id="s12">12. 計算ツール：0-100 km/h 加速シミュレーション</h2>
+<p>エンジンのトルクカーブ・ギヤ比・タイヤの限界・荷重移動・等価慣性質量・変速時間をすべて含めて、全開加速を Δt = 5 ms で数値計算します。値を変えるとすぐに再計算されます。</p>
+<div class="calc">
+<div><label>回転数の点 [rpm]（カンマ区切り）</label><input id="tn" value="1000,1500,2000,3000,4000,5000,6000,6500"></div>
+<div><label>全負荷トルク [N·m]（上と同数）</label><input id="tt" value="150,170,185,200,200,195,180,165"></div>
+<div><label>ギヤ比（カンマ区切り）</label><input id="ig" value="3.5,2.0,1.4,1.0,0.8,0.65"></div>
+<div><label>終減速比 i<sub>f</sub></label><input id="if" type="number" step="0.01" value="4.1"></div>
+<div><label>駆動系の効率 η<sub>t</sub></label><input id="eta" type="number" step="0.01" value="0.9"></div>
+<div><label>タイヤ動半径 r [m]</label><input id="r" type="number" step="0.01" value="0.30"></div>
+<div><label>車両質量 m [kg]</label><input id="m" type="number" value="1300"></div>
+<div><label>C<sub>d</sub>·A [m²]</label><input id="cda" type="number" step="0.01" value="0.65"></div>
+<div><label>駆動方式</label><select id="lay"><option value="FF">FF（前輪駆動）</option><option value="FR">FR（後輪駆動）</option><option value="4WD">4WD</option></select></div>
+<div><label>路面の摩擦係数 μ</label><select id="mu"><option value="1.0">乾燥（1.0）</option><option value="0.7">湿潤（0.7）</option><option value="0.3">雪（0.3）</option></select></div>
+<div><label>前輪荷重の割合 l<sub>r</sub>/L</label><input id="wf" type="number" step="0.01" value="0.60"></div>
+<div><label>ホイールベース L [m]</label><input id="L" type="number" step="0.05" value="2.70"></div>
+<div><label>重心高さ h [m]</label><input id="h" type="number" step="0.01" value="0.55"></div>
+<div><label>シフトアップ回転数 [rpm]</label><input id="ns" type="number" value="6300"></div>
+<div><label>変速時間 [s]（駆動力ゼロ）</label><input id="ts" type="number" step="0.05" value="0.3"></div>
+<div><label>発進回転数 [rpm]（クラッチ滑り中）</label><input id="nl" type="number" value="3000"></div>
+</div>
+<div class="kpi" id="kpi"></div>
+<div class="chart"><h4>車速 v [km/h] の時間変化</h4><canvas id="cV" height="300"></canvas><div class="tip"></div>
+<div class="legend"><span><i style="border-top:2px solid var(--acc)"></i>車速</span><span><i style="height:10px;background:var(--band)"></i>タイヤ限界で駆動力が頭打ちの区間</span><span><i style="border-top:1px dashed var(--muted)"></i>シフトアップ</span></div></div>
+<div class="tbl num" id="out"></div>
+<p class="note">モデルの仮定：全開加速、平坦路、空気密度 1.2 kg/m³、μ<sub>r</sub> = 0.012、δ = 0.04 + 0.0022(i<sub>g</sub> i<sub>f</sub>)²（クラッチ滑り中は δ = 0.04）。発進時は車輪側の回転が発進回転数に達するまでクラッチが滑り、エンジンはそのトルクを出し続けるとします。タイヤ限界は μ × 駆動輪荷重（荷重移動を含む）で、スリップ率の細かい変化は扱いません。実車の値とは一致しませんが、<b>ギヤ比・駆動方式・路面の違いによる傾向</b>を比べられます。</p>
+</div>
+
+<script>
+const $=id=>document.getElementById(id);
+const dark=matchMedia('(prefers-color-scheme: dark)');
+const css=n=>getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+const G=9.81;
+function prep(cv){const dpr=window.devicePixelRatio||1,w=cv.clientWidth,h=+cv.getAttribute('height');cv.width=w*dpr;cv.height=h*dpr;cv.style.height=h+'px';const c=cv.getContext('2d');c.setTransform(dpr,0,0,dpr,0,0);c.clearRect(0,0,w,h);c.font='12px "Yu Gothic UI",sans-serif';return {c,w,h};}
+const ticks=(lo,hi,n)=>{const st=Math.pow(10,Math.floor(Math.log10((hi-lo)/n)));const s=[1,2,2.5,5,10].map(m=>m*st).find(s=>(hi-lo)/s<=n)||st*10;const a=[];for(let x=Math.ceil(lo/s)*s;x<=hi+1e-9;x+=s)a.push(+x.toFixed(6));return a;};
+function frame(c,box,xr,yr,xl,yl){
+  const {l,t,r,b}=box,X=x=>l+(x-xr[0])/(xr[1]-xr[0])*(r-l),Y=y=>b-(y-yr[0])/(yr[1]-yr[0])*(b-t);
+  c.strokeStyle=css('--grid');c.lineWidth=1;c.fillStyle=css('--muted');c.textAlign='right';c.textBaseline='middle';
+  ticks(yr[0],yr[1],5).forEach(y=>{c.beginPath();c.moveTo(l,Y(y));c.lineTo(r,Y(y));c.stroke();c.fillText(y,l-5,Y(y));});
+  c.textAlign='center';c.textBaseline='top';ticks(xr[0],xr[1],7).forEach(x=>c.fillText(x,X(x),b+5));
+  c.strokeStyle=css('--muted');c.beginPath();c.moveTo(l,b);c.lineTo(r,b);c.stroke();
+  c.fillText(xl,(l+r)/2,b+20);c.save();c.translate(12,(t+b)/2);c.rotate(-Math.PI/2);c.fillText(yl,0,-6);c.restore();
+  return {X,Y};
+}
+function tip(cv,html,x,y){const t=cv.parentNode.querySelector('.tip');if(!html){t.style.display='none';return;}t.innerHTML=html;t.style.display='block';const pw=cv.parentNode.clientWidth;t.style.left=Math.max(4,Math.min(x+14,pw-t.offsetWidth-4))+'px';t.style.top=(y+10)+'px';}
+function line(c,pts,X,Y,col,w,dash){c.strokeStyle=col;c.lineWidth=w;c.lineJoin='round';c.setLineDash(dash||[]);c.beginPath();pts.forEach(([x,y],k)=>k?c.lineTo(X(x),Y(y)):c.moveTo(X(x),Y(y)));c.stroke();c.setLineDash([]);}
+
+// ---- μ-s 曲線（3系列：色＋線種＋直接ラベル＋凡例）
+const ROADS=[{n:'乾燥アスファルト',c:[1.2801,23.99,0.52],col:'--acc',dash:[]},{n:'湿潤アスファルト',c:[0.857,33.822,0.347],col:'--acc2',dash:[8,4]},{n:'雪',c:[0.1946,94.129,0.0646],col:'--acc3',dash:[2,3]}];
+const muS=(c,s)=>c[0]*(1-Math.exp(-c[1]*s))-c[2]*s;
+function muChart(){
+  const cv=$('cMu'),{c,w,h}=prep(cv),box={l:46,t:12,r:w-12,b:h-42};
+  const {X,Y}=frame(c,box,[0,100],[0,1.2],'スリップ率 s [%]','μ');
+  ROADS.forEach((rd,k)=>{const pts=[];let pk=[0,0];for(let s=0;s<=1.0001;s+=0.0025){const m=muS(rd.c,s);pts.push([s*100,m]);if(m>pk[1])pk=[s,m];}
+    line(c,pts,X,Y,css(rd.col),2,rd.dash);
+    $('pk'+k).textContent=`${pk[1].toFixed(2)}（s ≈ ${(pk[0]*100).toFixed(0)}%）`;
+    c.fillStyle=css('--fg');c.textAlign='right';c.textBaseline='bottom';c.fillText(rd.n,X(100)-2,Y(muS(rd.c,1))-4);});
+  $('muLegend').innerHTML=ROADS.map(rd=>`<span><i style="border-top:2px ${rd.dash.length?(rd.dash[0]>4?'dashed':'dotted'):'solid'} var(${rd.col})"></i>${rd.n}</span>`).join('');
+  const snap=c.getImageData(0,0,cv.width,cv.height);
+  cv.onmousemove=e=>{const rc=cv.getBoundingClientRect(),mx=e.clientX-rc.left;const s=Math.min(1,Math.max(0,(mx-box.l)/(box.r-box.l)));
+    c.putImageData(snap,0,0);c.strokeStyle=css('--muted');c.lineWidth=1;c.beginPath();c.moveTo(X(s*100),box.t);c.lineTo(X(s*100),box.b);c.stroke();
+    let html=`<b>s = ${(s*100).toFixed(1)}%</b>`;ROADS.forEach(rd=>{const m=muS(rd.c,s);c.fillStyle=css(rd.col);c.strokeStyle=css('--bg');c.lineWidth=2;c.beginPath();c.arc(X(s*100),Y(m),5,0,7);c.fill();c.stroke();html+=`<br>${rd.n}：μ = ${m.toFixed(3)}`;});
+    tip(cv,html,X(s*100),e.clientY-rc.top);};
+  cv.onmouseleave=()=>{c.putImageData(snap,0,0);tip(cv);};
+}
+
+// ---- 入力と共通関数
+function params(){
+  const g=id=>parseFloat($(id).value);
+  const tn=$('tn').value.split(',').map(Number),tt=$('tt').value.split(',').map(Number),pts=[];
+  for(let k=0;k<Math.min(tn.length,tt.length);k++) if(isFinite(tn[k])&&isFinite(tt[k])) pts.push([tn[k],tt[k]]);
+  pts.sort((a,b)=>a[0]-b[0]);
+  return {pts,gears:$('ig').value.split(',').map(Number).filter(x=>x>0),fi:g('if'),eta:g('eta'),r:g('r'),m:g('m'),cda:g('cda'),
+    lay:$('lay').value,mu:g('mu'),wf:g('wf'),L:g('L'),h:g('h'),ns:g('ns'),ts:g('ts'),nl:g('nl')};
+}
+function tmax(p,N){const a=p.pts;if(!a.length)return 0;if(N<=a[0][0])return a[0][1];if(N>a[a.length-1][0])return 0;
+  for(let k=1;k<a.length;k++)if(N<=a[k][0]){const t=(N-a[k-1][0])/(a[k][0]-a[k-1][0]);return a[k-1][1]+t*(a[k][1]-a[k-1][1]);}}
+const resist=(p,v)=>0.012*p.m*G+0.5*1.2*p.cda*v*v;
+function traction(p,a){ // 駆動輪荷重 × μ（荷重移動込み）
+  const tr=p.m*a*p.h/p.L;
+  if(p.lay==='FF') return p.mu*Math.max(0,p.m*G*p.wf-tr);
+  if(p.lay==='FR') return p.mu*(p.m*G*(1-p.wf)+tr);
+  return p.mu*p.m*G;
+}
+
+// ---- 加速シミュレーション
+function simulate(p){
+  const dt=0.005,nMax=p.pts.length?p.pts[p.pts.length-1][0]:0,ns=Math.min(p.ns,nMax);
+  let v=0,x=0,t=0,g=0,shift=0,a=0,t100=null,t400=null,v400=null,vmax=0;
+  const log=[],shifts=[],lim=[];let limOn=null;
+  while(t<60){
+    const tot=p.gears[g]*p.fi, Nw=v/p.r*tot*60/(2*Math.PI);
+    let Ne,Fd=0;
+    if(shift>0){shift-=dt;Ne=Nw;if(shift<=0){shift=0;}}
+    else{
+      if(g===0&&Nw<p.nl){Ne=p.nl;}else Ne=Nw;
+      if(Ne>=ns&&g<p.gears.length-1){g++;shift=p.ts;shifts.push({t,v,g});}
+      else Fd=tmax(p,Ne)*tot*p.eta/p.r;
+    }
+    let Fl=traction(p,a),F=Math.min(Fd,Fl),limited=Fd>Fl&&shift===0;
+    const slip=g===0&&Nw<p.nl; // クラッチ滑り中はエンジン回転が一定なので、エンジン慣性は車の加速に効かない
+    const delta=slip?0.04:0.04+0.0022*tot*tot, R=resist(p,v);
+    a=(F-R)/(p.m*(1+delta));
+    if(a<0&&v<=0)a=0;
+    if(limited&&limOn===null)limOn=t; if(!limited&&limOn!==null){lim.push([limOn,t]);limOn=null;}
+    if(log.length===0||t-log[log.length-1].t>=0.05) log.push({t,v:v*3.6,g:g+1,N:Ne,a,limited,shifting:shift>0});
+    x+=v*dt;v+=a*dt;t+=dt;vmax=Math.max(vmax,v);
+    if(t100===null&&v>=100/3.6)t100=t;
+    if(t400===null&&x>=400){t400=t;v400=v*3.6;}
+    if(t100!==null&&t400!==null&&t>Math.max(t100,t400)+2)break;
+    if(a<1e-4&&shift===0&&t>5&&!(g<p.gears.length-1))break;
+  }
+  if(limOn!==null)lim.push([limOn,t]);
+  return {log,shifts,lim,t100,t400,v400,tEnd:t};
+}
+
+function vChart(sim){
+  const cv=$('cV'),{c,w,h}=prep(cv),box={l:46,t:12,r:w-12,b:h-42};
+  const tEnd=Math.min(sim.tEnd,(sim.t400||sim.tEnd)+1),vTop=Math.max(...sim.log.filter(o=>o.t<=tEnd).map(o=>o.v));
+  const yr=[0,Math.ceil(vTop*1.1/20)*20],xr=[0,Math.ceil(tEnd)];
+  const {X,Y}=frame(c,box,xr,yr,'時間 t [s]','v [km/h]');
+  c.fillStyle=css('--band');sim.lim.forEach(([a,b])=>{if(a<xr[1])c.fillRect(X(a),box.t,X(Math.min(b,xr[1]))-X(a),box.b-box.t);});
+  c.strokeStyle=css('--muted');c.lineWidth=1;c.setLineDash([4,4]);c.fillStyle=css('--muted');c.textAlign='left';c.textBaseline='top';
+  sim.shifts.forEach(s=>{if(s.t>xr[1])return;c.beginPath();c.moveTo(X(s.t),box.t);c.lineTo(X(s.t),box.b);c.stroke();c.fillText(`→${s.g+1}速`,X(s.t)+3,box.t+2);});
+  c.setLineDash([]);
+  if(sim.t100){c.strokeStyle=css('--grid');c.beginPath();c.moveTo(box.l,Y(100));c.lineTo(box.r,Y(100));c.stroke();}
+  const pts=sim.log.filter(o=>o.t<=xr[1]).map(o=>[o.t,o.v]);line(c,pts,X,Y,css('--acc'),2);
+  if(sim.t100){c.fillStyle=css('--acc');c.strokeStyle=css('--bg');c.lineWidth=2;c.beginPath();c.arc(X(sim.t100),Y(100),5,0,7);c.fill();c.stroke();
+    c.fillStyle=css('--fg');c.textAlign='left';c.textBaseline='top';c.fillText(`100 km/h：${sim.t100.toFixed(2)} s`,X(sim.t100)+8,Y(100)+4);}
+  const snap=c.getImageData(0,0,cv.width,cv.height);
+  cv.onmousemove=e=>{const rc=cv.getBoundingClientRect(),mx=e.clientX-rc.left,tt=xr[0]+(mx-box.l)/(box.r-box.l)*(xr[1]-xr[0]);
+    const o=sim.log.reduce((a,b)=>Math.abs(b.t-tt)<Math.abs(a.t-tt)?b:a);c.putImageData(snap,0,0);
+    c.strokeStyle=css('--muted');c.lineWidth=1;c.beginPath();c.moveTo(X(o.t),box.t);c.lineTo(X(o.t),box.b);c.stroke();
+    c.fillStyle=css('--acc');c.strokeStyle=css('--bg');c.lineWidth=2;c.beginPath();c.arc(X(o.t),Y(o.v),5,0,7);c.fill();c.stroke();
+    tip(cv,`<b>t = ${o.t.toFixed(2)} s</b><br>車速 ${o.v.toFixed(1)} km/h<br>${o.g}速 / ${o.N.toFixed(0)} rpm<br>加速度 ${o.a.toFixed(2)} m/s²${o.shifting?'<br>変速中（駆動力 0）':o.limited?'<br>タイヤ限界で頭打ち':''}`,X(o.t),Y(o.v));};
+  cv.onmouseleave=()=>{c.putImageData(snap,0,0);tip(cv);};
+}
+
+function dfChart(p){
+  const cv=$('cDF'),{c,w,h}=prep(cv),box={l:54,t:12,r:w-12,b:h-42};
+  if(p.pts.length<2)return;
+  const n0=p.pts[0][0],n1=p.pts[p.pts.length-1][0];
+  const curves=p.gears.map(ig=>{const tot=ig*p.fi,pts=[];for(let N=n0;N<=n1;N+=50){pts.push([(2*Math.PI*N/60)*p.r/tot*3.6,tmax(p,N)*tot*p.eta/p.r]);}return pts;});
+  const vMax=Math.max(...curves.map(cu=>cu[cu.length-1][0])),fMax=Math.max(...curves[0].map(a=>a[1]));
+  const xr=[0,Math.ceil(vMax*1.05/20)*20],yr=[0,Math.ceil(fMax*1.1/1000)*1000];
+  const {X,Y}=frame(c,box,xr,yr,'車速 [km/h]','駆動力 [N]');
+  curves.forEach((cu,k)=>{line(c,cu,X,Y,css('--acc'),2);c.fillStyle=css('--fg');c.textAlign='left';c.textBaseline='bottom';
+    const top=cu.reduce((a,b)=>b[1]>a[1]?b:a);c.fillText(`${k+1}速`,X(top[0])+3,Y(top[1])-3);});
+  const rp=[];for(let v=0;v<=xr[1];v+=2)rp.push([v,resist(p,v/3.6)]);line(c,rp,X,Y,css('--muted'),1.5,[2,3]);
+  c.fillStyle=css('--muted');c.textAlign='right';c.textBaseline='bottom';c.fillText('走行抵抗',X(xr[1])-4,Y(rp[rp.length-1][1])-4);
+  const Fs=traction(p,0);
+  if(Fs<yr[1]){line(c,[[0,Fs],[xr[1],Fs]],X,Y,css('--acc2'),2,[8,4]);c.fillStyle=css('--acc2');c.textAlign='right';c.fillText(`タイヤ限界（静止時の荷重）${Fs.toFixed(0)} N`,X(xr[1])-4,Y(Fs)-4);}
+  $('dfLegend').innerHTML=`<span><i style="border-top:2px solid var(--acc)"></i>各ギヤ段の駆動力（全開）</span><span><i style="border-top:2px dashed var(--acc2)"></i>タイヤ限界 μ·F<sub>z</sub>（${p.lay}、μ = ${p.mu}）</span><span><i style="border-top:2px dotted var(--muted)"></i>走行抵抗（平坦路）</span>`;
+  const snap=c.getImageData(0,0,cv.width,cv.height);
+  cv.onmousemove=e=>{const rc=cv.getBoundingClientRect(),mx=e.clientX-rc.left,v=(mx-box.l)/(box.r-box.l)*xr[1];if(v<0||v>xr[1]){tip(cv);return;}
+    c.putImageData(snap,0,0);c.strokeStyle=css('--muted');c.lineWidth=1;c.beginPath();c.moveTo(X(v),box.t);c.lineTo(X(v),box.b);c.stroke();
+    let html=`<b>${v.toFixed(0)} km/h</b>　走行抵抗 ${resist(p,v/3.6).toFixed(0)} N`;
+    p.gears.forEach((ig,k)=>{const tot=ig*p.fi,N=v/3.6/p.r*tot*60/(2*Math.PI);if(N<n0||N>n1)return;const F=tmax(p,N)*tot*p.eta/p.r;
+      html+=`<br>${k+1}速：${F.toFixed(0)} N（${N.toFixed(0)} rpm）`;c.fillStyle=css('--acc');c.strokeStyle=css('--bg');c.lineWidth=2;c.beginPath();c.arc(X(v),Y(Math.min(F,yr[1])),4.5,0,7);c.fill();c.stroke();});
+    tip(cv,html,mx,e.clientY-rc.top);};
+  cv.onmouseleave=()=>{c.putImageData(snap,0,0);tip(cv);};
+}
+
+function calc(){
+  const p=params();muChart();if(p.pts.length<2||!p.gears.length)return;
+  const sim=simulate(p);
+  const amax=p.lay==='FF'?p.mu*G*p.wf/(1+p.mu*p.h/p.L):p.lay==='FR'?p.mu*G*(1-p.wf)/(1-p.mu*p.h/p.L):p.mu*G;
+  $('kpi').innerHTML=`<div><small>0-100 km/h</small><b>${sim.t100?sim.t100.toFixed(2)+' s':'未到達'}</b></div>
+<div><small>0-400 m</small><b>${sim.t400?sim.t400.toFixed(2)+' s':'-'}</b><small>${sim.v400?'到達時 '+sim.v400.toFixed(0)+' km/h':''}</small></div>
+<div><small>タイヤ限界の最大加速度（${p.lay}）</small><b>${amax.toFixed(2)}</b><small>m/s²（${(amax/G).toFixed(2)} G）</small></div>`;
+  let h='<table><tr><th>イベント</th><th>時刻 [s]</th><th>車速 [km/h]</th><th>変速後の回転数 [rpm]</th></tr>';
+  sim.shifts.forEach(s=>{const tot=p.gears[s.g]*p.fi;h+=`<tr><td>${s.g}速 → ${s.g+1}速</td><td>${s.t.toFixed(2)}</td><td>${(s.v*3.6).toFixed(1)}</td><td>${(s.v/p.r*tot*60/(2*Math.PI)).toFixed(0)}</td></tr>`;});
+  const limT=sim.lim.reduce((a,[s,e])=>a+(Math.min(e,sim.t100||e)-Math.min(s,sim.t100||s)),0);
+  h+=`</table><p class="note">0-100 km/h のうち、タイヤ限界で駆動力が頭打ちだった時間：<b>${limT.toFixed(2)} s</b>。変速回数（100 km/h まで）：${sim.shifts.filter(s=>!sim.t100||s.t<sim.t100).length} 回。</p>`;
+  $('out').innerHTML=h;vChart(sim);dfChart(p);
+}
+document.querySelectorAll('.calc input,.calc select').forEach(e=>e.addEventListener('input',calc));
+addEventListener('resize',calc);dark.addEventListener('change',calc);
+calc();
+</script>
+</body>
+</html>
