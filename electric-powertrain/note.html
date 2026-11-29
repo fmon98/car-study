@@ -1,0 +1,514 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>電動パワートレイン学習ノート</title>
+<style>
+:root{--bg:#fbfaf7;--fg:#1f2328;--muted:#5b6470;--line:#d9d5cc;--acc:#1f5fa8;--acc2:#b8561d;--acc3:#2f7d4a;--acc4:#7a4fb0;--box:#f1eee7;--eq:#eef3fa;--grid:#e4e0d8;--band:rgba(184,86,29,.13)}
+@media (prefers-color-scheme:dark){:root{--bg:#17191c;--fg:#e6e6e3;--muted:#a3a9b1;--line:#3a3d42;--acc:#79aef0;--acc2:#f0a06b;--acc3:#6cc58a;--acc4:#b896e8;--box:#212328;--eq:#1d2633;--grid:#2c2f34;--band:rgba(240,160,107,.16)}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.8 "Yu Gothic UI","Meiryo",sans-serif}
+.wrap{max-width:920px;margin:0 auto;padding:24px 16px 80px}
+h1{font-size:1.9em;margin:.2em 0 .1em}
+h2{font-size:1.4em;margin:2.2em 0 .6em;padding-bottom:.2em;border-bottom:2px solid var(--acc)}
+h3{font-size:1.12em;margin:1.6em 0 .4em;color:var(--acc)}
+.lead{color:var(--muted)}
+nav{background:var(--box);border:1px solid var(--line);border-radius:8px;padding:12px 18px;margin:20px 0}
+nav ol{margin:0;padding-left:1.4em;columns:2}
+nav a,.lead a{color:var(--acc);text-decoration:none}
+.eq{background:var(--eq);border-left:4px solid var(--acc);padding:10px 16px;margin:12px 0;font-family:"Cambria Math","Cambria","Times New Roman",serif;font-size:1.12em;overflow-x:auto;white-space:nowrap}
+.eq .c{font-family:"Yu Gothic UI",sans-serif;font-size:.8em;color:var(--muted);margin-left:1.2em}
+.var{font-size:.92em;color:var(--muted);margin:-4px 0 12px 4px}
+.ex{background:var(--box);border:1px solid var(--line);border-left:4px solid var(--acc2);border-radius:6px;padding:10px 16px;margin:14px 0}
+.ex b.t{color:var(--acc2)}
+table{border-collapse:collapse;width:100%;margin:10px 0;font-size:.95em}
+th,td{border:1px solid var(--line);padding:6px 10px;text-align:left;vertical-align:top}
+th{background:var(--box)}
+.tbl{overflow-x:auto}
+figure{margin:16px 0;text-align:center}
+figure svg{max-width:100%;height:auto}
+figcaption{font-size:.9em;color:var(--muted)}
+svg text{fill:var(--fg);font-family:"Yu Gothic UI",sans-serif}
+.s{stroke:var(--fg);fill:none;stroke-width:2}
+.f1{fill:var(--acc);opacity:.25;stroke:var(--acc);stroke-width:2}
+.f2{fill:var(--acc2);opacity:.25;stroke:var(--acc2);stroke-width:2}
+.f3{fill:var(--acc3);opacity:.25;stroke:var(--acc3);stroke-width:2}
+.f4{fill:var(--acc4);opacity:.25;stroke:var(--acc4);stroke-width:2}
+.calc{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px;background:var(--box);padding:14px;border-radius:8px;border:1px solid var(--line)}
+.calc label{font-size:.9em;color:var(--muted);display:block}
+.calc input,.calc select{width:100%;padding:5px 8px;font-size:1em;border:1px solid var(--line);border-radius:4px;background:var(--bg);color:var(--fg)}
+.num td:nth-child(n+2){text-align:right;font-variant-numeric:tabular-nums}
+.note{font-size:.9em;color:var(--muted)}
+.chart{position:relative;background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:8px;margin:12px 0}
+.chart h4{margin:0 0 4px;font-size:.95em}
+.chart canvas{width:100%;display:block}
+.tip{position:absolute;pointer-events:none;background:var(--box);border:1px solid var(--line);border-radius:6px;padding:4px 8px;font-size:.82em;line-height:1.5;display:none;white-space:nowrap;box-shadow:0 2px 6px rgba(0,0,0,.15);z-index:2}
+.legend{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:.82em;color:var(--muted);margin-top:4px;align-items:center}
+.legend i{display:inline-block;width:20px;height:0;margin-right:4px;vertical-align:middle}
+.legend b.sw{display:inline-block;width:12px;height:12px;border-radius:2px;margin-right:4px;vertical-align:-1px}
+.kpi{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin:12px 0}
+.kpi div{background:var(--box);border:1px solid var(--line);border-radius:8px;padding:8px 12px}
+.kpi small{display:block;color:var(--muted);font-size:.82em}
+.kpi b{font-size:1.5em;font-variant-numeric:tabular-nums}
+.warn{color:#d0402c;font-weight:bold}
+</style>
+</head>
+<body>
+<div class="wrap">
+<h1>電動パワートレイン学習ノート</h1>
+<p class="lead">電気自動車（EV）とハイブリッド車（HEV）の「電気で走る仕組み」を、モーター・インバーター・バッテリーの順に、図と物理式でまとめます。最後に、走行パターンを走らせて電費と回生量を計算するシミュレーションがあります。ブラウザでそのまま開けます（オフライン可）。<br>
+<b>▶ <a href="3d.html">3D構造ビューア</a></b>（EV の構成とエネルギーの流れ、モーターの回転磁界、インバーターのスイッチング、HEV の動力分割を立体的に動かして見られます）<br>
+関連：<b><a href="../engine/note.html">エンジン学習ノート</a></b>（トルクと燃費マップ。モーターと比べる）／<b><a href="../brake-chassis/note.html">ブレーキとシャシー制御学習ノート</a></b>（回生協調ブレーキ）／<b><a href="../vehicle-dynamics/note.html">タイヤと車両運動学習ノート</a></b>（走行抵抗と運動方程式）</p>
+
+<nav><b>目次</b>
+<ol>
+<li><a href="#s1">電動パワートレインの全体像</a></li>
+<li><a href="#s2">モーターの原理</a></li>
+<li><a href="#s3">モーターの種類</a></li>
+<li><a href="#s4">トルク・回転数特性</a></li>
+<li><a href="#s5">モーターの損失と効率マップ</a></li>
+<li><a href="#s6">インバーターの仕組み</a></li>
+<li><a href="#s7">モーター制御（ベクトル制御）</a></li>
+<li><a href="#s8">バッテリーの基礎</a></li>
+<li><a href="#s9">充電と熱管理</a></li>
+<li><a href="#s10">回生ブレーキとエネルギーの流れ</a></li>
+<li><a href="#s11">HEV の方式とエネルギーマネジメント</a></li>
+<li><a href="#s12">計算ツール：走行パターンと電費のシミュレーション</a></li>
+</ol></nav>
+
+<!-- ================= 1 ================= -->
+<h2 id="s1">1. 電動パワートレインの全体像</h2>
+<p>エンジン車では「燃料 → エンジン → 変速機 → タイヤ」と動力が流れます。電動車では、エネルギーを<b>電気</b>でためて運び、<b>モーター</b>で回転に変えます。</p>
+<figure>
+<svg viewBox="0 0 860 210" width="860">
+<defs><marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" style="fill:var(--fg)"/></marker></defs>
+<rect x="10" y="60" width="140" height="70" rx="8" class="f3"/><text x="80" y="90" text-anchor="middle">バッテリー</text><text x="80" y="112" text-anchor="middle" font-size="12">直流 約 350〜800 V</text>
+<rect x="210" y="60" width="140" height="70" rx="8" class="f4"/><text x="280" y="90" text-anchor="middle">インバーター</text><text x="280" y="112" text-anchor="middle" font-size="12">直流 → 3 相交流</text>
+<rect x="410" y="60" width="140" height="70" rx="8" class="f1"/><text x="480" y="90" text-anchor="middle">モーター</text><text x="480" y="112" text-anchor="middle" font-size="12">電気 → 回転</text>
+<rect x="610" y="60" width="110" height="70" rx="8" class="f2"/><text x="665" y="90" text-anchor="middle">減速機</text><text x="665" y="112" text-anchor="middle" font-size="12">約 1/9 に減速</text>
+<rect x="770" y="60" width="80" height="70" rx="8" class="f2"/><text x="810" y="100" text-anchor="middle">タイヤ</text>
+<path d="M150,85 H206" class="s" marker-end="url(#ar)"/><path d="M350,85 H406" class="s" marker-end="url(#ar)"/><path d="M550,85 H606" class="s" marker-end="url(#ar)"/><path d="M720,85 H766" class="s" marker-end="url(#ar)"/>
+<path d="M766,108 H724" class="s" style="stroke:var(--acc3)" marker-end="url(#ar)"/><path d="M606,108 H554" class="s" style="stroke:var(--acc3)" marker-end="url(#ar)"/><path d="M406,108 H354" class="s" style="stroke:var(--acc3)" marker-end="url(#ar)"/><path d="M206,108 H154" class="s" style="stroke:var(--acc3)" marker-end="url(#ar)"/>
+<text x="430" y="40" text-anchor="middle" font-size="13">→ 力行（りっこう：電気で走る）</text>
+<text x="430" y="170" text-anchor="middle" font-size="13" style="fill:var(--acc3)">← 回生（減速のエネルギーを電気に戻す）</text>
+</svg>
+<figcaption>図1　EV の動力の流れ。矢印は両方向に流れる</figcaption>
+</figure>
+<div class="tbl"><table>
+<tr><th>方式</th><th>構成</th><th>特徴</th></tr>
+<tr><td><b>BEV</b>（バッテリー EV）</td><td>バッテリー＋モーターのみ</td><td>走行中の排出ゼロ。航続距離と充電時間が課題。大容量バッテリー（50〜100 kWh）</td></tr>
+<tr><td><b>HEV</b>（ハイブリッド）</td><td>エンジン＋モーター＋小さなバッテリー（約 1 kWh）</td><td>外部充電なし。減速エネルギーの回収と、エンジンの効率の良い使い方で燃費を改善（11 章）</td></tr>
+<tr><td><b>PHEV</b>（プラグインハイブリッド）</td><td>HEV＋中くらいのバッテリー（10〜25 kWh）</td><td>近距離は EV、長距離は HEV として走る</td></tr>
+<tr><td><b>FCEV</b>（燃料電池車）</td><td>水素で発電する燃料電池＋モーター＋小さなバッテリー</td><td>充填が数分。水素の供給網が課題</td></tr>
+</table></div>
+<p>エンジン車との最大の違いは、<b>エネルギーを逆向きにも流せる</b>ことです。減速時にモーターを発電機として使い、運動エネルギーをバッテリーに戻します（回生）。</p>
+
+<!-- ================= 2 ================= -->
+<h2 id="s2">2. モーターの原理</h2>
+<p>磁界の中の電線に電流を流すと、電線に力が働きます（<b>フレミングの左手の法則</b>）。</p>
+<div class="eq">F = B · I · L <span class="c">B：磁束密度 [T]、I：電流 [A]、L：磁界の中の電線の長さ [m]</span></div>
+<div class="ex"><b class="t">例</b>　B = 1 T、I = 100 A、L = 0.1 m → F = <b>10 N</b>。これを回転子の半径 0.08 m で 48 本分（巻線の数）集めると、トルクは 10 × 0.08 × 48 ≈ <b>38 N·m</b>。電流を増やせばトルクはそれに比例して増えます。</div>
+<p>逆に、磁界の中で電線を動かすと電圧が生まれます（<b>発電</b>、フレミングの右手の法則）。モーターが回ると、この電圧（<b>逆起電力</b>）が電源の電圧に逆らう向きに生じます。</p>
+<div class="eq">T = K<sub>t</sub> · I　，　E = K<sub>e</sub> · ω <span class="c">トルクは電流に、逆起電力は回転速度に比例（K<sub>t</sub> = K<sub>e</sub>：SI 単位）</span></div>
+<p>回転速度が上がると逆起電力が電源電圧に近づき、電流を流し込めなくなります。これがモーターの<b>最高回転の壁</b>で、4 章の「定出力域」と 7 章の「弱め界磁」につながります。</p>
+<h3>回転磁界</h3>
+<p>EV のモーターは、固定子（ステーター）に 3 組のコイル（U・V・W 相）を 120° ずつずらして置き、120° ずつ位相のずれた交流を流します。すると、3 つの磁界を合わせた<b>合成磁界の向きがぐるぐる回り</b>、回転子（ローター）の磁石がそれに引っ張られて回ります。ブラシ（電気を接触で送る部品）が要らないので、摩耗がなく高回転まで回せます。</p>
+<div class="eq">i<sub>U</sub> = I sin(ωt)，i<sub>V</sub> = I sin(ωt − 120°)，i<sub>W</sub> = I sin(ωt − 240°) → 合成磁界は一定の大きさ（1.5 倍）で角速度 ω で回る</div>
+<p>3D 構造ビューアの「② モーターの回転磁界」で、3 相の電流と合成磁界の回転を見られます。</p>
+
+<!-- ================= 3 ================= -->
+<h2 id="s3">3. モーターの種類</h2>
+<div class="tbl"><table>
+<tr><th>種類</th><th>回転子</th><th>長所</th><th>短所</th><th>採用例</th></tr>
+<tr><td><b>永久磁石同期モーター</b>（PMSM。磁石を中に埋めた IPM 型が主流）</td><td>ネオジム磁石</td><td>小型・高効率（最高 95〜97%）。低速から大トルク</td><td>希土類（ネオジム、ジスプロシウム）の価格と供給リスク。高温で磁石が弱る</td><td>多くの EV・HEV</td></tr>
+<tr><td><b>誘導モーター</b>（IM）</td><td>かご形の導体（銅・アルミ）</td><td>磁石不要で安価・丈夫。電流を切れば引きずり損失がほぼない</td><td>回転子にも電流が流れて発熱し、効率がやや低い</td><td>高出力 EV の補助モーター（前後で使い分け）</td></tr>
+<tr><td><b>巻線界磁型同期モーター</b>（EESM）</td><td>コイル（電流で磁石を作る）</td><td>磁石不要。高回転で界磁を弱めやすい</td><td>回転子に電流を送る仕組み（ブラシやワイヤレス給電）が必要</td><td>一部の EV</td></tr>
+</table></div>
+<p>IPM 型は、磁石の吸引力（<b>マグネットトルク</b>）に加えて、鉄の回転子が磁界の通りやすい向きにそろおうとする力（<b>リラクタンストルク</b>）も使えます（7 章）。</p>
+
+<!-- ================= 4 ================= -->
+<h2 id="s4">4. トルク・回転数特性</h2>
+<p>モーターの最大トルクは、低回転では<b>電流の上限</b>（インバーターとモーターの発熱）で、高回転では<b>電圧の上限</b>（逆起電力がバッテリー電圧に近づく）で決まります。</p>
+<div class="eq">T<sub>max</sub>(ω) = min( T<sub>0</sub> ,  P<sub>max</sub> / ω ) <span class="c">ω<sub>b</sub> = P<sub>max</sub>/T<sub>0</sub>（基底回転数）までは定トルク、それ以上は定出力</span></div>
+<div class="ex"><b class="t">例</b>　T<sub>0</sub> = 300 N·m、P<sub>max</sub> = 150 kW → ω<sub>b</sub> = 500 rad/s（<b>4,775 rpm</b>）。減速比 9、タイヤ半径 0.33 m なら、発進時の駆動力は 300 × 9 × 0.97 / 0.33 = <b>7,940 N</b>（1,800 kg で 0.45 G）。定トルク域は車速 66 km/h まで続きます。</div>
+<p>エンジンはアイドリング（約 800 rpm）より下では回らず、トルクの山も 2,000〜4,000 rpm にあるので、多段の変速機が必要でした。モーターは<b>0 rpm から最大トルク</b>を出し、16,000 rpm 以上まで回るので、<b>1 段の減速機</b>だけで発進から最高速までまかなえます。</p>
+<div class="calc">
+<div><label>最大トルク T<sub>0</sub> [N·m]</label><input id="tT" type="number" value="300"></div>
+<div><label>最大出力 P<sub>max</sub> [kW]</label><input id="tP" type="number" value="150"></div>
+<div><label>最高回転数 [rpm]</label><input id="tN" type="number" step="500" value="16000"></div>
+<div><label>減速比</label><input id="tG" type="number" step="0.1" value="9"></div>
+<div><label>タイヤ半径 [m]</label><input id="tR" type="number" step="0.01" value="0.33"></div>
+<div><label>車両質量 [kg]</label><input id="tM" type="number" value="1800"></div>
+</div>
+<div class="kpi" id="tKpi"></div>
+<div class="chart"><h4>駆動力と車速（モーター 1 段減速）</h4><canvas id="cT" height="300"></canvas><div class="tip"></div>
+<div class="legend"><span><i style="border-top:2.5px solid var(--acc)"></i>EV の最大駆動力</span><span><i style="border-top:2px dashed var(--acc2)"></i>参考：5 速 MT のエンジン車（各ギヤ）</span><span><i style="border-top:2px dotted var(--muted)"></i>走行抵抗（平坦路）</span></div></div>
+
+<!-- ================= 5 ================= -->
+<h2 id="s5">5. モーターの損失と効率マップ</h2>
+<p>モーターとインバーターでは、入力した電力の一部が熱になります。</p>
+<div class="tbl"><table>
+<tr><th>損失</th><th>原因</th><th>大きくなる条件</th></tr>
+<tr><td><b>銅損</b></td><td>巻線の電気抵抗（I²R）</td><td>トルクが大きい（電流が大きい）とき。トルクの 2 乗に比例</td></tr>
+<tr><td><b>鉄損</b></td><td>鉄心の磁化の向きが変わるときのヒステリシス損と、鉄心に流れる渦電流</td><td>回転が速いとき（周波数が高い）</td></tr>
+<tr><td>機械損</td><td>軸受の摩擦、風の抵抗</td><td>回転が速いとき</td></tr>
+<tr><td>インバーター損失</td><td>半導体の導通損失とスイッチング損失</td><td>電流が大きいとき、スイッチング回数が多いとき（6 章）</td></tr>
+</table></div>
+<div class="eq">P<sub>loss</sub> ≈ a T<sup>2</sup> + b ω<sup>1.5</sup> + c + (インバーター) 　，　η = Tω / (Tω + P<sub>loss</sub>) <span class="c">力行時の効率</span></div>
+<p>このため効率は「中くらいのトルク・中〜高回転」で最も高く（95% 前後）、<b>低トルク・高回転</b>（高速巡航）や<b>大トルク・低回転</b>（急発進・登坂）で下がります。それでも、エンジン（最高 40% 前後）とは桁が違います。</p>
+<div class="chart"><h4>モーター＋インバーターの効率マップ（色＝効率、白線＝最大トルク、点＝12 章のシミュレーションの運転点）</h4><canvas id="cE" height="340"></canvas><div class="tip"></div>
+<div class="legend" id="eLegend"></div></div>
+<p class="note">損失モデル：a = 0.06 W/(N·m)²、b = 0.063 W/(rad/s)^1.5、c = 200 W、インバーター損失 = 1.5% × 出力 + 300 W。実在のモーターの値ではありませんが、典型的な形を再現しています。</p>
+
+<!-- ================= 6 ================= -->
+<h2 id="s6">6. インバーターの仕組み</h2>
+<p>バッテリーは<b>直流</b>、モーターは<b>周波数と電圧を自由に変えられる 3 相交流</b>が必要です。インバーターは、6 個の電力用半導体スイッチを高速で入り切りして、直流から交流を作ります。</p>
+<figure>
+<svg viewBox="0 0 700 290" width="700">
+<path d="M60,40 H520 M60,250 H520" class="s" style="stroke-width:4"/><text x="40" y="45" text-anchor="end" font-size="13">＋</text><text x="40" y="255" text-anchor="end" font-size="13">−</text>
+<rect x="20" y="110" width="40" height="80" rx="4" class="f3"/><text x="40" y="215" text-anchor="middle" font-size="12">電池</text><path d="M40,110 V40 M40,190 V250" class="s"/>
+<rect x="85" y="120" width="30" height="60" rx="3" class="f1"/><text x="100" y="205" text-anchor="middle" font-size="12">コンデンサー</text><path d="M100,40 V120 M100,180 V250" class="s"/>
+<g font-size="13">
+<rect x="170" y="70" width="44" height="46" rx="4" class="f4"/><text x="192" y="98" text-anchor="middle">S1</text><rect x="170" y="174" width="44" height="46" rx="4" class="f4"/><text x="192" y="202" text-anchor="middle">S2</text>
+<rect x="300" y="70" width="44" height="46" rx="4" class="f4"/><text x="322" y="98" text-anchor="middle">S3</text><rect x="300" y="174" width="44" height="46" rx="4" class="f4"/><text x="322" y="202" text-anchor="middle">S4</text>
+<rect x="430" y="70" width="44" height="46" rx="4" class="f4"/><text x="452" y="98" text-anchor="middle">S5</text><rect x="430" y="174" width="44" height="46" rx="4" class="f4"/><text x="452" y="202" text-anchor="middle">S6</text>
+</g>
+<path d="M192,40 V70 M192,116 V174 M192,220 V250 M322,40 V70 M322,116 V174 M322,220 V250 M452,40 V70 M452,116 V174 M452,220 V250" class="s"/>
+<path d="M192,145 H560 M322,145 V150 M322,152 H560 M452,159 H560" class="s" style="stroke:none"/>
+<circle cx="192" cy="145" r="4" style="fill:var(--fg)"/><circle cx="322" cy="145" r="4" style="fill:var(--fg)"/><circle cx="452" cy="145" r="4" style="fill:var(--fg)"/><path d="M192,145 C240,145 520,120 580,120 M322,145 C380,145 520,145 580,145 M452,145 C500,145 540,170 580,170" class="s"/>
+<circle cx="630" cy="145" r="44" class="f1"/><text x="630" y="150" text-anchor="middle">モーター</text>
+<text x="580" y="112" font-size="12">U</text><text x="580" y="140" font-size="12">V</text><text x="580" y="188" font-size="12">W</text>
+<text x="322" y="282" text-anchor="middle" font-size="13">各相の上下のスイッチを交互に入り切り（同時オンは短絡になるので禁止）</text>
+</svg>
+<figcaption>図2　3 相インバーター（スイッチは IGBT や SiC MOSFET）</figcaption>
+</figure>
+<h3>PWM（パルス幅変調）</h3>
+<p>スイッチは「全開か全閉か」しかできません。そこで、1 秒に 1 万回ほど入り切りし、<b>オンの時間の割合</b>（デューティ）を正弦波に合わせて変えます。モーターの巻線はコイルなので電流が急には変わらず、電流はなめらかな正弦波に近くなります。</p>
+<div class="eq">u<sub>ref</sub> = m · sin(ωt) &gt; キャリア の間だけ上側オン <span class="c">m：変調率（0〜1）</span></div>
+<div class="eq">出力できる相電圧の振幅 ≈ m · V<sub>dc</sub> / 2 <span class="c">V<sub>dc</sub> = 360 V、m = 1 なら 180 V</span></div>
+<div class="calc">
+<div><label>変調率 m（出力電圧の大きさ）</label><input id="pM" type="number" step="0.05" value="0.8"></div>
+<div><label>キャリア周波数 ÷ 出力周波数</label><input id="pK" type="number" step="1" value="21"></div>
+<div><label>巻線の時定数 L/R ÷ 出力周期</label><input id="pL" type="number" step="0.01" value="0.08"></div>
+</div>
+<div class="chart"><h4>PWM の波形（1 周期分）</h4><canvas id="cP" height="320"></canvas><div class="tip"></div>
+<div class="legend"><span><i style="border-top:2px solid var(--acc)"></i>指令値 m·sin(ωt)</span><span><i style="border-top:1px solid var(--muted)"></i>キャリア（三角波）</span><span><b class="sw" style="background:var(--acc4);opacity:.35"></b>上側スイッチがオン（出力 +V<sub>dc</sub>/2）</span><span><i style="border-top:2.5px solid var(--acc2)"></i>巻線に流れる電流（なめらかになる）</span></div></div>
+<p>キャリアの比を大きくする（スイッチを速くする）ほど電流はなめらかになりますが、<b>1 回入り切りするたびに損失</b>（スイッチング損失）が出ます。</p>
+<h3>Si と SiC</h3>
+<div class="tbl"><table>
+<tr><th>素子</th><th>特徴</th></tr>
+<tr><td>Si IGBT（シリコン）</td><td>安価で実績が多い。スイッチング損失が比較的大きい</td></tr>
+<tr><td><b>SiC MOSFET</b>（炭化ケイ素）</td><td>高い電圧に強く、スイッチング損失・導通損失が小さい。インバーターの損失を半分程度にでき、電費が数 % 良くなる。800 V 系の EV で増えている。素子の価格が高い</td></tr>
+</table></div>
+
+<!-- ================= 7 ================= -->
+<h2 id="s7">7. モーター制御（ベクトル制御）</h2>
+<p>3 相の電流を、回転子と一緒に回る座標（<b>d-q 座標</b>）から見ると、2 つの直流の量に変わります。</p>
+<ul>
+<li><b>q 軸電流 i<sub>q</sub></b>：磁石の磁界と直角の成分。トルクを生む（アクセル）。</li>
+<li><b>d 軸電流 i<sub>d</sub></b>：磁石の磁界と同じ向きの成分。マイナスに流すと磁石の磁界を打ち消す（弱め界磁）。</li>
+</ul>
+<div class="eq">T = (3/2) · p · [ ψ<sub>m</sub> i<sub>q</sub> + (L<sub>d</sub> − L<sub>q</sub>) i<sub>d</sub> i<sub>q</sub> ] <span class="c">p：極対数、ψ<sub>m</sub>：磁石の鎖交磁束、L<sub>d</sub>, L<sub>q</sub>：インダクタンス</span></div>
+<p>第 1 項がマグネットトルク、第 2 項がリラクタンストルクです。IPM 型は L<sub>d</sub> &lt; L<sub>q</sub> なので、i<sub>d</sub> をマイナスに流すと第 2 項もプラスになり、<b>同じ電流でより大きなトルク</b>を出せます。</p>
+<div class="ex"><b class="t">例</b>　p = 4、ψ<sub>m</sub> = 0.08 Wb、i<sub>q</sub> = 300 A → マグネットトルク 1.5 × 4 × 0.08 × 300 = 144 N·m。L<sub>d</sub> = 0.2 mH、L<sub>q</sub> = 0.5 mH、i<sub>d</sub> = −150 A を加えると、リラクタンストルク 1.5 × 4 × (−0.0003) × (−150) × 300 = 81 N·m → 合計 <b>225 N·m</b>（56% 増）。</div>
+<h3>弱め界磁</h3>
+<p>逆起電力は回転数に比例します（E = p ψ<sub>m</sub> ω）。上の例では 500 rad/s で 4 × 0.08 × 500 = <b>160 V</b> となり、インバーターが出せる電圧（m = 1 で 180 V）に迫ります。これが 4 章の基底回転数の正体です。それより速く回すには、マイナスの i<sub>d</sub> で磁石の磁界を打ち消し、見かけの逆起電力を下げます。トルクは下がりますが、出力（トルク × 回転数）はほぼ一定に保てます（定出力域）。</p>
+<h3>制御の流れ</h3>
+<ol>
+<li>アクセル開度などから目標トルクを決める（車両制御 ECU）。</li>
+<li>目標トルクと回転数から、損失が最小になる i<sub>d</sub>, i<sub>q</sub> を選ぶ（最大トルク／電流制御、弱め界磁）。</li>
+<li>3 相の電流を測って d-q 座標に変換し、目標との差を PI 制御（比例・積分制御）で電圧指令にする。</li>
+<li>電圧指令を 3 相に戻し、PWM でスイッチを駆動する。これを 1 秒に 1 万回ほどくり返す。</li>
+</ol>
+<p>回転子の角度は、レゾルバ（磁気式の角度センサー）で測ります。正確な角度がわからないと d 軸と q 軸を分けられないためです。</p>
+
+<!-- ================= 8 ================= -->
+<h2 id="s8">8. バッテリーの基礎</h2>
+<p>EV のバッテリーは、リチウムイオン電池の<b>セル</b>を数千個つないだものです。セル → モジュール → パック（電池箱）の順にまとめます。</p>
+<div class="eq">パック電圧 = セル電圧 × 直列数 s　，　容量 [Ah] = セル容量 × 並列数 p　，　エネルギー [kWh] = 電圧 × 容量 / 1000</div>
+<div class="eq">内部抵抗 R<sub>pack</sub> = R<sub>cell</sub> × s / p　，　端子電圧 V = OCV − R I　，　発熱 = R I<sup>2</sup></div>
+<p class="var">OCV：開放電圧（電流を流していないときの電圧。残量 SOC で変わる）</p>
+<div class="tbl"><table>
+<tr><th>正極材料</th><th>セル電圧</th><th>特徴</th></tr>
+<tr><td>NMC（ニッケル・マンガン・コバルト）</td><td>約 3.6〜3.7 V</td><td>エネルギー密度が高い（航続距離が長い）。コバルトなどの資源が課題</td></tr>
+<tr><td>LFP（リン酸鉄リチウム）</td><td>約 3.2 V</td><td>安価・長寿命・熱に強い。エネルギー密度はやや低い。SOC と電圧の関係が平らで、残量推定が難しい</td></tr>
+</table></div>
+<div class="calc">
+<div><label>セル電圧（公称）[V]</label><input id="bV" type="number" step="0.05" value="3.65"></div>
+<div><label>セル容量 [Ah]</label><input id="bA" type="number" value="70"></div>
+<div><label>セル内部抵抗 [mΩ]</label><input id="bR" type="number" step="0.1" value="1.2"></div>
+<div><label>直列数 s</label><input id="bS" type="number" value="96"></div>
+<div><label>並列数 p</label><input id="bP" type="number" value="3"></div>
+<div><label>取り出す電力 [kW]</label><input id="bW" type="number" value="150"></div>
+</div>
+<div class="kpi" id="bKpi"></div>
+<h3>SOC の推定</h3>
+<p>残量（SOC：State of Charge、満充電を 100% とした割合）は直接測れません。BMS（バッテリー管理システム）は、<b>電流の積算</b>（クーロンカウント：出入りした電荷を足し合わせる）と、<b>電圧から OCV を推定する方法</b>を組み合わせ、カルマンフィルタ（誤差のある 2 つの情報を最適に合わせる計算）などで補正します。セルごとの電圧のばらつきをそろえる<b>セルバランス</b>も BMS の仕事です。</p>
+
+<!-- ================= 9 ================= -->
+<h2 id="s9">9. 充電と熱管理</h2>
+<div class="tbl"><table>
+<tr><th>方式</th><th>出力</th><th>しくみ</th><th>10→80% の目安（75 kWh）</th></tr>
+<tr><td>普通充電（AC）</td><td>3〜11 kW</td><td>家庭や駐車場の交流を、車の中の充電器（OBC）で直流に変える</td><td>5〜18 時間</td></tr>
+<tr><td>急速充電（DC）</td><td>50〜350 kW</td><td>充電器が直流を直接バッテリーに送る</td><td>20〜60 分</td></tr>
+</table></div>
+<p>急速充電の電力は、SOC が高くなると<b>大きく絞られます</b>（テーパー）。満充電に近いセルに大電流を流すと、負極にリチウム金属が析出（めっき）して劣化や発火の原因になるためです。「80% まで」が急速充電の目安なのはこのためです。</p>
+<div class="calc">
+<div><label>バッテリー容量 [kWh]</label><input id="gB" type="number" value="75"></div>
+<div><label>充電器の最大出力 [kW]</label><input id="gC" type="number" value="150"></div>
+<div><label>バッテリーが受け入れられる最大電力 [kW]</label><input id="gP" type="number" value="150"></div>
+<div><label>開始 SOC [%]</label><input id="gS0" type="number" value="10"></div>
+<div><label>終了 SOC [%]</label><input id="gS1" type="number" value="80"></div>
+<div><label>電池の温度</label><select id="gTmp"><option value="1">適温（25 ℃）</option><option value="0.5">低温（0 ℃：受け入れ半分）</option><option value="0.25">極低温（−10 ℃）</option></select></div>
+</div>
+<div class="kpi" id="gKpi"></div>
+<div class="chart"><h4>充電時間と SOC・充電電力</h4><canvas id="cCh" height="280"></canvas><div class="tip"></div>
+<div class="legend"><span><i style="border-top:2.5px solid var(--acc)"></i>SOC [%]</span><span><i style="border-top:2px dashed var(--acc2)"></i>充電電力 [kW]</span></div></div>
+<p class="note">受け入れ電力のモデル：SOC 50% までは最大、80% で 35%、100% で 10% に直線的に下がるとします。低温では化学反応が遅く、めっきが起きやすいため受け入れを制限します。</p>
+<h3>熱管理</h3>
+<p>リチウムイオン電池は <b>20〜40 ℃</b> で最もよく働きます。高温では劣化が早く、低温では内部抵抗が増えて出力と充電速度が落ちます。EV は冷却水の回路でバッテリー・モーター・インバーターを冷やし、冬はヒーターやヒートポンプ（空気中の熱をくみ上げる装置）で温めます。急速充電の前に電池を温める「プレコンディショニング」も一般的です。</p>
+
+<!-- ================= 10 ================= -->
+<h2 id="s10">10. 回生ブレーキとエネルギーの流れ</h2>
+<p>減速時、モーターを発電機として使い、運動エネルギーを電気に戻します。<a href="../brake-chassis/note.html#s11">ブレーキとシャシー制御ノートの 11 章</a>のとおり、足りない分は摩擦ブレーキで補います（回生協調）。</p>
+<div class="eq">回収できるエネルギー ≈ ½ m v<sup>2</sup> × η<sub>減速機</sub> × η<sub>モーター＋インバーター</sub> × η<sub>電池（充電）</sub> − 走行抵抗で消える分</div>
+<div class="ex"><b class="t">例</b>　1,800 kg、60 km/h（16.7 m/s）から停止 → 運動エネルギー ½ × 1,800 × 16.7² = 250 kJ（<b>0.069 kWh</b>）。走行抵抗で約 15%、各部の損失（0.97 × 0.90 × 0.97）で残りの約 15% が失われ、約 <b>65〜70%</b> がバッテリーに戻ります。150 Wh/km の車なら約 <b>300 m 分</b>の走行エネルギーです。</div>
+<p>回生できない、または減る場面：</p>
+<ul>
+<li><b>急ブレーキ</b>：モーターの最大トルクを超える分、また ABS 作動時は安定性を優先して摩擦ブレーキ。</li>
+<li><b>満充電・低温</b>：バッテリーが電気を受け入れられない。</li>
+<li><b>ごく低速</b>：発電電圧が下がり、回生がほとんどできない（停止直前は摩擦ブレーキ）。</li>
+</ul>
+<p>市街地のように加減速が多い走り方ほど、回生の効果は大きくなります（12 章で確かめられます）。</p>
+
+<!-- ================= 11 ================= -->
+<h2 id="s11">11. HEV の方式とエネルギーマネジメント</h2>
+<div class="tbl"><table>
+<tr><th>方式</th><th>しくみ</th><th>特徴</th></tr>
+<tr><td><b>シリーズ</b></td><td>エンジンは発電だけ。走るのはモーター</td><td>エンジンを効率の良い回転で回し続けられる。高速では「機械 → 電気 → 機械」の変換損失が目立つ</td></tr>
+<tr><td><b>パラレル</b></td><td>エンジンとモーターが同じ軸でタイヤを回す（変速機あり）</td><td>構造が簡単。モーター 1 つの方式はエンジンを止めての EV 走行が苦手</td></tr>
+<tr><td><b>シリーズパラレル</b>（動力分割式）</td><td>遊星歯車でエンジンの力を「タイヤへ直接」と「発電機へ」に分ける。モーター 2 つ</td><td>電気式の無段変速機として働き、エンジンを最も効率の良い点で使える</td></tr>
+<tr><td>シリーズ＋クラッチ直結</td><td>低速はシリーズ、高速巡航はクラッチでエンジン直結</td><td>両方の長所を取り入れた方式</td></tr>
+</table></div>
+<h3>動力分割機構（遊星歯車）</h3>
+<p><a href="../transmission/note.html">トランスミッションノート</a>の遊星歯車を使い、<b>サンギヤ＝発電機（MG1）</b>、<b>キャリア＝エンジン</b>、<b>リングギヤ＝出力（MG2 とタイヤ）</b>につなぎます。3 つの回転数は 1 本の直線上に並ぶ関係（共線図）になります。</p>
+<div class="eq">ω<sub>s</sub> · Z<sub>s</sub> + ω<sub>r</sub> · Z<sub>r</sub> = ω<sub>c</sub> · (Z<sub>s</sub> + Z<sub>r</sub>) <span class="c">Z：歯数（サン 30、リング 78 とする）</span></div>
+<p>車速（＝リング）が決まっていても、MG1 の回転数を変えればエンジン回転数を自由に選べます。これが「電気式無段変速」です。エンジントルクは、リングに 78/108 = <b>72%</b>、サン（MG1）に 28% の割合で分かれ、MG1 側の力は発電に使われて MG2 に送られます。</p>
+<div class="calc">
+<div><label>車速 [km/h]</label><input id="hV" type="number" value="60"></div>
+<div><label>エンジン回転数 [rpm]</label><input id="hE" type="number" step="100" value="2000"></div>
+<div><label>エンジントルク [N·m]</label><input id="hT" type="number" value="120"></div>
+</div>
+<div class="kpi" id="hKpi"></div>
+<div class="chart"><h4>共線図（3 本の縦軸の回転数が 1 本の直線に乗る）</h4><canvas id="cH" height="280"></canvas><div class="tip"></div></div>
+<p class="note">リングギヤからタイヤまでの減速比 3.27、タイヤ半径 0.31 m とします。</p>
+<h3>エネルギーマネジメント</h3>
+<p>HEV の制御 ECU は、走るのに必要な出力を「エンジン」「モーター」「バッテリー」でどう分けるかを、常に決めています。基本的な考え方は次のとおりです。</p>
+<ul>
+<li><b>発進・低速</b>：エンジンの効率が悪い領域なので、エンジンを止めてモーターだけで走る（EV 走行）。</li>
+<li><b>巡航</b>：エンジンを効率の良い点（エンジンノートの燃費マップの「目玉」付近）で回し、余った力で発電してバッテリーにためる。</li>
+<li><b>加速</b>：エンジン＋モーターの両方で走る。</li>
+<li><b>減速</b>：エンジンを止めて回生。</li>
+<li><b>バッテリーの SOC</b>：一定の範囲（例：40〜80%）に保つように、発電と放電の量を調整する。</li>
+</ul>
+<p>3D 構造ビューアの「④ HEV の動力の流れ」で、場面ごとのエネルギーの流れと共線図の動きを見られます。</p>
+
+<!-- ================= 12 ================= -->
+<h2 id="s12">12. 計算ツール：走行パターンと電費のシミュレーション</h2>
+<p>EV を走行パターンどおりに走らせ、0.1 秒ごとに「必要な駆動力 → モーターのトルクと回転数 → 損失（5 章のマップ）→ バッテリーの電流と内部損失 → SOC」を計算します。減速時は回生を優先し、足りない分を摩擦ブレーキで補います。値を変えるとすぐに再計算されます。</p>
+<div class="calc">
+<div><label>走行パターン</label><select id="sCyc"><option value="mix">混合（市街地 2 回＋郊外＋高速）</option><option value="city">市街地（発進・停止が多い）×4</option><option value="sub">郊外（40〜70 km/h）</option><option value="hwy">高速道路（100〜120 km/h）</option></select></div>
+<div><label>車両質量 [kg]</label><input id="sM" type="number" value="1800"></div>
+<div><label>C<sub>d</sub>·A [m²]</label><input id="sCdA" type="number" step="0.01" value="0.60"></div>
+<div><label>転がり抵抗係数</label><input id="sCrr" type="number" step="0.001" value="0.009"></div>
+<div><label>補機（エアコンなど）[kW]</label><select id="sAux"><option value="0.3">0.3（エアコンなし）</option><option value="1.5">1.5（エアコン普通）</option><option value="3.5">3.5（冬の暖房）</option></select></div>
+<div><label>バッテリー容量 [kWh]</label><input id="sB" type="number" value="75"></div>
+<div><label>回生ブレーキ</label><select id="sReg"><option value="1">あり（最大 0.25 G）</option><option value="0">なし（すべて摩擦ブレーキ）</option></select></div>
+</div>
+<div class="kpi" id="sKpi"></div>
+<div class="chart"><h4>車速 [km/h] とバッテリーの電力 [kW]</h4><canvas id="cS" height="300"></canvas><div class="tip"></div>
+<div class="legend"><span><i style="border-top:2px solid var(--acc)"></i>車速</span><span><i style="height:10px;background:var(--acc2);opacity:.35"></i>放電（力行）</span><span><i style="height:10px;background:var(--acc3);opacity:.45"></i>充電（回生）</span></div></div>
+<div class="chart"><h4>エネルギーの行き先（バッテリーから出たエネルギーの内訳）</h4><canvas id="cB" height="150"></canvas><div class="tip"></div>
+<div class="legend" id="bLegend"></div></div>
+<p class="note">モデルの仮定：モーター 300 N·m／150 kW、最高 16,000 rpm、減速比 9（効率 97%）、タイヤ半径 0.33 m、回転部分の慣性を質量の 5% として加算。バッテリーは 96 直列、内部抵抗 0.04 Ω、OCV はセルあたり 3.4〜4.15 V（SOC に比例）、開始 SOC 90%。回生は最大 0.25 G・80 kW、車速 8 km/h 以下で 0 まで減らす。走行パターンは学習用に作った合成のもので、公的な試験サイクル（WLTC など）とは異なります。</p>
+</div>
+
+<script>
+const $=id=>document.getElementById(id);
+const dark=matchMedia('(prefers-color-scheme: dark)');
+const css=n=>getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+const G=9.81;
+function prep(cv){const dpr=window.devicePixelRatio||1,w=cv.clientWidth,h=+cv.getAttribute('height');cv.width=w*dpr;cv.height=h*dpr;cv.style.height=h+'px';const c=cv.getContext('2d');c.setTransform(dpr,0,0,dpr,0,0);c.clearRect(0,0,w,h);c.font='12px "Yu Gothic UI",sans-serif';return {c,w,h};}
+const ticks=(lo,hi,n)=>{const st=Math.pow(10,Math.floor(Math.log10((hi-lo)/n)));const s=[1,2,2.5,5,10].map(m=>m*st).find(s=>(hi-lo)/s<=n)||st*10;const a=[];for(let x=Math.ceil(lo/s)*s;x<=hi+1e-9;x+=s)a.push(+x.toFixed(6));return a;};
+function frame(c,box,xr,yr,xl,yl,noGrid){
+  const {l,t,r,b}=box,X=x=>l+(x-xr[0])/(xr[1]-xr[0])*(r-l),Y=y=>b-(y-yr[0])/(yr[1]-yr[0])*(b-t);
+  c.strokeStyle=css('--grid');c.lineWidth=1;c.fillStyle=css('--muted');c.textAlign='right';c.textBaseline='middle';
+  ticks(yr[0],yr[1],5).forEach(y=>{if(!noGrid){c.beginPath();c.moveTo(l,Y(y));c.lineTo(r,Y(y));c.stroke();}c.fillText(y,l-5,Y(y));});
+  c.textAlign='center';c.textBaseline='top';ticks(xr[0],xr[1],7).forEach(x=>c.fillText(x,X(x),b+5));
+  c.strokeStyle=css('--muted');c.beginPath();c.moveTo(l,b);c.lineTo(r,b);c.stroke();
+  c.fillText(xl,(l+r)/2,b+20);c.save();c.translate(12,(t+b)/2);c.rotate(-Math.PI/2);c.fillText(yl,0,-6);c.restore();
+  return {X,Y};
+}
+function tip(cv,html,x,y){const t=cv.parentNode.querySelector('.tip');if(!html){t.style.display='none';return;}t.innerHTML=html;t.style.display='block';const pw=cv.parentNode.clientWidth;t.style.left=Math.max(4,Math.min(x+14,pw-t.offsetWidth-4))+'px';t.style.top=(y+10)+'px';}
+function line(c,pts,X,Y,col,w,dash){c.strokeStyle=col;c.lineWidth=w;c.lineJoin='round';c.setLineDash(dash||[]);c.beginPath();pts.forEach(([x,y],k)=>k?c.lineTo(X(x),Y(y)):c.moveTo(X(x),Y(y)));c.stroke();c.setLineDash([]);}
+function dot(c,x,y,col){c.fillStyle=col;c.strokeStyle=css('--bg');c.lineWidth=2;c.beginPath();c.arc(x,y,5,0,7);c.fill();c.stroke();}
+const num=id=>parseFloat($(id).value);
+function hover(cv,box,pick,draw){const c=cv.getContext('2d'),snap=c.getImageData(0,0,cv.width,cv.height);
+  cv.onmousemove=e=>{const rc=cv.getBoundingClientRect(),mx=e.clientX-rc.left,my=e.clientY-rc.top;if(mx<box.l||mx>box.r){c.putImageData(snap,0,0);tip(cv);return;}
+    c.putImageData(snap,0,0);const h=draw(c,pick(mx,my),mx,my);tip(cv,h,mx,my);};
+  cv.onmouseleave=()=>{c.putImageData(snap,0,0);tip(cv);};}
+const rpm=w=>w*60/(2*Math.PI);
+
+// ================= 共通：モーターと車両のモデル =================
+const MOT={T0:300,P:150000,Nmax:16000,G:9,eg:0.97,r:0.33};
+const Tmax=(w,m=MOT)=>w<1e-6?m.T0:Math.min(m.T0,m.P/w);
+function mLoss(T,w){const a=Math.abs(T);if(a<0.5)return 0;return 0.06*a*a+0.063*Math.pow(w,1.5)+200+0.015*a*w+300;}
+function mEff(T,w){const P=T*w,L=mLoss(T,w);return T>=0?P/(P+L):(-P-L)/(-P);}
+
+// ================= 4章：駆動力線図 =================
+function tnChart(){
+  const T0=num('tT'),P=num('tP')*1000,N=num('tN'),Gr=num('tG'),r=num('tR'),m=num('tM');if(!(T0>0&&P>0&&Gr>0&&r>0))return;
+  const wb=P/T0,wmax=N*2*Math.PI/60,vmax=wmax/Gr*r*3.6,F0=T0*Gr*0.97/r,res=v=>0.009*m*G+0.5*1.2*0.6*(v/3.6)**2;
+  $('tKpi').innerHTML=`<div><small>基底回転数（定トルク域の上限）</small><b>${rpm(wb).toFixed(0)} rpm</b><small>車速 ${(wb/Gr*r*3.6).toFixed(0)} km/h</small></div><div><small>発進時の駆動力</small><b>${F0.toFixed(0)} N</b><small>${(F0/m/G).toFixed(2)} G</small></div><div><small>最高速度（回転数の上限）</small><b>${vmax.toFixed(0)} km/h</b></div><div><small>0-100 km/h の目安</small><b>${(()=>{let v=0,t=0;while(v<100/3.6&&t<60){const w=v/r*Gr,F=Math.min(T0,P/Math.max(w,1e-6))*Gr*0.97/r,Fl=Math.min(F,1.0*m*G*0.5);v+=(Fl-res(v*3.6))/(m*1.05)*0.01;t+=0.01;}return t.toFixed(1);})()} s</b><small>駆動輪の限界 0.5 G で頭打ち</small></div>`;
+  const cv=$('cT'),{c,w,h}=prep(cv),box={l:56,t:12,r:w-12,b:h-42},xr=[0,Math.ceil(Math.max(vmax,200)/20)*20],yr=[0,Math.ceil(Math.max(F0,8000)*1.1/1000)*1000];
+  const {X,Y}=frame(c,box,xr,yr,'車速 [km/h]','駆動力 [N]');
+  // 参考：エンジン車（ガソリン 2.0 L 相当）
+  const ice=[[1000,150],[2000,185],[3000,200],[4000,200],[5000,195],[6000,180],[6500,165]],tq=n=>{if(n<ice[0][0]||n>6500)return null;for(let k=1;k<ice.length;k++)if(n<=ice[k][0]){const f=(n-ice[k-1][0])/(ice[k][0]-ice[k-1][0]);return ice[k-1][1]+f*(ice[k][1]-ice[k-1][1]);}};
+  [3.5,2.0,1.4,1.0,0.8].forEach(ig=>{const pts=[];for(let n=1000;n<=6500;n+=100){const t=tq(n);pts.push([n*2*Math.PI/60/(ig*4.1)*0.30*3.6,t*ig*4.1*0.9/0.30]);}line(c,pts,X,Y,css('--acc2'),1.5,[6,4]);});
+  const ev=[];for(let v=0;v<=vmax;v+=1){const ww=v/3.6/r*Gr;ev.push([v,Math.min(T0,P/Math.max(ww,1e-6))*Gr*0.97/r]);}ev.push([vmax,0]);line(c,ev,X,Y,css('--acc'),2.5);
+  const rp=[];for(let v=0;v<=xr[1];v+=2)rp.push([v,res(v)]);line(c,rp,X,Y,css('--muted'),1.5,[2,3]);
+  c.fillStyle=css('--fg');c.textAlign='left';c.textBaseline='bottom';c.fillText('定トルク域',X(5),Y(F0)-4);c.fillText('定出力域（P = 一定）',X(wb/Gr*r*3.6)+20,Y(P/(wb/Gr*r*3.6/3.6)*0.97/1.6)-4);
+  hover(cv,box,mx=>(mx-box.l)/(box.r-box.l)*xr[1],(c,v)=>{const ww=v/3.6/r*Gr;if(v>vmax)return`<b>${v.toFixed(0)} km/h</b><br>最高回転数を超える`;const F=Math.min(T0,P/Math.max(ww,1e-6))*Gr*0.97/r;dot(c,X(v),Y(F),css('--acc'));
+    return `<b>${v.toFixed(0)} km/h</b>（モーター ${rpm(ww).toFixed(0)} rpm）<br>駆動力 ${F.toFixed(0)} N<br>モーター出力 ${(F*v/3.6/1000).toFixed(0)} kW<br>走行抵抗 ${res(v).toFixed(0)} N`;});
+}
+
+// ================= 5章：効率マップ =================
+let opPts=[];
+function effMap(){
+  const cv=$('cE'),{c,w,h}=prep(cv),box={l:56,t:12,r:w-70,b:h-42},xr=[0,16000],yr=[0,320];
+  const X=n=>box.l+n/xr[1]*(box.r-box.l),Y=T=>box.b-T/yr[1]*(box.b-box.t);
+  const col=e=>{const k=Math.max(0,Math.min(1,(e-0.80)/0.17));const stops=[[49,54,149],[33,145,140],[94,201,98],[253,231,37],[230,120,40]],i=Math.min(3,Math.floor(k*4)),f=k*4-i,a=stops[i],b=stops[i+1];return`rgb(${a.map((x,j)=>x+(b[j]-x)*f|0).join(',')})`;};
+  const nx=80,ny=40;for(let i=0;i<nx;i++)for(let j=0;j<ny;j++){const n=(i+0.5)/nx*xr[1],T=(j+0.5)/ny*yr[1],wv=n*2*Math.PI/60;if(T>Tmax(wv)*1.0001)continue;c.fillStyle=col(mEff(T,wv));c.fillRect(X(i/nx*xr[1]),Y((j+1)/ny*yr[1]),(box.r-box.l)/nx+0.6,(box.b-box.t)/ny+0.6);}
+  frame(c,box,xr,yr,'回転数 [rpm]','トルク [N·m]',true);
+  const mx=[];for(let n=0;n<=16000;n+=100)mx.push([n,Tmax(n*2*Math.PI/60)]);c.strokeStyle='#fff';c.lineWidth=2.5;c.beginPath();mx.forEach(([n,T],k)=>k?c.lineTo(X(n),Y(T)):c.moveTo(X(n),Y(T)));c.stroke();
+  // 等効率線のラベル代わりの凡例バー
+  for(let k=0;k<=100;k++){c.fillStyle=col(0.80+k/100*0.17);c.fillRect(box.r+20,Y(k/100*yr[1]),14,-(box.b-box.t)/100-0.8);}
+  c.fillStyle=css('--fg');c.textAlign='left';c.textBaseline='middle';[0.80,0.85,0.90,0.95].forEach(e=>c.fillText((e*100).toFixed(0)+'%',box.r+38,Y((e-0.80)/0.17*yr[1])));
+  c.fillStyle='rgba(255,255,255,.85)';c.strokeStyle='rgba(0,0,0,.5)';c.lineWidth=0.5;opPts.forEach(([n,T])=>{if(T>0){c.beginPath();c.arc(X(n),Y(T),1.6,0,7);c.fill();c.stroke();}});
+  $('eLegend').innerHTML=`<span>色：効率 80% 以下（濃い青）〜 97%（橙）</span><span><i style="border-top:2.5px solid #999"></i>最大トルク（白線）</span><span>白い点：12 章で選んだ走行パターンの運転点（力行のみ、${opPts.filter(p=>p[1]>0).length} 点）</span>`;
+  hover(cv,box,(mx,my)=>[(mx-box.l)/(box.r-box.l)*xr[1],(box.b-my)/(box.b-box.t)*yr[1]],(c,[n,T])=>{const wv=n*2*Math.PI/60;if(T<0||T>Tmax(wv))return`<b>${n.toFixed(0)} rpm・${T.toFixed(0)} N·m</b><br>最大トルクの外`;const L=mLoss(T,wv),P=T*wv;
+    return `<b>${n.toFixed(0)} rpm・${T.toFixed(0)} N·m</b><br>出力 ${(P/1000).toFixed(1)} kW<br>損失 ${(L/1000).toFixed(2)} kW（銅損 ${(0.06*T*T/1000).toFixed(2)}・鉄損 ${(0.063*wv**1.5/1000).toFixed(2)}）<br>効率 ${(mEff(T,wv)*100).toFixed(1)}%`;});
+}
+
+// ================= 6章：PWM =================
+function pwmChart(){
+  const m=Math.max(0,Math.min(1.15,num('pM'))),K=Math.max(3,Math.round(num('pK'))),tau=Math.max(0.005,num('pL'));
+  const cv=$('cP'),{c,w,h}=prep(cv),box={l:46,t:12,r:w-12,b:h-42},{X,Y}=frame(c,box,[0,360],[-1.2,1.2],'電気角 ωt [°]','（V_dc/2 = 1）');
+  const N=4000,tri=th=>{const p=(th*K/360)%1;return p<0.5?4*p-1:3-4*p;};let i=0;const cur=[],on=[];
+  // 定常になるよう 3 周期まわしてから記録
+  for(let pass=0;pass<4;pass++)for(let k=0;k<N;k++){const th=k/N*360,u=m*Math.sin(th*Math.PI/180),s=u>tri(th)?1:-1;i+=(s-i)/tau*(1/N);if(pass===3){cur.push([th,i]);on.push(s>0);}}
+  c.fillStyle=css('--acc4');c.globalAlpha=0.28;on.forEach((o,k)=>{if(o)c.fillRect(X(k/N*360),Y(1),(box.r-box.l)/N+0.5,Y(-1)-Y(1));});c.globalAlpha=1;
+  const tp=[];for(let k=0;k<=N;k+=2){const th=k/N*360;tp.push([th,tri(th)]);}line(c,tp,X,Y,css('--muted'),0.8);
+  const rf=[];for(let th=0;th<=360;th+=1)rf.push([th,m*Math.sin(th*Math.PI/180)]);line(c,rf,X,Y,css('--acc'),2);
+  const amp=Math.max(...cur.map(a=>a[1]));line(c,cur,X,Y,css('--acc2'),2.5);
+  c.fillStyle=css('--fg');c.textAlign='right';c.textBaseline='top';c.fillText(`1 周期のスイッチ回数：${K} 回　電流のリップル（ギザギザ）は時定数が大きいほど小さい`,box.r-4,box.t+2);
+}
+
+// ================= 8章：バッテリー =================
+function battCalc(){
+  const V=num('bV'),A=num('bA'),R=num('bR')/1000,s=num('bS'),p=num('bP'),P=num('bW')*1000;if(!(V>0&&A>0&&s>0&&p>0))return;
+  const Vp=V*s,Ah=A*p,E=Vp*Ah/1000,Rp=R*s/p,disc=Vp*Vp-4*Rp*P,I=disc>0?(Vp-Math.sqrt(disc))/(2*Rp):NaN,loss=I*I*Rp;
+  $('bKpi').innerHTML=`<div><small>パック電圧（公称）</small><b>${Vp.toFixed(0)} V</b></div><div><small>容量</small><b>${Ah.toFixed(0)} Ah</b><small>${E.toFixed(1)} kWh・セル ${s*p} 個</small></div><div><small>パックの内部抵抗</small><b>${(Rp*1000).toFixed(1)} mΩ</b></div>
+<div><small>${(P/1000).toFixed(0)} kW を取り出すとき</small><b>${isNaN(I)?'<span class="warn">不可</span>':I.toFixed(0)+' A'}</b><small>${isNaN(I)?'電圧が足りない':`端子電圧 ${(Vp-I*Rp).toFixed(0)} V（${(I*Rp).toFixed(0)} V 低下）`}</small></div>
+<div><small>電池の中での発熱</small><b class="${loss>P*0.08?'warn':''}">${isNaN(loss)?'-':(loss/1000).toFixed(1)+' kW'}</b><small>${isNaN(loss)?'':`取り出す電力の ${(loss/P*100).toFixed(1)}%・放電率 ${(I/Ah).toFixed(1)} C`}</small></div>`;
+}
+
+// ================= 9章：充電 =================
+function chargeCalc(){
+  const B=num('gB'),C=num('gC'),Pb=num('gP')*num('gTmp'),s0=num('gS0')/100,s1=num('gS1')/100;if(!(B>0&&C>0&&Pb>0&&s1>s0))return;
+  const acc=s=>s<0.5?1:s<0.8?1-(s-0.5)/0.3*0.65:0.35-(s-0.8)/0.2*0.25;
+  let s=s0,t=0;const log=[[0,s*100,Math.min(C,Pb*acc(s))]];while(s<s1&&t<48*3600){const P=Math.min(C,Pb*acc(s));s+=P*0.92/B*(10/3600);t+=10;if(t%60===0)log.push([t/60,s*100,P]);}
+  log.push([t/60,s*100,Math.min(C,Pb*acc(s))]);
+  const t80=(()=>{let ss=s0,tt=0;while(ss<0.8&&tt<48*3600){ss+=Math.min(C,Pb*acc(ss))*0.92/B*(10/3600);tt+=10;}return tt/60;})();
+  $('gKpi').innerHTML=`<div><small>充電時間（${(s0*100).toFixed(0)}→${(s1*100).toFixed(0)}%）</small><b>${t<5400?(t/60).toFixed(0)+' 分':(t/3600).toFixed(1)+' 時間'}</b></div><div><small>入れた電力量</small><b>${((s1-s0)*B).toFixed(1)} kWh</b><small>充電器から ${((s1-s0)*B/0.92).toFixed(1)} kWh（効率 92%）</small></div><div><small>平均充電電力</small><b>${((s1-s0)*B/0.92/(t/3600)).toFixed(0)} kW</b></div><div><small>参考：80% までなら</small><b>${s0<0.8?t80.toFixed(0)+' 分':'-'}</b></div>`;
+  const cv=$('cCh'),{c,w,h}=prep(cv),box={l:46,t:12,r:w-46,b:h-42},tm=Math.ceil(t/60/10)*10||10,{X,Y}=frame(c,box,[0,tm],[0,100],'時間 [分]','SOC [%]');
+  const pm=Math.ceil(Math.max(C,10)/50)*50,Y2=P=>box.b-P/pm*(box.b-box.t);c.fillStyle=css('--acc2');c.textAlign='left';c.textBaseline='middle';ticks(0,pm,5).forEach(P=>c.fillText(P,box.r+6,Y2(P)));
+  line(c,log.map(a=>[a[0],a[1]]),X,Y,css('--acc'),2.5);c.strokeStyle=css('--acc2');c.lineWidth=2;c.setLineDash([6,4]);c.beginPath();log.forEach((a,k)=>k?c.lineTo(X(a[0]),Y2(a[2])):c.moveTo(X(a[0]),Y2(a[2])));c.stroke();c.setLineDash([]);
+  hover(cv,box,mx=>(mx-box.l)/(box.r-box.l)*tm,(c,tt)=>{const a=log.reduce((u,b)=>Math.abs(b[0]-tt)<Math.abs(u[0]-tt)?b:u);dot(c,X(a[0]),Y(a[1]),css('--acc'));dot(c,X(a[0]),Y2(a[2]),css('--acc2'));return `<b>${a[0].toFixed(0)} 分</b><br>SOC ${a[1].toFixed(0)}%<br>充電電力 ${a[2].toFixed(0)} kW`;});
+}
+
+// ================= 11章：共線図 =================
+function psCalc(){
+  const v=num('hV'),Ne=num('hE'),Te=num('hT'),Zs=30,Zr=78,rho=Zs/Zr,Nr=v/3.6/0.31*3.27*60/(2*Math.PI),Ns=((1+rho)*Ne-Nr)/rho;
+  const Tr=Te*Zr/(Zs+Zr),Ts=Te*Zs/(Zs+Zr),Pe=Te*Ne*2*Math.PI/60,Pmg1=-Ts*Ns*2*Math.PI/60,Pdir=Tr*Nr*2*Math.PI/60;
+  $('hKpi').innerHTML=`<div><small>リング（出力）回転数</small><b>${Nr.toFixed(0)} rpm</b></div><div><small>MG1（サン）回転数</small><b>${Ns.toFixed(0)} rpm</b><small>${Ns>=0?'正転':'逆転'}・${Pmg1<0?'発電':'力行（電気を使う）'} ${Math.abs(Pmg1/1000).toFixed(1)} kW</small></div>
+<div><small>エンジン出力</small><b>${(Pe/1000).toFixed(1)} kW</b></div><div><small>タイヤへ直接（機械）</small><b>${(Pdir/1000).toFixed(1)} kW</b><small>リングへのトルク ${Tr.toFixed(0)} N·m（72%）</small></div>`;
+  const cv=$('cH'),{c,w,h}=prep(cv),box={l:56,t:16,r:w-30,b:h-36},vals=[Ns,Ne,Nr],ym=Math.max(3000,...vals.map(Math.abs))*1.15,Y=n=>box.t+(ym-n)/(2*ym)*(box.b-box.t);
+  const xs=[box.l+40,box.l+40+(box.r-box.l-80)*(1/(1+rho))*rho*0+((box.r-box.l-80)*rho/(1+rho)),box.r-40];
+  // 軸の間隔：サン—キャリア：キャリア—リング ＝ 1 : ρ
+  xs[1]=xs[0]+(xs[2]-xs[0])*(1/(1+rho));
+  c.strokeStyle=css('--grid');c.lineWidth=1;c.beginPath();c.moveTo(box.l,Y(0));c.lineTo(box.r,Y(0));c.stroke();c.fillStyle=css('--muted');c.textAlign='right';c.textBaseline='middle';c.fillText('0 rpm',box.l+30,Y(0));
+  const names=['MG1（サン）','エンジン（キャリア）','出力・MG2（リング）'],cols=['--acc3','--acc2','--acc'];
+  xs.forEach((x,k)=>{c.strokeStyle=css('--muted');c.lineWidth=1.5;c.beginPath();c.moveTo(x,box.t);c.lineTo(x,box.b);c.stroke();c.fillStyle=css('--fg');c.textAlign='center';c.textBaseline='top';c.fillText(names[k],x,box.b+6);});
+  c.strokeStyle=css('--fg');c.lineWidth=2.5;c.beginPath();c.moveTo(xs[0],Y(Ns));c.lineTo(xs[2],Y(Nr));c.stroke();
+  xs.forEach((x,k)=>{dot(c,x,Y(vals[k]),css(cols[k]));c.fillStyle=css('--fg');c.textAlign='left';c.textBaseline='bottom';c.fillText(vals[k].toFixed(0)+' rpm',x+8,Y(vals[k])-4);});
+}
+
+// ================= 12章：走行パターンのシミュレーション =================
+const CYC={city:[[0,0],[10,30],[25,30],[33,0],[40,0],[55,50],[90,50],[102,0],[115,0],[123,25],[140,25],[146,0],[155,0],[170,45],[200,45],[212,0],[220,0]],
+  sub:[[0,0],[20,60],[120,60],[135,40],[170,70],[300,70],[320,40],[360,60],[440,60],[460,0],[470,0]],
+  hwy:[[0,0],[30,100],[400,100],[420,120],[480,120],[500,100],[700,100],[730,0],[740,0]]};
+function cycle(name){const cat=list=>{const out=[];let t0=0;list.forEach(k=>{CYC[k].forEach(([t,v],i)=>{if(i||!out.length)out.push([t0+t,v]);});t0+=CYC[k][CYC[k].length-1][0];});return out;};
+  return name==='city'?cat(['city','city','city','city']):name==='mix'?cat(['city','city','sub','hwy']):cat([name]);}
+function vAt(c,t){for(let k=1;k<c.length;k++)if(t<=c[k][0]){const f=(t-c[k-1][0])/(c[k][0]-c[k-1][0]);return c[k-1][1]+f*(c[k][1]-c[k-1][1]);}return 0;}
+function evSim(p){
+  const cy=cycle(p.cyc),T=cy[cy.length-1][0],dt=0.1,r=MOT.r,Gr=MOT.G,R=0.04,Ns=96,Ah=p.B*1000/(Ns*3.775);
+  let soc=0.9,x=0,E={aero:0,roll:0,mot:0,gear:0,batt:0,aux:0,fric:0,out:0,regen:0,kin:0};const log=[];opPts=[];
+  for(let t=0;t<T;t+=dt){const v0=vAt(cy,t)/3.6,v1=vAt(cy,t+dt)/3.6,v=(v0+v1)/2,a=(v1-v0)/dt;
+    const Fa=0.5*1.2*p.CdA*v*v,Fr=v>0.01?p.Crr*p.m*G:0,Fin=p.m*1.05*a,Fw=Fin+Fa+Fr,w=v/r*Gr;
+    let Tm=0,Ffric=0;
+    if(Fw>=0){Tm=Math.min(Fw*r/Gr/MOT.eg,Tmax(w));}
+    else{const need=-Fw;let Freg=0;if(p.reg){const lim=Math.min(0.25*p.m*G,Tmax(w)*Gr*MOT.eg/r,80000/Math.max(v,0.1))*Math.min(1,v*3.6/8);Freg=Math.min(need,lim);}Ffric=need-Freg;Tm=-Freg*r/Gr*MOT.eg;}
+    const Pm=Tm*w,L=mLoss(Tm,w),Pe=Pm+L,Pb=Pe+p.aux*1000;
+    const ocv=Ns*(3.4+0.75*soc),disc=ocv*ocv-4*R*Pb,I=disc>0?(ocv-Math.sqrt(disc))/(2*R):ocv/(2*R),Lb=I*I*R;
+    soc-=I*dt/3600/Ah;x+=v*dt;
+    E.aero+=Fa*v*dt;E.roll+=Fr*v*dt;E.mot+=L*dt;E.gear+=Math.abs(Tm*w)*(1-MOT.eg)*dt;E.batt+=Lb*dt;E.aux+=p.aux*1000*dt;E.fric+=Ffric*v*dt;
+    if(Pb>0)E.out+=(Pb+Lb)*dt;else E.regen+=-(Pb+Lb)*dt;
+    if(Math.round(t*10)%5===0){log.push({t,v:v*3.6,Pb:(Pb+Lb)/1000,soc:soc*100,x});if(Tm>1)opPts.push([rpm(w),Tm]);}}
+  const net=(E.out-E.regen)/3.6e6;return{log,T,x,E,net,soc,Whkm:net*1000/(x/1000)};}
+function cycSim(){
+  const p={cyc:$('sCyc').value,m:num('sM'),CdA:num('sCdA'),Crr:num('sCrr'),aux:num('sAux'),B:num('sB'),reg:$('sReg').value==='1'};if(!(p.m>0&&p.B>0))return;
+  const S=evSim(p),E=S.E,kWh=x=>x/3.6e6;
+  const brakeE=E.regen+E.fric; // 減速で使えたエネルギーの目安
+  $('sKpi').innerHTML=`<div><small>電費</small><b>${S.Whkm.toFixed(0)} Wh/km</b><small>${(1000/S.Whkm).toFixed(2)} km/kWh</small></div>
+<div><small>航続距離の目安（容量の 90% を使用）</small><b>${(p.B*0.9/S.Whkm*1000).toFixed(0)} km</b></div>
+<div><small>走行距離・時間</small><b>${(S.x/1000).toFixed(1)} km</b><small>${(S.T/60).toFixed(1)} 分・平均 ${(S.x/S.T*3.6).toFixed(0)} km/h</small></div>
+<div><small>回生で戻したエネルギー</small><b>${kWh(E.regen).toFixed(2)} kWh</b><small>放電量の ${(E.regen/E.out*100).toFixed(0)}%</small></div>
+<div><small>摩擦ブレーキで捨てた熱</small><b>${kWh(E.fric).toFixed(2)} kWh</b><small>SOC 90% → ${(S.soc*100).toFixed(1)}%</small></div>`;
+  // 車速と電力
+  {const cv=$('cS'),{c,w,h}=prep(cv),box={l:46,t:12,r:w-46,b:h-42},xr=[0,S.T],vm=Math.ceil(Math.max(...S.log.map(o=>o.v))/20)*20+20,{X,Y}=frame(c,box,xr,[0,vm],'時間 [s]','車速 [km/h]');
+   const pm=Math.ceil(Math.max(20,...S.log.map(o=>Math.abs(o.Pb)))/20)*20,Y2=P=>box.t+(box.b-box.t)/2-P/pm*(box.b-box.t)/2;
+   c.fillStyle=css('--muted');c.textAlign='left';c.textBaseline='middle';[-pm,0,pm].forEach(P=>c.fillText(P+' kW',box.r+4,Y2(P)));
+   S.log.forEach((o,k)=>{if(!k)return;const x0=X(S.log[k-1].t),x1=X(o.t);c.fillStyle=o.Pb>=0?css('--acc2'):css('--acc3');c.globalAlpha=o.Pb>=0?0.35:0.5;c.fillRect(x0,Y2(0),x1-x0+0.4,Y2(o.Pb)-Y2(0));});c.globalAlpha=1;
+   line(c,S.log.map(o=>[o.t,o.v]),X,Y,css('--acc'),2);
+   hover(cv,box,mx=>(mx-box.l)/(box.r-box.l)*S.T,(c,t)=>{const o=S.log.reduce((u,b)=>Math.abs(b.t-t)<Math.abs(u.t-t)?b:u);dot(c,X(o.t),Y(o.v),css('--acc'));return `<b>t = ${o.t.toFixed(0)} s</b>（${(o.x/1000).toFixed(2)} km）<br>車速 ${o.v.toFixed(0)} km/h<br>バッテリー ${o.Pb>=0?'放電':'充電'} ${Math.abs(o.Pb).toFixed(1)} kW<br>SOC ${o.soc.toFixed(2)}%`;});}
+  // エネルギーの内訳（積み上げ横棒）
+  {const parts=[['空気抵抗',E.aero,'--acc'],['転がり抵抗',E.roll,'--acc3'],['モーター・インバーター損失',E.mot,'--acc4'],['減速機の損失',E.gear,'--muted'],['電池の内部損失',E.batt,'--acc2'],['補機',E.aux,'#c9a227'],['摩擦ブレーキ',E.fric,'#d0402c']];
+   const tot=parts.reduce((s,a)=>s+a[1],0),cv=$('cB'),{c,w,h}=prep(cv),l=10,r=w-10,y0=30,hh=46;let x=l;const seg=[];
+   parts.forEach(([n,e,col])=>{const ww=e/tot*(r-l);c.fillStyle=col.startsWith('--')?css(col):col;c.fillRect(x,y0,ww,hh);if(ww>46){c.fillStyle='#fff';c.textAlign='center';c.textBaseline='middle';c.fillText((e/tot*100).toFixed(0)+'%',x+ww/2,y0+hh/2);}seg.push([x,x+ww,n,e]);x+=ww;});
+   c.fillStyle=css('--fg');c.textAlign='left';c.textBaseline='top';c.fillText(`合計 ${kWh(tot).toFixed(2)} kWh（バッテリーの正味の消費 ${kWh(E.out-E.regen).toFixed(2)} kWh とほぼ一致）`,l,y0+hh+12);
+   $('bLegend').innerHTML=parts.map(([n,e,col])=>`<span><b class="sw" style="background:${col.startsWith('--')?`var(${col})`:col}"></b>${n} ${kWh(e).toFixed(2)} kWh</span>`).join('');
+   const box={l,r,t:y0,b:y0+hh};hover(cv,box,mx=>mx,(c,mx)=>{const s=seg.find(a=>mx>=a[0]&&mx<a[1]);return s?`<b>${s[2]}</b><br>${kWh(s[3]).toFixed(3)} kWh（${(s[3]/tot*100).toFixed(1)}%）`:'';});}
+  effMap();
+}
+
+let tmr=null;const later=f=>{clearTimeout(tmr);tmr=setTimeout(f,120)};
+function all(){tnChart();pwmChart();battCalc();chargeCalc();psCalc();cycSim();}
+document.querySelectorAll('.calc input,.calc select').forEach(e=>e.addEventListener('input',()=>{const k=e.id[0];
+  if(k==='t')tnChart();else if(k==='p')pwmChart();else if(k==='b')battCalc();else if(k==='g')chargeCalc();else if(k==='h')psCalc();else later(cycSim);}));
+addEventListener('resize',()=>later(all));dark.addEventListener('change',all);
+all();
+</script>
+</body>
+</html>

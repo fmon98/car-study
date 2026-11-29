@@ -1,0 +1,362 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>電動パワートレイン3D構造</title>
+<style>
+:root{--bg:#fbfaf7;--fg:#1f2328;--muted:#5b6470;--line:#d9d5cc;--acc:#1f5fa8;--acc2:#b8561d;--box:#f1eee7;--eq:#eef3fa;--cv:#e9edf2}
+@media (prefers-color-scheme:dark){:root{--bg:#17191c;--fg:#e6e6e3;--muted:#a3a9b1;--line:#3a3d42;--acc:#79aef0;--acc2:#f0a06b;--box:#212328;--eq:#1d2633;--cv:#101418}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:15px/1.7 "Yu Gothic UI","Meiryo",sans-serif}
+.wrap{max-width:1100px;margin:0 auto;padding:16px 16px 60px}
+h1{font-size:1.6em;margin:.2em 0}
+a{color:var(--acc)}
+.tabs{display:flex;flex-wrap:wrap;gap:6px;margin:12px 0}
+.tabs button,.ctl button{font:inherit;padding:6px 14px;border:1px solid var(--line);border-radius:6px;background:var(--box);color:var(--fg);cursor:pointer}
+.tabs button.on,.ctl button.on{background:var(--acc);color:#fff;border-color:var(--acc)}
+#cv{width:100%;height:62vh;min-height:360px;display:block;border-radius:10px;background:var(--cv);touch-action:none;cursor:grab}
+.bar{display:flex;flex-wrap:wrap;gap:14px;align-items:center;margin:10px 0;font-size:.92em;color:var(--muted)}
+.ctl{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;margin:8px 0}
+.ctl input[type=range]{width:220px}
+.row{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;width:100%}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+@media (max-width:800px){.grid{grid-template-columns:1fr}}
+.panel{background:var(--box);border:1px solid var(--line);border-radius:8px;padding:10px 16px}
+.panel h3{margin:.3em 0;color:var(--acc);font-size:1.05em}
+.eq{background:var(--eq);border-left:4px solid var(--acc);padding:6px 12px;margin:8px 0;font-family:"Cambria Math","Cambria","Times New Roman",serif;font-size:1.06em;overflow-x:auto;white-space:nowrap}
+table{border-collapse:collapse;width:100%;font-size:.92em}
+th,td{border:1px solid var(--line);padding:4px 8px;text-align:left}
+.warn{color:#d0402c;font-weight:bold}
+.lg span{display:inline-block;width:12px;height:12px;border-radius:2px;margin:0 4px 0 10px;vertical-align:-1px}
+</style>
+</head>
+<body>
+<div class="wrap">
+<h1>電動パワートレイン3D構造</h1>
+<div class="bar">ドラッグで回転／ホイールで拡大縮小（外部ライブラリなし・オフラインで動作）　<a href="note.html">← 学習ノートへ</a>　<a href="../suspension-steering/3d.html">← サスペンションとステアリング3D構造へ</a></div>
+<div class="tabs" id="tabs"></div>
+<canvas id="cv"></canvas>
+<div class="bar">
+<button id="play" style="font:inherit;padding:4px 12px">一時停止</button>
+<label>動きの速さ <input id="spd" type="range" min="0.1" max="3" step="0.1" value="1"></label>
+<span class="lg">流れ：<span style="background:rgb(232,128,48)"></span>力行（電気・機械の力で走る）<span style="background:rgb(70,190,110)"></span>回生・充電<span style="background:rgb(80,170,230)"></span>発電した電気<span style="background:rgb(220,60,50)"></span>U 相・N 極<span style="background:rgb(60,110,220)"></span>S 極</span>
+</div>
+<div class="ctl" id="ctl"></div>
+<div class="grid">
+<div class="panel" id="desc"></div>
+<div class="panel" id="info"></div>
+</div>
+<div class="panel" id="parts" style="margin-top:16px"></div>
+</div>
+<script>
+// ---------- 数学 ----------
+const PI=Math.PI,cos=Math.cos,sin=Math.sin;
+const I3=[[1,0,0],[0,1,0],[0,0,1]];
+function mm(A,B){const C=[[0,0,0],[0,0,0],[0,0,0]];for(let i=0;i<3;i++)for(let j=0;j<3;j++)for(let k=0;k<3;k++)C[i][j]+=A[i][k]*B[k][j];return C}
+function mv(A,v){return[A[0][0]*v[0]+A[0][1]*v[1]+A[0][2]*v[2],A[1][0]*v[0]+A[1][1]*v[1]+A[1][2]*v[2],A[2][0]*v[0]+A[2][1]*v[1]+A[2][2]*v[2]]}
+function Rx(a){const c=cos(a),s=sin(a);return[[1,0,0],[0,c,-s],[0,s,c]]}
+function Ry(a){const c=cos(a),s=sin(a);return[[c,0,s],[0,1,0],[-s,0,c]]}
+function Rz(a){const c=cos(a),s=sin(a);return[[c,-s,0],[s,c,0],[0,0,1]]}
+const Q1=[[0,1,0],[0,0,1],[1,0,0]];
+const O=[0,0,0],G=9.81,DEG=PI/180;
+const add=(a,b)=>[a[0]+b[0],a[1]+b[1],a[2]+b[2]],sub=(a,b)=>[a[0]-b[0],a[1]-b[1],a[2]-b[2]],scl=(a,k)=>[a[0]*k,a[1]*k,a[2]*k],nrm=a=>Math.hypot(a[0],a[1],a[2]);
+// ---------- 色 ----------
+const ORANGE=[232,128,48],BLUE=[66,128,214],STEEL=[160,168,182],DARK=[85,88,96],MARK=[250,212,70],GREEN=[70,190,110],TIRE=[60,60,66],PURPLE=[150,110,200],REDC=[220,60,50],CYAN=[80,170,230],COPPER=[200,120,70],SBLUE=[60,110,220];
+const PH=[[220,60,50],[70,170,90],[60,110,220]];  // U V W
+const lerpC=(a,b,t)=>{t=Math.max(0,Math.min(1,t));return a.map((x,i)=>x+(b[i]-x)*t)};
+// ---------- 形状生成 ----------
+function lathe(prof,n,c,stripes){const F=[];for(let i=0;i<n;i++){const a0=2*PI*i/n,a1=2*PI*(i+1)/n,d=(stripes&&Math.floor(i*stripes/n)%2)?0.72:1;
+ for(let j=0;j<prof.length-1;j++){const[r0,z0]=prof[j],[r1,z1]=prof[j+1];
+  F.push({v:[[r0*cos(a0),r0*sin(a0),z0],[r0*cos(a1),r0*sin(a1),z0],[r1*cos(a1),r1*sin(a1),z1],[r1*cos(a0),r1*sin(a0),z1]],c,d})}}return F}
+const cyl=(r,z0,z1,n,c,st)=>lathe([[0,z0],[r,z0],[r,z1],[0,z1]],n,c,st);
+const tube=(ri,ro,z0,z1,n,c,st)=>lathe([[ri,z0],[ro,z0],[ro,z1],[ri,z1],[ri,z0]],n,c,st);
+function tr(F,t){return F.map(f=>({...f,v:f.v.map(p=>[p[0]+t[0],p[1]+t[1],p[2]+t[2]])}))}
+function xf(F,R,T){return F.map(f=>({...f,v:f.v.map(p=>{const q=mv(R,p);return[q[0]+T[0],q[1]+T[1],q[2]+T[2]]})}))}
+function box(x0,x1,y0,y1,z0,z1,c){const p=(i,j,k)=>[[x0,x1][i],[y0,y1][j],[z0,z1][k]];
+ return[[p(0,0,0),p(1,0,0),p(1,1,0),p(0,1,0)],[p(0,0,1),p(1,0,1),p(1,1,1),p(0,1,1)],[p(0,0,0),p(1,0,0),p(1,0,1),p(0,0,1)],[p(0,1,0),p(1,1,0),p(1,1,1),p(0,1,1)],[p(0,0,0),p(0,1,0),p(0,1,1),p(0,0,1)],[p(1,0,0),p(1,1,0),p(1,1,1),p(1,0,1)]].map(v=>({v,c}))}
+function orientY(u){const ax=[u[2],0,-u[0]],s=Math.hypot(...ax),c=u[1];if(s<1e-6)return c<0?Rx(PI):I3;
+ const k=ax.map(x=>x/s),a=Math.atan2(s,c),C=cos(a),S=sin(a),V=1-C;
+ return[[C+k[0]*k[0]*V,k[0]*k[1]*V-k[2]*S,k[0]*k[2]*V+k[1]*S],[k[1]*k[0]*V+k[2]*S,C+k[1]*k[1]*V,k[1]*k[2]*V-k[0]*S],[k[2]*k[0]*V-k[1]*S,k[2]*k[1]*V+k[0]*S,C+k[2]*k[2]*V]]}
+function rod(P,Q,r,c,n){const d=sub(Q,P),len=nrm(d);if(len<0.05)return[];return xf(xf(cyl(r,0,len,n||8,c),Q1,O),orientY(scl(d,1/len)),P)}
+function arrow(P,d,w){const len=nrm(d);if(len<0.5)return[];const hd=Math.min(len*0.45,w*3.2),M=orientY(scl(d,1/len));
+ return xf(xf(cyl(w/2,0,len-hd,8),Q1,O).concat(xf(lathe([[0,len-hd],[w*1.6,len-hd],[0,len]],10),Q1,O)),M,P)}
+function tireMesh(r,w){const h=w/2;return lathe([[r*0.6,-h*0.8],[r*0.63,-h],[r*0.9,-h],[r*0.98,-h*0.85],[r,-h*0.55],[r,h*0.55],[r*0.98,h*0.85],[r*0.9,h],[r*0.63,h],[r*0.6,h*0.8]],36,TIRE,18)}
+function wheelMesh(r,w){const h=w/2;return tireMesh(r,w).concat(lathe([[0,-h*0.75],[r*0.6,-h*0.75],[r*0.6,h*0.75],[0,h*0.75]],18,STEEL,5),box(r*0.3,r*0.55,-r*0.06,r*0.06,h*0.75,h*0.8,MARK))}
+// エネルギーの流れ（折れ線に沿って動く粒）
+function flow(path,ph,n,sz,c){const seg=[],F=[];let L=0;for(let i=0;i<path.length-1;i++){const l=nrm(sub(path[i+1],path[i]));seg.push(l);L+=l}
+ for(let k=0;k<n;k++){let s=((ph+k/n)%1+1)%1*L,i=0;while(i<seg.length-1&&s>seg[i]){s-=seg[i];i++}const p=add(path[i],scl(sub(path[i+1],path[i]),s/seg[i]));F.push(...box(p[0]-sz,p[0]+sz,p[1]-sz,p[1]+sz,p[2]-sz,p[2]+sz,c))}return F}
+
+// ---------- 描画エンジン（ペインタ法：トランスミッション3D構造と共通） ----------
+const cv=document.getElementById('cv'),ctx=cv.getContext('2d');
+const cam={yaw:0.5,pitch:0.4,dist:100};let RC=I3,W=0,H=0,FL=1,cur=null;
+const LT=(()=>{const v=[-0.4,0.6,0.7],n=Math.hypot(...v);return v.map(x=>x/n)})();
+function project(p){const q=mv(RC,[p[0]-cur.target[0],p[1]-cur.target[1],p[2]-cur.target[2]]);const d=cam.dist-q[2];return d<5?null:[W/2+FL*q[0]/d,H/2-FL*q[1]/d]}
+function render(){
+ const dpr=window.devicePixelRatio||1,cw=cv.clientWidth,ch=cv.clientHeight;
+ if(cv.width!==Math.round(cw*dpr)||cv.height!==Math.round(ch*dpr)){cv.width=Math.round(cw*dpr);cv.height=Math.round(ch*dpr)}
+ ctx.setTransform(dpr,0,0,dpr,0,0);W=cw;H=ch;FL=Math.min(W,H)*1.25;ctx.clearRect(0,0,W,H);
+ RC=mm(Rx(cam.pitch),Ry(cam.yaw));const tg=cur.target,list=[];
+ for(const pt of cur.parts){if(pt.hide)continue;
+  let R=I3,T=O,faces=pt.mesh;if(pt.dyn)faces=pt.dyn();else if(pt.M){const M=pt.M();R=M.R;T=M.T}
+  const RR=mm(RC,R),TT=mv(RC,[T[0]-tg[0],T[1]-tg[1],T[2]-tg[2]]),al=pt.alpha||1;
+  for(const f of faces){const n=f.v.length,q=new Array(n);let z=0,bad=false;
+   for(let i=0;i<n;i++){const p=f.v[i],a=mv(RR,p);a[0]+=TT[0];a[1]+=TT[1];a[2]=cam.dist-(a[2]+TT[2]);if(a[2]<5){bad=true;break}q[i]=a;z+=a[2]}
+   if(bad)continue;
+   let nx=0,ny=0,nz=0;for(let i=0;i<n;i++){const a=q[i],b=q[(i+1)%n];nx+=(a[1]-b[1])*(-a[2]-b[2]);ny+=(-a[2]+b[2])*(a[0]+b[0]);nz+=(a[0]-b[0])*(a[1]+b[1])}
+   const ln=Math.hypot(nx,ny,nz);if(ln<1e-9)continue;
+   const k=(0.3+0.7*Math.abs((nx*LT[0]+ny*LT[1]+nz*LT[2])/ln))*(f.d||1),c=f.c||pt.col;
+   list.push({p:q.map(a=>[W/2+FL*a[0]/a[2],H/2-FL*a[1]/a[2]]),z:z/n,s:`rgb(${c[0]*k|0},${c[1]*k|0},${c[2]*k|0})`,al,L:pt.bg||0})}}
+ list.sort((a,b)=>a.L!==b.L?b.L-a.L:b.z-a.z);ctx.lineJoin='round';ctx.lineWidth=0.6;
+ for(const f of list){ctx.beginPath();ctx.moveTo(f.p[0][0],f.p[0][1]);for(let i=1;i<f.p.length;i++)ctx.lineTo(f.p[i][0],f.p[i][1]);ctx.closePath();
+  ctx.globalAlpha=f.al;ctx.fillStyle=f.s;ctx.fill();if(f.al===1){ctx.strokeStyle=f.s;ctx.stroke()}}
+ ctx.globalAlpha=1;ctx.font='13px "Yu Gothic UI",sans-serif';
+ for(const lb of (cur.labels?cur.labels():[])){const s=project(lb.p);if(!s)continue;const w=ctx.measureText(lb.t).width+10;
+  ctx.fillStyle=lb.warn?'rgba(200,50,40,.85)':'rgba(20,24,30,.72)';ctx.fillRect(s[0]-w/2,s[1]-11,w,20);ctx.fillStyle='#fff';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(lb.t,s[0],s[1])}
+ if(cur.hud)cur.hud(ctx,W,H);
+}
+let drag=null;cv.addEventListener('pointerdown',e=>{drag=[e.clientX,e.clientY];cv.setPointerCapture(e.pointerId);cv.style.cursor='grabbing'});
+cv.addEventListener('pointermove',e=>{if(!drag)return;cam.yaw+=(e.clientX-drag[0])*0.008;cam.pitch=Math.max(-1.5,Math.min(1.5,cam.pitch+(e.clientY-drag[1])*0.008));drag=[e.clientX,e.clientY]});
+cv.addEventListener('pointerup',()=>{drag=null;cv.style.cursor='grab'});
+cv.addEventListener('wheel',e=>{e.preventDefault();cam.dist=Math.max(30,Math.min(2000,cam.dist*(e.deltaY>0?1.1:1/1.1)))},{passive:false});
+const f1=x=>x.toFixed(1),f2=x=>x.toFixed(2),f0=x=>x.toFixed(0),$=id=>document.getElementById(id);
+function hudBox(c,x,y,w,h){c.fillStyle='rgba(20,24,30,.8)';c.fillRect(x,y,w,h);c.font='12px "Yu Gothic UI",sans-serif';c.textBaseline='middle'}
+function hudBar(c,x,y,w,label,val,min,max,col,txt){c.fillStyle='rgba(255,255,255,.8)';c.textAlign='left';c.fillText(label,x,y);
+ const bx=x+96,bw=w-160,z=bx+bw*(-min)/(max-min);c.fillStyle='rgba(255,255,255,.15)';c.fillRect(bx,y-6,bw,12);c.fillStyle=col;const vx=bx+bw*(Math.max(min,Math.min(max,val))-min)/(max-min);c.fillRect(Math.min(z,vx),y-6,Math.abs(vx-z),12);
+ c.fillStyle='#fff';c.textAlign='right';c.fillText(txt,x+w-6,y)}
+const btns=(key,list,curv)=>list.map(([v,n])=>`<button data-${key}="${v}" class="${String(v)===String(curv)?'on':''}">${n}</button>`).join('');
+
+// ---------- 学習ノートと共通のモデル ----------
+const MOT={T0:300,P:150000,Nmax:16000,G:9,eg:0.97,r:0.33},VM=1800;
+const Tmax=w=>w<1e-6?MOT.T0:Math.min(MOT.T0,MOT.P/w);
+function mLoss(T,w){const a=Math.abs(T);if(a<0.5)return 0;return 0.06*a*a+0.063*Math.pow(w,1.5)+200+0.015*a*w+300}
+const rpm=w=>w*60/(2*PI);
+
+// ================= モデル1：EV の構成 =================
+const CITY=[[0,0],[8,40],[20,40],[30,60],[42,60],[52,0],[58,0]];
+const vAt=(c,t)=>{t%=c[c.length-1][0];for(let k=1;k<c.length;k++)if(t<=c[k][0]){const f=(t-c[k-1][0])/(c[k][0]-c[k-1][0]);return c[k-1][1]+f*(c[k][1]-c[k-1][1])}return 0};
+const WX=140,WR=-150,WZ=78;
+const ev={name:'① EV の構成とエネルギーの流れ',live:true,st:{auto:true,ped:0,v:0,t:0,soc:80,ang:0,ph:0,q:{Pb:0,Tm:0,w:0,L:0,Pm:0}},cam:{yaw:0.65,pitch:0.5,dist:560},target:[30,30,0],
+ step(dt){const s=this.st,v0=s.v;let a;
+  if(s.auto){s.t+=dt;const v1=vAt(CITY,s.t)/3.6;a=(v1-v0)/Math.max(dt,1e-4);s.v=v1}
+  else{const F=s.ped>=0?s.ped*Tmax(s.v/MOT.r*MOT.G)*MOT.G*MOT.eg/MOT.r:s.ped*0.5*VM*G,Fr=0.009*VM*G*(s.v>0.1?1:0)+0.5*1.2*0.6*s.v*s.v;a=(F-Fr)/(VM*1.05);s.v=Math.max(0,Math.min(50,s.v+a*dt));if(s.v===0)a=0}
+  const v=s.v,Fw=VM*1.05*a+0.5*1.2*0.6*v*v+(v>0.1?0.009*VM*G:0),w=v/MOT.r*MOT.G;let Tm,fr=0;
+  if(Fw>=0)Tm=Math.min(Fw*MOT.r/MOT.G/MOT.eg,Tmax(w));else{const lim=Math.min(0.25*VM*G,Tmax(w)*MOT.G*MOT.eg/MOT.r,80000/Math.max(v,0.1))*Math.min(1,v*3.6/8),Fg=Math.min(-Fw,lim);fr=-Fw-Fg;Tm=-Fg*MOT.r/MOT.G*MOT.eg}
+  const Pm=Tm*w,L=mLoss(Tm,w),Pb=Pm+L+300;s.q={Pb,Tm,w,L,Pm,fr,eff:Tm>=0?(Pm>1?Pm/(Pm+L):0):(-Pm>1?(-Pm-L)/(-Pm):0)};
+  s.soc-=Pb*dt/(75*3.6e6)*100*30;s.soc=Math.max(5,Math.min(95,s.soc));s.ang+=v/MOT.r*dt*0.25;s.ph+=Math.sign(Pb)*Math.min(1.2,0.15+Math.abs(Pb)/60000)*dt},
+ build(){const s=this.st,me=this,P=[];
+  P.push({mesh:box(-240,190,-1,0,-110,110),col:[150,154,150],bg:2});
+  P.push({mesh:box(-225,180,22,120,-85,85),col:[120,150,200],alpha:0.12});
+  // バッテリーパック（モジュール）
+  P.push({mesh:box(-130,100,14,28,-68,68,[70,90,80]),col:[70,90,80]});
+  const mods=[];for(let i=0;i<8;i++)for(let j=0;j<4;j++)mods.push(...box(-126+i*28.5,-102+i*28.5,28,31,-64+j*32.5,-36+j*32.5));
+  P.push({dyn:()=>{const q=me.st.q;return mods},col:GREEN});this.modPart=P[P.length-1];
+  // インバーター・モーター・減速機
+  P.push({mesh:box(100,138,48,68,-24,24,PURPLE),col:PURPLE});
+  P.push({mesh:tr(cyl(14,-30,2,24,[90,120,200],8),[120,33,0]),col:BLUE,M:()=>({R:I3,T:O})});
+  this.rotor={mesh:box(2,11,-2,2,2,5,MARK).concat(cyl(3,2,5,10,DARK)),col:MARK,M:()=>({R:Rz(-me.st.ang*MOT.G),T:[120,33,0]})};P.push(this.rotor);
+  P.push({mesh:box(104,138,18,50,2,24,ORANGE),col:ORANGE});
+  // 高電圧ケーブル
+  P.push({mesh:rod([95,26,-20],[100,58,-20],1.6,ORANGE).concat(rod([95,26,20],[100,58,20],1.6,ORANGE),rod([118,48,-14],[118,40,-14],1.2,ORANGE),rod([122,48,-10],[122,44,-10],1.2,ORANGE),rod([126,48,-6],[126,40,-6],1.2,ORANGE)),col:ORANGE});
+  // ドライブシャフトと車輪
+  P.push({mesh:rod([WX,33,24],[WX,33,WZ-10],2.2,STEEL).concat(rod([WX,33,2],[WX,33,-(WZ-10)],2.2,STEEL),rod([128,33,2],[WX,33,2],2.2,STEEL)),col:STEEL});
+  [[WX,WZ],[WX,-WZ],[WR,WZ],[WR,-WZ]].forEach(([x,z])=>P.push({mesh:wheelMesh(33,22),col:TIRE,M:()=>({R:Rz(-me.st.ang),T:[x,33,z]})}));
+  // エネルギーの流れ
+  const path=[[0,36,0],[96,36,0],[110,60,0],[120,45,-14],[120,33,-14],[121,33,12],[WX,33,24],[WX,33,WZ-12]],path2=[[0,36,0],[96,36,0],[110,60,0],[120,45,-14],[120,33,-14],[121,33,12],[WX,33,0],[WX,33,-(WZ-12)]];
+  P.push({dyn:()=>{const q=me.st.q;if(Math.abs(q.Pb)<1500)return[];const n=Math.round(4+Math.min(14,Math.abs(q.Pb)/8000));return flow(path,me.st.ph,n,2.6,q.Pb>0?ORANGE:GREEN).concat(flow(path2,me.st.ph,n,2.6,q.Pb>0?ORANGE:GREEN))},col:ORANGE,bg:-1});
+  this.parts=P},
+ update(dt,w){if(dt*w>0)this.step(Math.min(0.05,dt*w));const s=this.st;this.modPart.col=lerpC([200,80,60],[70,190,110],(s.soc-10)/80)},
+ ctrl(){const s=this.st;return`<div class="row"><label><input type="checkbox" id="vauto" ${s.auto?'checked':''}> 自動運転（発進 → 40 → 60 km/h → 減速して停止 をくり返す）</label></div>
+  <div class="row"><label>アクセル／ブレーキ <input id="vped" type="range" min="-1" max="1" step="0.05" value="${s.ped}"> <b id="vpedv">${f0(s.ped*100)}</b>%（− がブレーキ）</label><button id="vrel">離す</button></div>`},
+ bind(){const s=this.st;$('vauto').onchange=e=>{s.auto=e.target.checked;s.t=0};
+  $('vped').oninput=e=>{s.auto=false;$('vauto').checked=false;s.ped=+e.target.value;$('vpedv').textContent=f0(s.ped*100)};$('vrel').onclick=()=>{s.ped=0;$('vped').value=0;$('vpedv').textContent='0'}},
+ desc:`<h3>見どころ</h3>前輪駆動の EV です。床下の緑の箱が<b>バッテリー</b>（約 75 kWh、モジュールの色は残量）、前の紫の箱が<b>インバーター</b>、青い円柱が<b>モーター</b>、オレンジの箱が<b>減速機</b>です。<br>
+ 加速中は<b>オレンジの粒</b>がバッテリー → インバーター → モーター → タイヤへ流れ、減速中は<b>緑の粒</b>が逆向きに流れて電気がバッテリーに戻ります（回生）。粒の数は電力の大きさです。<br>
+ 右下で、バッテリーの電力・モーターの効率・残量の変化を確認してください。※ 残量の変化は見やすいよう 30 倍に誇張しています。`,
+ info(){const s=this.st,q=s.q,mode=q.Pb>1500?'力行（加速・巡航）':q.Pb<-1500?'回生（減速）':'ほぼ停止・惰性';
+  return`<h3>${mode}・車速 ${f0(s.v*3.6)} km/h</h3>
+  <div class="eq">モーター　T = ${f0(q.Tm)} N·m，n = ${f0(rpm(q.w))} rpm → 機械出力 P = Tω = <b>${f1(q.Pm/1000)} kW</b></div>
+  <div class="eq">モーター＋インバーターの損失 ${f2(q.L/1000)} kW → 効率 <b>${f1(q.eff*100)}%</b></div>
+  <div class="eq">バッテリー ${q.Pb>=0?'放電':'充電'} <b>${f1(Math.abs(q.Pb)/1000)} kW</b>（電流 約 ${f0(Math.abs(q.Pb)/360)} A・補機 0.3 kW 込み）</div>
+  ${q.fr>10?`<div class="eq">回生しきれない分は摩擦ブレーキ：${f0(q.fr)} N</div>`:''}`},
+ labels(){return[{p:[-15,44,0],t:'バッテリー'},{p:[118,78,0],t:'インバーター'},{p:[120,12,-22],t:'モーター'},{p:[121,60,16],t:'減速機'},{p:[WX,74,WZ],t:'前輪（駆動輪）'}]},
+ hud(c,W,H){const s=this.st,q=s.q,w=Math.min(340,W-20),x=W-w-10,y=H-112;hudBox(c,x,y,w,102);
+  hudBar(c,x+10,y+18,w-10,'車速',s.v*3.6,0,120,'rgb(100,150,230)',f0(s.v*3.6)+' km/h');
+  hudBar(c,x+10,y+40,w-10,'バッテリー電力',q.Pb/1000,-80,150,q.Pb>=0?'rgb(232,128,48)':'rgb(70,190,110)',(q.Pb>=0?'+':'')+f1(q.Pb/1000)+' kW');
+  hudBar(c,x+10,y+62,w-10,'モーター効率',q.eff*100,0,100,'rgb(150,110,200)',q.eff>0?f1(q.eff*100)+'%':'-');
+  hudBar(c,x+10,y+84,w-10,'残量 SOC',s.soc,0,100,`rgb(${lerpC([200,80,60],[70,190,110],(s.soc-10)/80).map(v=>v|0).join(',')})`,f1(s.soc)+'%')}};
+
+// ================= モデル2：回転磁界 =================
+// ティース k（角度 60k°）の相と向き：U, −W, V, −U, W, −V
+const TP=[[0,1],[2,-1],[1,1],[0,-1],[2,1],[1,-1]];
+const motor={name:'② モーターの回転磁界',live:true,st:{ph:0,f:0.25,beta:0,I:1},cam:{yaw:0.35,pitch:0.35,dist:190},target:[0,0,0],
+ cur(k){return sin(this.st.ph-k*2*PI/3)},
+ field(){let fx=0,fy=0;for(let k=0;k<6;k++){const m=TP[k][1]*this.cur(TP[k][0])*this.st.I;fx+=m*cos(k*PI/3);fy+=m*sin(k*PI/3)}return[fx,fy]},
+ build(){const me=this,P=[];
+  P.push({mesh:tube(33,42,-12,12,48,[150,156,166]),col:STEEL});
+  for(let k=0;k<6;k++){const a=k*PI/3,R=Rz(a);
+   P.push({mesh:xf(box(21,33,-5,5,-12,12),R,O),col:STEEL});
+   const coil={dyn:()=>{const[ph,sg]=TP[k],m=sg*me.cur(ph)*me.st.I;coil.col=lerpC([120,120,126],PH[ph],Math.abs(m));return xf(box(25,32,-8.5,8.5,-14,14),R,O)},col:PH[TP[k][0]]};P.push(coil);
+   const tip={dyn:()=>{const[ph,sg]=TP[k],m=sg*me.cur(ph)*me.st.I;tip.col=m>0?lerpC([150,150,150],[230,60,50],m):lerpC([150,150,150],[60,110,220],-m);return xf(box(20,21.6,-6,6,-12.5,12.5),R,O)},col:STEEL};P.push(tip)}
+  // 回転子（N 極＝赤、S 極＝青の磁石）
+  const rot=cyl(17,-11,11,32,[170,174,182]).concat(xf(box(-4,4,13,17.6,-11.5,11.5,[220,60,50]),I3,O),xf(box(-4,4,-17.6,-13,-11.5,11.5,[60,110,220]),I3,O),cyl(3,-20,20,12,DARK));
+  P.push({mesh:rot,col:STEEL,M:()=>({R:Rz(me.rotAng()),T:O})});
+  P.push({dyn:()=>{const[fx,fy]=me.field(),l=Math.hypot(fx,fy);return l<0.01?[]:arrow([0,0,16],[fx/1.5*26,fy/1.5*26,0],3.2)},col:MARK,bg:-1});
+  P.push({dyn:()=>{const a=me.rotAng()+PI/2;return arrow([0,0,13],[cos(a)*14,sin(a)*14,0],1.6)},col:[240,240,240],bg:-1});
+  this.parts=P},
+ // 磁石の N 極（局所 +y）を、合成磁界より 90°＋β 遅れた位置に置く
+ rotAng(){const[fx,fy]=this.field();return Math.atan2(fy,fx)-PI/2-PI/2-this.st.beta*DEG},
+ update(dt,w){this.st.ph+=dt*w*this.st.f*2*PI},
+ ctrl(){const s=this.st;return`<div class="row"><label>回転の速さ（表示用） <input id="mf" type="range" min="0.05" max="1" step="0.05" value="${s.f}"> <b id="mfv">${f2(s.f)}</b> 回転/s</label>
+  <label>電流の大きさ <input id="mi" type="range" min="0.2" max="1" step="0.05" value="${s.I}"> <b id="miv">${f0(s.I*100)}</b>%</label></div>
+  <div class="row"><label>電流の進み角 β（弱め界磁） <input id="mb" type="range" min="0" max="70" step="5" value="${s.beta}"> <b id="mbv">${s.beta}</b>°</label></div>`},
+ bind(){const s=this.st;$('mf').oninput=e=>{s.f=+e.target.value;$('mfv').textContent=f2(s.f)};$('mi').oninput=e=>{s.I=+e.target.value;$('miv').textContent=f0(s.I*100);updInfo()};
+  $('mb').oninput=e=>{s.beta=+e.target.value;$('mbv').textContent=s.beta;updInfo()}},
+ desc:`<h3>見どころ</h3>モーターを軸の方向から見ています。外側の 6 本の歯（ティース）に巻いたコイルに、<b>U（赤）・V（緑）・W（青）</b>の 3 相交流が流れています。コイルの色の濃さが電流の大きさ、歯の先の色が磁極（<b>赤＝N、青＝S</b>）です。<br>
+ 3 相の電流が順番に強くなるので、N 極と S 極の位置が回り、<b>黄色の矢印（合成磁界）がぐるぐる回ります</b>。中の回転子の磁石（赤＝N、青＝S）はこれに引かれて同じ速さで回ります（同期モーター）。白い矢印は磁石の向きです。<br>
+ <b>進み角 β</b>を大きくすると、電流の一部が磁石の磁界を打ち消す向き（d 軸の負の向き）になります。高回転で逆起電力を下げる「弱め界磁」です。`,
+ info(){const s=this.st,b=s.beta*DEG,I=400*s.I,id=-I*sin(b),iq=I*cos(b),Tm=1.5*4*0.08*iq,Tr=1.5*4*(-0.0003)*id*iq;
+  return`<h3>電流 ${f0(I)} A・進み角 β = ${s.beta}°</h3>
+  <div class="eq">i<sub>q</sub> = I cos β = ${f0(iq)} A（トルクを出す）　i<sub>d</sub> = −I sin β = ${f0(id)} A（磁界を弱める）</div>
+  <div class="eq">マグネットトルク = (3/2)·p·ψ<sub>m</sub>·i<sub>q</sub> = ${f0(Tm)} N·m</div>
+  <div class="eq">リラクタンストルク = (3/2)·p·(L<sub>d</sub> − L<sub>q</sub>)·i<sub>d</sub>·i<sub>q</sub> = ${f0(Tr)} N·m</div>
+  <div class="eq">合計 <b>${f0(Tm+Tr)} N·m</b>　磁石の磁界の打ち消し ${f0(Math.abs(0.0002*id)/0.08*100)}%（L<sub>d</sub>·i<sub>d</sub> / ψ<sub>m</sub>）</div>
+  <div class="eq" style="font-size:.9em">p = 4、ψ<sub>m</sub> = 0.08 Wb、L<sub>d</sub> = 0.2 mH、L<sub>q</sub> = 0.5 mH（学習ノート 7 章と同じ値）</div>`},
+ labels(){return[{p:[0,48,0],t:'固定子（ステーター）'},{p:[0,-10,22],t:'回転子（ローター）'},{p:[46,0,14],t:'U 相コイル'}]},
+ hud(c,W,H){const s=this.st,w=Math.min(330,W-20),h=140,x=W-w-10,y=H-h-10;hudBox(c,x,y,w,h);
+  const px=x+12,pw=w-24,py=y+26,ph=h-44,X=a=>px+a/(2*PI)*pw,Y=v=>py+ph/2-v*ph/2*0.9;
+  c.strokeStyle='rgba(255,255,255,.18)';c.lineWidth=1;c.beginPath();c.moveTo(px,Y(0));c.lineTo(px+pw,Y(0));c.stroke();
+  PH.forEach((col,k)=>{c.strokeStyle=`rgb(${col.join(',')})`;c.lineWidth=1.8;c.beginPath();for(let a=0;a<=2*PI+0.01;a+=0.05){const v=sin(a-k*2*PI/3)*s.I;a?c.lineTo(X(a),Y(v)):c.moveTo(X(a),Y(v))}c.stroke()});
+  const a=((s.ph%(2*PI))+2*PI)%(2*PI);c.strokeStyle='#fff';c.beginPath();c.moveTo(X(a),py);c.lineTo(X(a),py+ph);c.stroke();
+  c.fillStyle='rgba(255,255,255,.8)';c.textAlign='left';c.fillText('3 相の電流（1 周期）：',x+10,y+12);['U','V','W'].forEach((n,k)=>{c.fillStyle=`rgb(${PH[k].join(',')})`;c.fillText(n,x+140+k*22,y+12)})}};
+
+// ================= モデル3：インバーター =================
+const inv={name:'③ インバーターのスイッチング',live:true,st:{ph:0,f:0.12,K:9,m:0.8},cam:{yaw:0.25,pitch:0.3,dist:330},target:[20,30,0],
+ tri(th){const p=((th*this.st.K/(2*PI))%1+1)%1;return p<0.5?4*p-1:3-4*p},
+ sw(k){const s=this.st;return s.m*sin(s.ph-k*2*PI/3)>this.tri(s.ph)},
+ build(){const me=this,P=[];
+  P.push({mesh:box(-60,70,58,62,-6,6,[205,70,60]),col:REDC},{mesh:box(-60,70,-2,2,-6,6,[60,90,200]),col:SBLUE});
+  P.push({mesh:box(-115,-80,5,55,-22,22,[70,120,90]),col:GREEN},{mesh:rod([-80,58,0],[-60,60,0],1.5,REDC).concat(rod([-80,2,0],[-60,0,0],1.5,SBLUE)),col:REDC});
+  P.push({mesh:tr(cyl(8,-10,10,20,[190,170,90]),[-40,30,0]),col:MARK},{mesh:rod([-40,40,0],[-40,58,0],1,STEEL).concat(rod([-40,20,0],[-40,2,0],1,STEEL)),col:STEEL});
+  [-5,25,55].forEach((x,k)=>{
+   const up={dyn:()=>{up.col=me.sw(k)?[190,120,250]:[70,60,90];return box(x-7,x+7,40,52,-8,8)},col:PURPLE},lo={dyn:()=>{lo.col=me.sw(k)?[70,60,90]:[190,120,250];return box(x-7,x+7,8,20,-8,8)},col:PURPLE};
+   P.push(up,lo,{mesh:rod([x,58,0],[x,52,0],1.2,STEEL).concat(rod([x,40,0],[x,20,0],1.2,STEEL),rod([x,8,0],[x,2,0],1.2,STEEL)),col:STEEL});
+   const wire={dyn:()=>{const i=sin(me.st.ph-k*2*PI/3-0.5);wire.col=i>0?lerpC([150,150,150],[230,70,50],i):lerpC([150,150,150],[60,110,220],-i);return rod([x,30,0],[x,30,30+k*0],1.6).concat(rod([x,30,30],[120,30+(k-1)*12,30],1.6))},col:STEEL};P.push(wire)});
+  P.push({mesh:tr(cyl(22,10,50,28,[90,120,200],6),[140,30,0]),col:BLUE});
+  this.parts=P},
+ update(dt,w){this.st.ph+=dt*w*this.st.f*2*PI},
+ ctrl(){const s=this.st;return`<div class="row"><label>変調率 m（出力電圧の大きさ） <input id="im" type="range" min="0.1" max="1" step="0.05" value="${s.m}"> <b id="imv">${f2(s.m)}</b></label>
+  <span>キャリア（1 周期のスイッチ回数）：</span>${btns('ik',[[6,'6'],[9,'9'],[15,'15']],s.K)}</div>`},
+ bind(){const s=this.st;$('im').oninput=e=>{s.m=+e.target.value;$('imv').textContent=f2(s.m)};document.querySelectorAll('[data-ik]').forEach(b=>b.onclick=()=>{s.K=+b.dataset.ik;$('ctl').innerHTML=this.ctrl();this.bind()})},
+ desc:`<h3>見どころ</h3>左の緑の箱がバッテリー、黄色の円柱が平滑コンデンサー、上の赤い棒が＋、下の青い棒が−の直流母線です。3 本の<b>脚（レッグ）</b>にそれぞれ上下 2 個の半導体スイッチ（紫）があり、<b>明るい方がオン</b>です。上下が同時にオンになることはありません。<br>
+ 各相の出力（中央から右のモーターへの線）の色は電流の向きです（赤＝流れ出る、青＝流れ込む）。実際には 1 秒に 1 万回ほど切り替わりますが、ここでは<b>1 周期に 6〜15 回の超スロー</b>で見せています。<br>
+ 右下のグラフで、<b>指令値（正弦波）がキャリア（三角波）より大きい間だけ上側がオン</b>になり、オンの時間の割合が正弦波の形に変わっていく様子を確認してください（PWM）。`,
+ info(){const s=this.st,th=((s.ph%(2*PI))+2*PI)%(2*PI),N=['U','V','W'];
+  return`<h3>電気角 ${f0(th/DEG)}°・変調率 m = ${f2(s.m)}</h3>
+  <div class="eq">スイッチ：${N.map((n,k)=>`${n} 相 ${this.sw(k)?'上オン':'下オン'}`).join('　')}</div>
+  <div class="eq">U 相の指令値 m·sin θ = ${f2(s.m*sin(th))}　キャリア = ${f2(this.tri(s.ph))}</div>
+  <div class="eq">平均すると U 相の電圧 = m·sin θ × V<sub>dc</sub>/2 = ${f0(s.m*sin(th)*180)} V（V<sub>dc</sub> = 360 V）</div>
+  <div class="eq">最大の相電圧振幅 = m × 180 = <b>${f0(s.m*180)} V</b>（モーターの逆起電力がこれに近づくと、それ以上回せない）</div>`},
+ labels(){return[{p:[-97,64,0],t:'バッテリー'},{p:[-40,48,12],t:'コンデンサー'},{p:[25,70,0],t:'＋母線'},{p:[25,-10,0],t:'−母線'},{p:[-5,58,14],t:'U 相（上）'},{p:[-5,4,14],t:'U 相（下）'},{p:[140,62,30],t:'モーター'}]},
+ hud(c,W,H){const s=this.st,w=Math.min(380,W-20),h=170,x=W-w-10,y=H-h-10;hudBox(c,x,y,w,h);
+  const px=x+12,pw=w-24,py=y+24,ph=h-40,X=a=>px+a/(2*PI)*pw,Y=v=>py+ph/2-v*ph/2*0.85;
+  c.fillStyle='rgba(190,120,250,.3)';for(let i=0;i<300;i++){const a=i/300*2*PI;if(s.m*sin(a)>this.tri(a))c.fillRect(X(a),Y(1),pw/300+0.5,Y(-1)-Y(1))}
+  c.strokeStyle='rgba(255,255,255,.45)';c.lineWidth=1;c.beginPath();for(let i=0;i<=600;i++){const a=i/600*2*PI;i?c.lineTo(X(a),Y(this.tri(a))):c.moveTo(X(a),Y(this.tri(a)))}c.stroke();
+  c.strokeStyle='rgb(220,60,50)';c.lineWidth=2;c.beginPath();for(let a=0;a<=2*PI+0.01;a+=0.04){a?c.lineTo(X(a),Y(s.m*sin(a))):c.moveTo(X(a),Y(s.m*sin(a)))}c.stroke();
+  const a=((s.ph%(2*PI))+2*PI)%(2*PI);c.strokeStyle='#fff';c.beginPath();c.moveTo(X(a),py);c.lineTo(X(a),py+ph);c.stroke();
+  c.textAlign='left';c.fillStyle='rgb(220,60,50)';c.fillText('U 相の指令値',x+10,y+12);c.fillStyle='rgba(255,255,255,.7)';c.fillText('キャリア',x+100,y+12);c.fillStyle='rgb(190,120,250)';c.fillText('紫の帯＝上側オン',x+160,y+12)}};
+
+// ================= モデル4：HEV の動力分割 =================
+const ZS=30,ZR=78,RHO=ZS/ZR;
+const HEVSEQ=[{m:'stop',d:2,v0:0,v1:0},{m:'ev',d:4,v0:0,v1:30},{m:'accel',d:4,v0:30,v1:80},{m:'cruise',d:6,v0:80,v1:80},{m:'decel',d:5,v0:80,v1:0}];
+const HM={stop:{n:'停車',ne:0,P:{eng:0,mg1:0,mg2:0,bat:0}},ev:{n:'発進・低速（EV 走行）',ne:0,P:{eng:0,mg1:0,mg2:15,bat:15}},accel:{n:'加速（エンジン＋モーター）',ne:4000,P:{eng:60,mg1:-18,mg2:40,bat:22}},
+ cruise:{n:'巡航（エンジン主体・余力で充電）',ne:1800,P:{eng:25,mg1:-7,mg2:3,bat:-4}},decel:{n:'減速（回生）',ne:0,P:{eng:0,mg1:0,mg2:-20,bat:-20}}};
+const hev={name:'④ HEV の動力の流れ',live:true,st:{t:0,auto:true,mode:'ev',v:0,a:{eng:0,sun:0,ring:0,wh:0}},cam:{yaw:0.85,pitch:0.42,dist:520},target:[10,-10,0],
+ seg(){const s=this.st;if(!s.auto){return{m:s.mode,v:s.mode==='stop'?0:s.mode==='ev'?20:s.mode==='decel'?50:60}}let t=s.t%HEVSEQ.reduce((a,b)=>a+b.d,0);for(const q of HEVSEQ){if(t<=q.d)return{m:q.m,v:q.v0+(q.v1-q.v0)*t/q.d};t-=q.d}return{m:'stop',v:0}},
+ speeds(){const q=this.seg(),Nr=q.v/3.6/0.31*3.27*60/(2*PI),Ne=HM[q.m].ne*(q.m==='accel'?Math.min(1,0.6+q.v/200):1),Ns=((1+RHO)*Ne-Nr)/RHO;return{...q,Nr,Ne,Ns}},
+ build(){const me=this,P=[],Z=z=>z;
+  // エンジン（左）
+  P.push({mesh:box(-60,10,-30,40,-150,-80,[150,150,160]),col:STEEL});
+  for(let i=0;i<4;i++)P.push({mesh:tr(cyl(6,-6,6,12,DARK),[-50+i*17,44,-115]),col:DARK});
+  P.push({mesh:tr(cyl(2.5,-80,-14,10,STEEL),[0,0,0]),col:STEEL,M:()=>({R:Rz(me.st.a.eng),T:O})});
+  P.push({mesh:tr(box(-2,2,0,9,-82,-78,MARK),[0,0,0]),col:MARK,M:()=>({R:Rz(me.st.a.eng),T:O})});
+  // 遊星歯車：リング・プラネット・サン
+  P.push({mesh:tube(20,25,-6,6,40,ORANGE,20),col:ORANGE,M:()=>({R:Rz(me.st.a.ring),T:O})});
+  P.push({mesh:cyl(6,-6,6,16,CYAN,8),col:CYAN,M:()=>({R:Rz(me.st.a.sun),T:O})});
+  P.push({dyn:()=>{const F=[],ac=me.st.a.eng;for(let k=0;k<3;k++){const a=ac+k*2*PI/3;F.push(...tr(cyl(6.5,-5.5,5.5,14,[200,200,210],6),[13*cos(a),13*sin(a),0]))}F.push(...xf(tube(3,17,-9,-7.5,24,DARK),Rz(ac),O));return F},col:STEEL});
+  // MG1（サン側）
+  P.push({mesh:tr(cyl(2,6,30,10,STEEL),[0,0,0]),col:STEEL});P.push({mesh:tr(cyl(16,30,52,28,[80,150,210],8),[0,0,0]),col:CYAN,M:()=>({R:Rz(me.st.a.sun),T:O})});
+  // MG2（リングに歯車でつながる）
+  P.push({mesh:tr(cyl(14,-14,14,28,[90,110,200],8),[0,-48,0]),col:BLUE,M:()=>({R:Rz(-me.st.a.ring*2.5),T:[0,-48,0]})});P.push({mesh:tr(cyl(8,-4,4,16,ORANGE,6),[0,-28,0]),col:ORANGE});
+  // デフと車輪（下の車軸）
+  P.push({mesh:tr(box(-14,14,-96,-70,-14,14,[200,140,80]),[0,0,0]),col:ORANGE},{mesh:rod([0,-34,0],[0,-70,0],2,STEEL).concat(rod([0,-83,14],[0,-83,90],2.4,STEEL),rod([0,-83,-14],[0,-83,-150],2.4,STEEL)),col:STEEL});
+  [[0,-83,110],[0,-83,-170]].forEach(p=>P.push({mesh:wheelMesh(32,20),col:TIRE,M:()=>({R:Rz(-me.st.a.wh),T:p})}));
+  // パワーコントロールユニット（インバーター）とバッテリー
+  P.push({mesh:box(60,110,10,40,-30,10,PURPLE),col:PURPLE},{mesh:box(60,140,-110,-85,-80,10,[70,120,90]),col:GREEN});
+  // エネルギーの流れ
+  const PATH={eng:[[-25,5,-80],[0,0,-30],[0,0,0]],dir:[[0,-20,0],[0,-34,0],[0,-70,0],[0,-83,30],[0,-83,90]],mg1:[[0,0,0],[0,0,40],[30,10,40],[70,25,0]],mg2:[[70,25,-10],[30,-30,0],[0,-48,10],[0,-34,4],[0,-70,0],[0,-83,90]],bat:[[100,-85,-30],[90,-40,-30],[85,15,-10]]};
+  const fl=(key,col,on,rev)=>({dyn:()=>{const q=HM[me.seg().m].P,Pw=on(q);if(Math.abs(Pw)<0.5)return[];const path=(Pw<0)!==!!rev?PATH[key].slice().reverse():PATH[key];return flow(path,me.st.t*0.6,Math.round(3+Math.abs(Pw)/6),2.6,typeof col==='function'?col(Pw):col)},col:ORANGE,bg:-1});
+  P.push(fl('eng',ORANGE,q=>q.eng),fl('dir',ORANGE,q=>q.eng*0.72),fl('mg1',CYAN,q=>-q.mg1),fl('mg2',Pw=>Pw>0?ORANGE:GREEN,q=>q.mg2),fl('bat',Pw=>Pw>0?ORANGE:GREEN,q=>q.bat));
+  this.parts=P},
+ update(dt,w){const s=this.st,t=dt*w;s.t+=t;const q=this.speeds(),k=2*PI/60*0.02;s.a.eng+=q.Ne*k*t;s.a.sun+=q.Ns*k*t;s.a.ring+=q.Nr*k*t;s.a.wh+=q.v/3.6/0.31*t*0.25;s.v=q.v},
+ ctrl(){const s=this.st;return`<div class="row"><label><input type="checkbox" id="hauto" ${s.auto?'checked':''}> 自動（停車 → 発進 → 加速 → 巡航 → 減速 をくり返す）</label></div>
+  <div class="row"><span>場面を選ぶ：</span>${btns('hm',Object.keys(HM).map(k=>[k,HM[k].n]),s.auto?'':s.mode)}</div>`},
+ bind(){const s=this.st;$('hauto').onchange=e=>{s.auto=e.target.checked;$('ctl').innerHTML=this.ctrl();this.bind()};
+  document.querySelectorAll('[data-hm]').forEach(b=>b.onclick=()=>{s.auto=false;s.mode=b.dataset.hm;$('ctl').innerHTML=this.ctrl();this.bind();updInfo()})},
+ desc:`<h3>見どころ</h3>動力分割式（シリーズパラレル）ハイブリッドです。左奥が<b>エンジン</b>、中央の歯車が<b>遊星歯車</b>（サン＝水色、プラネット＋キャリア＝灰色、リング＝オレンジ）、手前の水色の円柱が<b>MG1</b>（主に発電機）、下の青い円柱が<b>MG2</b>（主に走行用モーター）、紫の箱がインバーター、右下の緑の箱がバッテリーです。<br>
+ 粒の色は、<b>オレンジ＝走る力</b>（エンジンの機械の力・モーターの電気）、<b>水色＝MG1 が発電した電気</b>、<b>緑＝回生・充電</b>です。場面ごとに流れ方が変わります。<br>
+ 右下の<b>共線図</b>で、エンジン・MG1・リング（車速）の回転数が常に 1 本の直線に乗ることを確認してください。車速が同じでも、MG1 の回転数でエンジン回転数を自由に選べます。`,
+ info(){const q=this.speeds(),P=HM[q.m].P;
+  return`<h3>${HM[q.m].n}・車速 ${f0(q.v)} km/h</h3>
+  <div class="eq">回転数　エンジン ${f0(q.Ne)}　MG1 ${f0(q.Ns)}　リング ${f0(q.Nr)} rpm</div>
+  <div class="eq">ω<sub>s</sub>·30 + ω<sub>r</sub>·78 = ω<sub>c</sub>·108 → ${f0(q.Ns)}×30 + ${f0(q.Nr)}×78 = ${f0(q.Ne)}×108</div>
+  <div class="eq">出力の目安　エンジン ${P.eng} kW　MG1 ${P.mg1} kW　MG2 ${P.mg2} kW　バッテリー ${P.bat>0?'放電 '+P.bat:P.bat<0?'充電 '+(-P.bat):'0'} kW</div>
+  <div class="eq" style="font-size:.9em">（＋は力行、−は発電。値は場面の違いを見せるための目安）</div>`},
+ labels(){return[{p:[-25,55,-115],t:'エンジン'},{p:[0,32,0],t:'遊星歯車'},{p:[0,24,52],t:'MG1（発電）'},{p:[0,-48,22],t:'MG2（走行）'},{p:[85,48,-10],t:'インバーター'},{p:[100,-75,-35],t:'バッテリー'}]},
+ hud(c,W,H){const q=this.speeds(),w=Math.min(300,W-20),h=180,x=W-w-10,y=H-h-10;hudBox(c,x,y,w,h);
+  const xs=[x+50,0,x+w-40];xs[1]=xs[0]+(xs[2]-xs[0])/(1+RHO);const ym=7000,py=y+26,ph=h-56,Y=n=>py+ph/2-n/ym*ph/2;
+  c.strokeStyle='rgba(255,255,255,.2)';c.lineWidth=1;c.beginPath();c.moveTo(x+30,Y(0));c.lineTo(x+w-10,Y(0));c.stroke();
+  ['MG1','エンジン','リング'].forEach((n,k)=>{c.strokeStyle='rgba(255,255,255,.5)';c.beginPath();c.moveTo(xs[k],py);c.lineTo(xs[k],py+ph);c.stroke();c.fillStyle='rgba(255,255,255,.8)';c.textAlign='center';c.fillText(n,xs[k],py+ph+12)});
+  const v=[q.Ns,q.Ne,q.Nr];c.strokeStyle='rgb(250,212,70)';c.lineWidth=2.2;c.beginPath();c.moveTo(xs[0],Y(v[0]));c.lineTo(xs[2],Y(v[2]));c.stroke();
+  v.forEach((n,k)=>{c.fillStyle=['rgb(80,170,230)','rgb(232,128,48)','rgb(230,230,230)'][k];c.beginPath();c.arc(xs[k],Y(Math.max(-ym,Math.min(ym,n))),4.5,0,7);c.fill()});
+  c.fillStyle='rgba(255,255,255,.8)';c.textAlign='left';c.fillText('共線図（上＝正転、下＝逆転）',x+10,y+12);c.textAlign='right';c.fillText(HM[q.m].n.split('（')[0],x+w-8,y+12)}};
+
+// ---------- 部品の説明 ----------
+const PARTS=[
+ [['バッテリーパック','床下の緑の箱（モジュールの色＝残量）','リチウムイオン電池のセルを直列・並列につないだもの。','床下に置くと重心が低くなり、旋回時のロールも小さくなる。'],
+  ['インバーター（PCU）','前の紫の箱','直流を 3 相交流に変えてモーターを回す。回生時は逆に交流を直流に戻す。','DC-DC コンバーター（補機用 12 V を作る）や車載充電器と一体のことも多い。'],
+  ['モーター','青い円柱（黄色の印が回転子）','電気を回転に変える。回生時は発電機になる。','最高 16,000 rpm 程度まで回る。'],
+  ['減速機','オレンジの箱','モーターの回転を約 1/9 に落とし、トルクを約 9 倍にする。デフも内蔵。','変速は 1 段だけ（変速機が要らない）。'],
+  ['高電圧ケーブル','オレンジの太い線','バッテリー・インバーター・モーターを結ぶ 350〜800 V の配線。','感電防止のため、オレンジ色にすることが決められている。']],
+ [['固定子（ステーター）','外側の灰色の輪と 6 本の歯','コイルに電流を流して磁界を作る。','実際の EV モーターは歯が 48 本など、もっと細かい。'],
+  ['コイル（巻線）','歯に巻いた赤・緑・青の箱','U・V・W 相の電流が流れる。色の濃さ＝電流の大きさ。','電流は 120° ずつずれた正弦波。'],
+  ['合成磁界','黄色の矢印','3 相の磁界を合わせたもの。一定の大きさで回る。','回る速さは電流の周波数で決まる（同期速度）。'],
+  ['回転子（ローター）と磁石','中の円柱、赤＝N・青＝S の磁石','磁界に引かれて同期して回る。','IPM 型は磁石を鉄心の中に埋め込み、リラクタンストルクも使う。'],
+  ['磁石の向き','白い矢印','回転子の N 極の方向（d 軸）。','黄色の矢印との角度が 90° でトルクが最大（β = 0）。']],
+ [['直流母線','上の赤い棒（＋）と下の青い棒（−）','バッテリーの電圧（例：360 V）をスイッチに配る。',''],
+  ['平滑コンデンサー','黄色の円柱','スイッチングで急に変わる電流を受け止め、電圧を安定させる。','インバーターの中で大きな体積を占める部品。'],
+  ['半導体スイッチ（IGBT／SiC MOSFET）','紫の箱 6 個（明るい＝オン）','1 秒に約 1 万回入り切りして交流を作る。','同じ脚の上下が同時にオンになると短絡するので、切り替えの間に短い休止（デッドタイム）を入れる。'],
+  ['出力線（U・V・W）','中央から右へ伸びる線（赤＝流れ出る、青＝流れ込む）','モーターの各相につながる。','巻線のインダクタンスのおかげで、電流はなめらかな正弦波に近くなる。']],
+ [['エンジン','左奥の灰色の箱','効率の良い回転数で回し、走る力と発電の力を出す。','EV 走行・減速・停車中は止まる。'],
+  ['遊星歯車（動力分割機構）','中央：サン（水色）・プラネットとキャリア（灰色）・リング（オレンジ）','エンジンの力を、リング（タイヤ）へ 72%、サン（MG1）へ 28% に分ける。','3 つの回転数は共線図の 1 本の直線に乗る。'],
+  ['MG1','手前の水色の円柱','主に発電機。回転数を変えてエンジン回転数を調整する（電気式無段変速）。','エンジン始動のスターターも兼ねる。'],
+  ['MG2','下の青い円柱','主に走行用モーター。減速時は回生ブレーキ。','リングギヤと歯車でつながり、常にタイヤと一緒に回る。'],
+  ['バッテリー・インバーター','右下の緑の箱・紫の箱','MG1 の発電と MG2 の電力をやり取りし、余りを充電・不足を放電する。','HEV のバッテリーは約 1 kWh と小さく、SOC を一定範囲に保つ。']]];
+function partsHTML(k){return'<h3>部品・記号の説明</h3><div style="overflow-x:auto"><table><tr><th>名称</th><th>図での色・位置</th><th>役割</th><th>ポイント</th></tr>'+PARTS[k].map(r=>`<tr><td><b>${r[0]}</b></td><td>${r[1]}</td><td>${r[2]}</td><td>${r[3]}</td></tr>`).join('')+'</table></div>'}
+// ---------- アプリ ----------
+const models=[ev,motor,inv,hev];let playing=true;
+function updInfo(){$('info').innerHTML=cur.info()}
+function setModel(k){cur=models[k];Object.assign(cam,cur.cam);cur.build();cur.update(0,0);
+ $('ctl').innerHTML=cur.ctrl();cur.bind();$('desc').innerHTML=cur.desc;$('parts').innerHTML=partsHTML(k);updInfo();
+ document.querySelectorAll('#tabs button').forEach((b,i)=>b.classList.toggle('on',i===k))}
+$('tabs').innerHTML=models.map((m,k)=>`<button>${m.name}</button>`).join('');
+document.querySelectorAll('#tabs button').forEach((b,k)=>b.onclick=()=>setModel(k));
+$('play').onclick=e=>{playing=!playing;e.target.textContent=playing?'一時停止':'再生'};
+let last=performance.now(),acc=0;
+function loop(now){const dt=Math.min(0.05,(now-last)/1000);last=now;
+ if(playing)cur.update(dt,+$('spd').value);render();
+ if(cur.live&&(acc+=dt)>0.25){acc=0;updInfo()}requestAnimationFrame(loop)}
+setModel(Math.min(models.length-1,+location.hash.slice(1)||0));requestAnimationFrame(loop);
+</script>
+</body>
+</html>
