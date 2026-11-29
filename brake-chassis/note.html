@@ -1,0 +1,571 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ブレーキとシャシー制御学習ノート</title>
+<style>
+:root{--bg:#fbfaf7;--fg:#1f2328;--muted:#5b6470;--line:#d9d5cc;--acc:#1f5fa8;--acc2:#b8561d;--acc3:#2f7d4a;--box:#f1eee7;--eq:#eef3fa;--grid:#e4e0d8;--band:rgba(184,86,29,.13)}
+@media (prefers-color-scheme:dark){:root{--bg:#17191c;--fg:#e6e6e3;--muted:#a3a9b1;--line:#3a3d42;--acc:#79aef0;--acc2:#f0a06b;--acc3:#6cc58a;--box:#212328;--eq:#1d2633;--grid:#2c2f34;--band:rgba(240,160,107,.16)}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.8 "Yu Gothic UI","Meiryo",sans-serif}
+.wrap{max-width:920px;margin:0 auto;padding:24px 16px 80px}
+h1{font-size:1.9em;margin:.2em 0 .1em}
+h2{font-size:1.4em;margin:2.2em 0 .6em;padding-bottom:.2em;border-bottom:2px solid var(--acc)}
+h3{font-size:1.12em;margin:1.6em 0 .4em;color:var(--acc)}
+.lead{color:var(--muted)}
+nav{background:var(--box);border:1px solid var(--line);border-radius:8px;padding:12px 18px;margin:20px 0}
+nav ol{margin:0;padding-left:1.4em;columns:2}
+nav a,.lead a{color:var(--acc);text-decoration:none}
+.eq{background:var(--eq);border-left:4px solid var(--acc);padding:10px 16px;margin:12px 0;font-family:"Cambria Math","Cambria","Times New Roman",serif;font-size:1.12em;overflow-x:auto;white-space:nowrap}
+.eq .c{font-family:"Yu Gothic UI",sans-serif;font-size:.8em;color:var(--muted);margin-left:1.2em}
+.var{font-size:.92em;color:var(--muted);margin:-4px 0 12px 4px}
+.ex{background:var(--box);border:1px solid var(--line);border-left:4px solid var(--acc2);border-radius:6px;padding:10px 16px;margin:14px 0}
+.ex b.t{color:var(--acc2)}
+table{border-collapse:collapse;width:100%;margin:10px 0;font-size:.95em}
+th,td{border:1px solid var(--line);padding:6px 10px;text-align:left;vertical-align:top}
+th{background:var(--box)}
+.tbl{overflow-x:auto}
+figure{margin:16px 0;text-align:center}
+figure svg{max-width:100%;height:auto}
+figcaption{font-size:.9em;color:var(--muted)}
+svg text{fill:var(--fg);font-family:"Yu Gothic UI",sans-serif}
+.s{stroke:var(--fg);fill:none;stroke-width:2}
+.f1{fill:var(--acc);opacity:.25;stroke:var(--acc);stroke-width:2}
+.f2{fill:var(--acc2);opacity:.25;stroke:var(--acc2);stroke-width:2}
+.f3{fill:var(--acc3);opacity:.25;stroke:var(--acc3);stroke-width:2}
+.calc{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px;background:var(--box);padding:14px;border-radius:8px;border:1px solid var(--line)}
+.calc label{font-size:.9em;color:var(--muted);display:block}
+.calc input,.calc select{width:100%;padding:5px 8px;font-size:1em;border:1px solid var(--line);border-radius:4px;background:var(--bg);color:var(--fg)}
+.num td:nth-child(n+2){text-align:right;font-variant-numeric:tabular-nums}
+.note{font-size:.9em;color:var(--muted)}
+.chart{position:relative;background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:8px;margin:12px 0}
+.chart h4{margin:0 0 4px;font-size:.95em}
+.chart canvas{width:100%;display:block}
+.tip{position:absolute;pointer-events:none;background:var(--box);border:1px solid var(--line);border-radius:6px;padding:4px 8px;font-size:.82em;line-height:1.5;display:none;white-space:nowrap;box-shadow:0 2px 6px rgba(0,0,0,.15);z-index:2}
+.legend{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:.82em;color:var(--muted);margin-top:4px;align-items:center}
+.legend i{display:inline-block;width:20px;height:0;margin-right:4px;vertical-align:middle}
+.kpi{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin:12px 0}
+.kpi div{background:var(--box);border:1px solid var(--line);border-radius:8px;padding:8px 12px}
+.kpi small{display:block;color:var(--muted);font-size:.82em}
+.kpi b{font-size:1.5em;font-variant-numeric:tabular-nums}
+.warn{color:#d0402c;font-weight:bold}
+@media print{.chart canvas{max-width:100%}nav ol{columns:2}}
+</style>
+</head>
+<body>
+<div class="wrap">
+<h1>ブレーキとシャシー制御学習ノート</h1>
+<p class="lead">ドライバーがペダルを踏んでから車が止まるまでの仕組み（油圧ブレーキ）と、タイヤの限界を電子制御で使い切る ABS・TCS・ESC を、図と物理式でまとめます。ブラウザでそのまま開けます（オフライン可）。<br>
+<b>▶ <a href="3d.html">3D構造ビューア</a></b>（ディスクブレーキ、油圧回路、ABS の増圧・保持・減圧、ESC が 1 輪だけブレーキをかけてスピンを止める様子を立体的に動かして見られます）<br>
+関連：<b><a href="../vehicle-dynamics/note.html">タイヤと車両運動学習ノート</a></b>（スリップ率、μ-s 曲線、摩擦円、荷重移動。本ノートの前提）／<b><a href="../engine/note.html">エンジン学習ノート</a></b>／<b><a href="../transmission/note.html">トランスミッション学習ノート</a></b></p>
+
+<nav><b>目次</b>
+<ol>
+<li><a href="#s1">ブレーキシステムの全体像</a></li>
+<li><a href="#s2">ディスクブレーキとドラムブレーキ</a></li>
+<li><a href="#s3">油圧で力を増やす仕組み</a></li>
+<li><a href="#s4">ペダル踏力から制動力までの計算</a></li>
+<li><a href="#s5">前後の制動力配分</a></li>
+<li><a href="#s6">熱とフェード</a></li>
+<li><a href="#s7">ABS の原理</a></li>
+<li><a href="#s8">ABS の制御サイクル</a></li>
+<li><a href="#s9">TCS（トラクションコントロール）</a></li>
+<li><a href="#s10">ESC（横滑り防止装置）</a></li>
+<li><a href="#s11">回生協調ブレーキとブレーキバイワイヤ</a></li>
+<li><a href="#s12">計算ツール：ABS あり／なしの制動シミュレーション</a></li>
+</ol></nav>
+
+<!-- ================= 1 ================= -->
+<h2 id="s1">1. ブレーキシステムの全体像</h2>
+<p>ブレーキは「車の運動エネルギーを、摩擦で<b>熱</b>に変えて捨てる装置」です。ドライバーの足の力（数十〜数百 N）を、油圧で 1 輪あたり 1 万 N を超える押し付け力に増やし、回転するディスクをパッドで挟みます。</p>
+<figure>
+<svg viewBox="0 0 860 250" width="860">
+<defs><marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="currentColor" style="fill:var(--fg)"/></marker></defs>
+<rect x="10" y="80" width="110" height="60" rx="8" class="f2"/><text x="65" y="106" text-anchor="middle">ペダル</text><text x="65" y="128" text-anchor="middle" font-size="13">踏力 100 N</text>
+<rect x="160" y="80" width="120" height="60" rx="8" class="f1"/><text x="220" y="106" text-anchor="middle">ブースター</text><text x="220" y="128" text-anchor="middle" font-size="13">力を約 5 倍</text>
+<rect x="320" y="80" width="130" height="60" rx="8" class="f1"/><text x="385" y="106" text-anchor="middle">マスター</text><text x="385" y="128" text-anchor="middle" font-size="13">シリンダー（油圧）</text>
+<rect x="490" y="70" width="130" height="80" rx="8" class="f3"/><text x="555" y="100" text-anchor="middle">ABS/ESC</text><text x="555" y="122" text-anchor="middle" font-size="13">ユニット（HCU）</text><text x="555" y="140" text-anchor="middle" font-size="12">各輪の油圧を調整</text>
+<rect x="670" y="20" width="170" height="44" rx="8" class="f2"/><text x="755" y="48" text-anchor="middle" font-size="14">左前・右前キャリパー</text>
+<rect x="670" y="156" width="170" height="44" rx="8" class="f2"/><text x="755" y="184" text-anchor="middle" font-size="14">左後・右後キャリパー</text>
+<path d="M120,110 H156" class="s" marker-end="url(#ar)"/><path d="M280,110 H316" class="s" marker-end="url(#ar)"/><path d="M450,110 H486" class="s" marker-end="url(#ar)"/>
+<path d="M620,95 L666,46" class="s" marker-end="url(#ar)"/><path d="M620,125 L666,176" class="s" marker-end="url(#ar)"/>
+<rect x="490" y="200" width="130" height="40" rx="6" class="f1"/><text x="555" y="225" text-anchor="middle" font-size="13">ECU（制御装置）</text>
+<path d="M555,198 V154" class="s" stroke-dasharray="4 3" marker-end="url(#ar)"/>
+<text x="250" y="222" font-size="13">車輪速センサー・ヨーレートセンサーなど → ECU</text>
+<text x="200" y="40" font-size="13">「力を増やして油圧に変える」部分</text>
+<text x="650" y="120" font-size="13">「熱に変える」部分</text>
+</svg>
+<figcaption>図1　油圧ブレーキの力の流れ（数値は本ノートの計算例）</figcaption>
+</figure>
+<div class="tbl"><table>
+<tr><th>部品</th><th>役割</th><th>ポイント</th></tr>
+<tr><td>ブレーキペダル</td><td>てこで足の力を増やす</td><td>ペダル比（てこ比）は 3〜5 程度</td></tr>
+<tr><td>ブースター（倍力装置）</td><td>エンジンの吸気負圧や電動モーターで力を足す</td><td>電動車は負圧がないので電動ブースターが増えている</td></tr>
+<tr><td>マスターシリンダー</td><td>押す力を油圧に変える</td><td>2 系統（2 つの部屋）に分け、片方が漏れても半分は効く</td></tr>
+<tr><td>ABS/ESC ユニット（HCU：液圧制御ユニット）</td><td>電磁弁とポンプで各輪の油圧を個別に増減</td><td>ECU（電子制御ユニット）が 1 秒に数百回判断する</td></tr>
+<tr><td>キャリパー／ホイールシリンダー</td><td>油圧でパッド（またはシュー）を押し付ける</td><td>ピストンの面積が大きいほど力が大きい</td></tr>
+<tr><td>ローター（ディスク）／ドラム</td><td>摩擦面。熱を受け止めて逃がす</td><td>鋳鉄製が主流。熱容量が効きの安定性を決める</td></tr>
+</table></div>
+<p>本ノートの前半（2〜6 章）は「止まる力をどう作るか（構造）」、後半（7〜11 章）は「タイヤの限界をどう使い切るか（制御）」です。後半は<a href="../vehicle-dynamics/note.html#s3">スリップ率</a>と<a href="../vehicle-dynamics/note.html#s4">μ-s 曲線</a>を使います。</p>
+
+<!-- ================= 2 ================= -->
+<h2 id="s2">2. ディスクブレーキとドラムブレーキ</h2>
+<figure>
+<svg viewBox="0 0 820 270" width="820">
+<!-- disc -->
+<circle cx="190" cy="140" r="100" class="f1"/><circle cx="190" cy="140" r="42" class="s"/>
+<circle cx="190" cy="140" r="8" class="s"/>
+<rect x="150" y="18" width="80" height="62" rx="6" class="f2"/>
+<rect x="160" y="38" width="60" height="14" style="fill:var(--fg);opacity:.55"/>
+<text x="190" y="14" text-anchor="middle" font-size="13">キャリパー（パッドで挟む）</text>
+<text x="190" y="200" text-anchor="middle" font-size="13">ローター（回転）</text>
+<path d="M300,140 A110,110 0 0,0 250,50" class="s" stroke-dasharray="5 4"/>
+<text x="190" y="262" text-anchor="middle">ディスクブレーキ</text>
+<!-- drum -->
+<circle cx="600" cy="140" r="105" class="f1"/><circle cx="600" cy="140" r="90" style="fill:var(--bg);stroke:var(--fg);stroke-width:2"/>
+<path d="M560,72 A75,75 0 0,0 560,208" style="fill:none;stroke:var(--acc2);stroke-width:12"/>
+<path d="M640,72 A75,75 0 0,1 640,208" style="fill:none;stroke:var(--acc2);stroke-width:12"/>
+<rect x="580" y="58" width="40" height="18" rx="3" class="f2"/><text x="600" y="50" text-anchor="middle" font-size="13">ホイールシリンダー</text>
+<text x="525" y="145" text-anchor="middle" font-size="13">シュー</text><text x="675" y="145" text-anchor="middle" font-size="13">シュー</text>
+<text x="600" y="232" text-anchor="middle" font-size="13">ドラム（回転・内側を押す）</text>
+<text x="600" y="262" text-anchor="middle">ドラムブレーキ</text>
+</svg>
+<figcaption>図2　ディスクは外から挟む、ドラムは内側から押し広げる</figcaption>
+</figure>
+<div class="tbl"><table>
+<tr><th></th><th>ディスクブレーキ</th><th>ドラムブレーキ</th></tr>
+<tr><td>しくみ</td><td>回転する円板をパッドで両側から挟む</td><td>回転する筒の内側にシューを押し付ける</td></tr>
+<tr><td>放熱・耐フェード</td><td><b>良い</b>（摩擦面がむき出し。ベンチレーテッド＝中空で風を通す形もある）</td><td>悪い（熱がこもる）</td></tr>
+<tr><td>効きの安定性</td><td>パッドの μ がそのまま効く。水にも強い</td><td>自己倍力作用（回転にシューが引き込まれて力が増える）で効くが、μ の変化に敏感</td></tr>
+<tr><td>パーキングブレーキ</td><td>電動パーキング（EPB）を組み込むことが多い</td><td>組み込みやすい</td></tr>
+<tr><td>主な用途</td><td>前輪（ほぼすべて）、多くの車の後輪</td><td>軽自動車・小型車・商用車の後輪</td></tr>
+</table></div>
+<p>キャリパーには、片側だけにピストンがあり本体が横に滑って反対側のパッドを引き寄せる<b>浮動型（フローティング）</b>と、両側にピストンがある<b>対向型（オポーズド）</b>があります。乗用車は軽くて安い浮動型が主流です。</p>
+
+<!-- ================= 3 ================= -->
+<h2 id="s3">3. 油圧で力を増やす仕組み</h2>
+<p>密閉した液体に圧力をかけると、どこでも同じ圧力が伝わります（<b>パスカルの原理</b>）。小さいピストンで押し、大きいピストンで受けると、力は面積の比だけ大きくなります。</p>
+<div class="eq">p = F<sub>mc</sub> / A<sub>mc</sub>　，　F<sub>clamp</sub> = p · A<sub>cal</sub> = F<sub>mc</sub> · (A<sub>cal</sub> / A<sub>mc</sub>) <span class="c">油圧 p は回路のどこでも同じ</span></div>
+<p class="var">F<sub>mc</sub>：マスターシリンダーを押す力、A<sub>mc</sub>：マスターシリンダーの断面積、A<sub>cal</sub>：キャリパーピストンの面積、F<sub>clamp</sub>：パッドの押し付け力</p>
+<div class="eq">F<sub>mc</sub> = F<sub>pedal</sub> · i<sub>p</sub> · i<sub>b</sub> <span class="c">i<sub>p</sub>：ペダル比（てこ）、i<sub>b</sub>：ブースターの倍力比</span></div>
+<div class="ex"><b class="t">例</b>　踏力 100 N、ペダル比 4、倍力比 5 → F<sub>mc</sub> = 2,000 N。マスターシリンダー直径 22.2 mm（面積 387 mm²）→ <b>p = 5.2 MPa</b>（約 52 気圧）。前キャリパーのピストン直径 57 mm（面積 2,552 mm²）→ F<sub>clamp</sub> = 5.2 × 2,552 ≈ <b>13,200 N</b>。足の力が <b>130 倍</b>になりました。</div>
+<p>ただし「ただで力が増える」わけではありません。仕事（力 × 距離）は同じなので、ペダルを 100 mm 踏んでもパッドは 1 mm 未満しか動きません。パッドとローターのすき間はもともと 0.1 mm 程度なので、これで十分です。</p>
+<h3>2 系統の配管</h3>
+<p>マスターシリンダーは 2 つの部屋（タンデム式）に分かれ、配管も 2 系統です。どちらかが漏れても残りで止まれるようにするためです。</p>
+<ul>
+<li><b>X 配管（ダイアゴナル）</b>：左前＋右後、右前＋左後。片方が壊れても前輪が 1 つ残る。FF 車で多い。</li>
+<li><b>前後配管</b>：前 2 輪、後 2 輪。後ろ系統が壊れても前輪で大部分の制動力を確保できる。FR 車や大型車で多い。</li>
+</ul>
+
+<!-- ================= 4 ================= -->
+<h2 id="s4">4. ペダル踏力から制動力までの計算</h2>
+<p>パッドがローターを挟むと、摩擦力がローターの回転を止める向きに働きます。パッドは表と裏の 2 面で接するので、</p>
+<div class="eq">T<sub>b</sub> = 2 · μ<sub>pad</sub> · F<sub>clamp</sub> · r<sub>eff</sub> <span class="c">ブレーキトルク（1 輪）</span></div>
+<div class="eq">F<sub>b</sub> = T<sub>b</sub> / r <span class="c">タイヤが路面に出す制動力（r：タイヤ動半径）</span></div>
+<p class="var">μ<sub>pad</sub>：パッドの摩擦係数（0.35〜0.45 程度）、r<sub>eff</sub>：ローター中心からパッド中心までの有効半径</p>
+<div class="ex"><b class="t">例</b>　前輪：T<sub>b</sub> = 2 × 0.40 × 13,200 × 0.115 = 1,214 N·m → F<sub>b</sub> = 1,214 / 0.30 = 4,050 N。後輪（ピストン直径 38 mm、μ<sub>pad</sub> 0.35、r<sub>eff</sub> 0.11 m）は 1,500 N。<br>
+4 輪合計 2 × (4,050 + 1,500) = 11,100 N → 1,300 kg の車で減速度 <b>8.5 m/s²（0.87 G）</b>。踏力 100 N（約 10 kgf）で、かなり強いブレーキになります。前輪の割合は <b>73%</b>です。</div>
+<p>下の計算ツールで値を変えて確かめられます。<b>減速度がタイヤの限界 μg を超える踏力では、実際にはタイヤがロックする（または ABS が働く）</b>ので、その表示も出します。</p>
+<div class="calc">
+<div><label>ペダル踏力 [N]</label><input id="bF" type="number" value="100"></div>
+<div><label>ペダル比 i<sub>p</sub></label><input id="bIp" type="number" step="0.1" value="4"></div>
+<div><label>ブースター倍力比 i<sub>b</sub></label><input id="bIb" type="number" step="0.1" value="5"></div>
+<div><label>マスターシリンダー直径 [mm]</label><input id="bDm" type="number" step="0.1" value="22.2"></div>
+<div><label>前キャリパーピストン直径 [mm]</label><input id="bDf" type="number" step="0.5" value="57"></div>
+<div><label>後キャリパーピストン直径 [mm]</label><input id="bDr" type="number" step="0.5" value="38"></div>
+<div><label>パッド μ（前／後）</label><input id="bMu" value="0.40,0.35"></div>
+<div><label>有効半径 r<sub>eff</sub> [m]（前／後）</label><input id="bRe" value="0.115,0.11"></div>
+<div><label>タイヤ動半径 r [m]</label><input id="bR" type="number" step="0.01" value="0.30"></div>
+<div><label>車両質量 m [kg]</label><input id="bM" type="number" value="1300"></div>
+<div><label>路面 μ（タイヤ）</label><select id="bRoad"><option value="1.0">乾燥（1.0）</option><option value="0.7">湿潤（0.7）</option><option value="0.3">雪（0.3）</option></select></div>
+</div>
+<div class="kpi" id="bKpi"></div>
+<div class="tbl num" id="bOut"></div>
+
+<!-- ================= 5 ================= -->
+<h2 id="s5">5. 前後の制動力配分</h2>
+<p>ブレーキをかけると荷重が前に移ります（<a href="../vehicle-dynamics/note.html#s7">荷重移動</a>）。減速度を z（G 単位）とすると、</p>
+<div class="eq">F<sub>zf</sub> = m g (l<sub>r</sub> + z h) / L　，　F<sub>zr</sub> = m g (l<sub>f</sub> − z h) / L</div>
+<p class="var">l<sub>f</sub>, l<sub>r</sub>：重心から前軸・後軸までの距離、L = l<sub>f</sub> + l<sub>r</sub>：ホイールベース、h：重心高さ</p>
+<p>前後輪が<b>同時に</b>限界に達する配分（理想配分）は、制動力を接地荷重に比例させたものです。</p>
+<div class="eq">F<sub>bf</sub> / (m g) = z (l<sub>r</sub> + z h) / L　，　F<sub>br</sub> / (m g) = z (l<sub>f</sub> − z h) / L <span class="c">理想配分曲線（z の 2 次式なので放物線）</span></div>
+<p>実際の車は油圧が前後同じなので、配分はピストン面積などで決まる<b>一定の比 β</b>（前輪の割合）になり、直線になります。直線と放物線は 1 点でしか交わりません。</p>
+<div class="eq">z* = (β L − l<sub>r</sub>) / h <span class="c">これより強い制動では後輪が先にロックしやすい</span></div>
+<div class="ex"><b class="t">例</b>　β = 0.73、L = 2.7 m、l<sub>r</sub> = 1.62 m（前輪荷重 60%）、h = 0.55 m → z* = (0.73 × 2.7 − 1.62) / 0.55 = <b>0.64 G</b>。乾燥路の急ブレーキ（約 1 G）では後輪が先にロックする配分です。</div>
+<p><b>後輪が先にロックすると危険</b>です。後輪が横力を失うと、車はわずかな外乱で回転（スピン）し始めます。一方、前輪が先にロックすると曲がれなくなりますが、車はまっすぐ滑るだけで安定です。そこで、</p>
+<ul>
+<li><b>P バルブ（プロポーショニングバルブ）</b>：油圧がある値（折れ点）を超えると、後輪への油圧の上がり方を小さくする機械式の弁。配分線が折れ線になり、理想曲線に近づく。</li>
+<li><b>EBD（電子制動力配分）</b>：ABS の電磁弁で後輪の油圧を個別に制限する。荷重（乗員・荷物）の違いにも対応できるので、現在はこちらが主流。</li>
+</ul>
+<p>下の図で、配分 β・P バルブ・路面 μ を変えると、どちらの車軸が何 G で先にロックするかが分かります。</p>
+<div class="calc">
+<div><label>前輪の配分 β（同じ油圧のとき）</label><input id="dB" type="number" step="0.01" value="0.73"></div>
+<div><label>前輪荷重の割合 l<sub>r</sub>/L</label><input id="dW" type="number" step="0.01" value="0.60"></div>
+<div><label>重心高さ h [m]</label><input id="dH" type="number" step="0.01" value="0.55"></div>
+<div><label>ホイールベース L [m]</label><input id="dL" type="number" step="0.05" value="2.70"></div>
+<div><label>路面 μ</label><input id="dMu" type="number" step="0.05" value="1.0"></div>
+<div><label>P バルブ</label><select id="dPV"><option value="0">なし（直線）</option><option value="1">あり（0.35 G で折れ、以降 30%）</option></select></div>
+</div>
+<div class="chart"><h4>前輪制動力と後輪制動力（どちらも m·g で割った値）</h4><canvas id="cD" height="340"></canvas><div class="tip"></div>
+<div class="legend" id="dLegend"></div></div>
+<p id="dOut"></p>
+
+<!-- ================= 6 ================= -->
+<h2 id="s6">6. 熱とフェード</h2>
+<p>止まるたびに、運動エネルギーがすべてブレーキの熱になります。</p>
+<div class="eq">E = ½ m v<sup>2</sup>　，　ΔT ≈ E<sub>1輪</sub> / (m<sub>rotor</sub> · c) <span class="c">c：鋳鉄の比熱 ≈ 460 J/(kg·K)</span></div>
+<div class="ex"><b class="t">例</b>　1,300 kg、100 km/h（27.8 m/s）から停止 → E = ½ × 1,300 × 27.8² = <b>502 kJ</b>。前輪 73% を左右 2 枚で受けると 1 枚 183 kJ。ローター 7 kg なら ΔT ≈ 183,000 / (7 × 460) ≈ <b>57 ℃</b> 上昇（短時間なのでほぼローターが吸収する）。</div>
+<p>1 回なら問題ありませんが、<b>長い下り坂</b>では熱が積み重なります。</p>
+<div class="eq">P = m g sinθ · v <span class="c">一定速度で下るときに捨て続ける熱（勾配 θ）</span></div>
+<div class="ex"><b class="t">例</b>　10% の下り坂（sinθ ≈ 0.0995）を 60 km/h で下る → P = 1,300 × 9.81 × 0.0995 × 16.7 ≈ <b>21 kW</b>。家庭用電気ストーブ 20 台分を、ブレーキだけで捨て続けることになります。</div>
+<div class="tbl"><table>
+<tr><th>現象</th><th>原因</th><th>対策</th></tr>
+<tr><td><b>フェード</b>（踏んでも効かない）</td><td>パッドが高温（おおむね 400 ℃ 以上）になり、μ<sub>pad</sub> が下がる</td><td>エンジンブレーキ・回生ブレーキを使う、耐熱パッド、ベンチレーテッドディスク</td></tr>
+<tr><td><b>ベーパーロック</b>（ペダルがスカスカ）</td><td>ブレーキ液が沸騰して気泡ができ、押しても気泡が縮むだけになる</td><td>沸点の高い液（DOT4 など）、定期交換（液は水分を吸って沸点が下がる）</td></tr>
+<tr><td>ジャダー（振動）</td><td>ローターの厚さむら・熱変形</td><td>ローター研磨・交換</td></tr>
+</table></div>
+<p>3D 構造ビューアの「① ディスクブレーキ」では、下り坂モードでローター温度が上がり、パッドの μ が落ちていく様子を見られます。</p>
+
+<!-- ================= 7 ================= -->
+<h2 id="s7">7. ABS の原理</h2>
+<p>ブレーキを強く踏みすぎると、車輪が止まって（ロックして）路面を滑ります。タイヤと車両運動ノートの μ-s 曲線のとおり、<b>スリップ率 s が 10〜20% 付近で摩擦が最大</b>になり、ロック（s = 100%）すると摩擦が下がるうえ、<b>横力もほぼゼロ</b>になってハンドルが効かなくなります。</p>
+<div class="eq">s = (v − r ω) / v <span class="c">制動時のスリップ率（v：車速、rω：タイヤの周速）</span></div>
+<p>なぜロックは一瞬で起きるのでしょうか。車輪 1 つの回転の式を書きます。</p>
+<div class="eq">I<sub>w</sub> · dω/dt = F<sub>x</sub> · r − T<sub>b</sub> <span class="c">I<sub>w</sub>：車輪の慣性モーメント（≈ 1 kg·m²）</span></div>
+<p>ピークを超えると、s が増えるほど F<sub>x</sub> が<b>減る</b>ので、T<sub>b</sub> との差がさらに広がり、車輪は加速度的に止まります（正のフィードバック）。</p>
+<div class="ex"><b class="t">例</b>　T<sub>b</sub> が F<sub>x</sub>·r を 300 N·m 上回ると dω/dt = −300 rad/s²。タイヤ表面の減速度は 300 × 0.30 = 90 m/s²（<b>約 9 G</b>）。車は 1 G でしか減速しないので、100 km/h（ω = 93 rad/s）の車輪は <b>約 0.3 秒</b>でロックします。人間の足では間に合いません。</div>
+<p>ABS（アンチロックブレーキシステム）は、車輪速センサーでこの「急な減速」を検知し、電磁弁で油圧を下げて、<b>s をピーク付近に保ちます</b>。</p>
+<figure>
+<svg viewBox="0 0 820 300" width="820">
+<defs><marker id="ar2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" style="fill:var(--fg)"/></marker></defs>
+<rect x="20" y="110" width="120" height="60" rx="8" class="f1"/><text x="80" y="135" text-anchor="middle" font-size="14">マスター</text><text x="80" y="155" text-anchor="middle" font-size="14">シリンダー</text>
+<path d="M140,140 H300" class="s" marker-end="url(#ar2)"/>
+<rect x="300" y="115" width="110" height="50" rx="6" class="f3"/><text x="355" y="137" text-anchor="middle" font-size="14">保持弁（IN）</text><text x="355" y="155" text-anchor="middle" font-size="12">ふだん開</text>
+<path d="M410,140 H560" class="s" marker-end="url(#ar2)"/>
+<rect x="560" y="105" width="130" height="70" rx="8" class="f2"/><text x="625" y="135" text-anchor="middle" font-size="14">キャリパー</text><text x="625" y="155" text-anchor="middle" font-size="12">（ホイールシリンダー）</text>
+<path d="M500,140 V215 H450" class="s" marker-end="url(#ar2)"/>
+<rect x="340" y="190" width="110" height="50" rx="6" class="f3"/><text x="395" y="212" text-anchor="middle" font-size="14">減圧弁（OUT）</text><text x="395" y="230" text-anchor="middle" font-size="12">ふだん閉</text>
+<path d="M340,215 H260" class="s" marker-end="url(#ar2)"/>
+<rect x="160" y="195" width="100" height="40" rx="6" class="f1"/><text x="210" y="220" text-anchor="middle" font-size="13">リザーバー</text>
+<path d="M210,195 V175 M210,175 H230" class="s"/>
+<rect x="180" y="30" width="110" height="44" rx="6" class="f1"/><text x="235" y="58" text-anchor="middle" font-size="14">ポンプ（M）</text>
+<path d="M210,195 C150,150 150,60 180,52" class="s" stroke-dasharray="5 4" marker-end="url(#ar2)"/>
+<path d="M290,52 C330,60 260,120 240,138" class="s" stroke-dasharray="5 4" marker-end="url(#ar2)"/>
+<text x="560" y="40" font-size="13">増圧：IN 開・OUT 閉（ふだんの状態）</text>
+<text x="560" y="62" font-size="13">保持：IN 閉・OUT 閉</text>
+<text x="560" y="84" font-size="13">減圧：IN 閉・OUT 開（ポンプで液を戻す）</text>
+<text x="560" y="230" font-size="13">車輪速センサー → ECU が弁を操作</text>
+</svg>
+<figcaption>図3　ABS の油圧回路（1 輪分）。点線はポンプで液を戻す経路</figcaption>
+</figure>
+<div class="tbl"><table>
+<tr><th>構成要素</th><th>役割</th></tr>
+<tr><td>車輪速センサー</td><td>各輪の回転を磁気で検出（歯車状のリングやエンコーダーの通過を数える）</td></tr>
+<tr><td>保持弁（IN）・減圧弁（OUT）</td><td>各輪に 1 組ずつの電磁弁。開閉の組み合わせで「増圧・保持・減圧」を切り替える</td></tr>
+<tr><td>ポンプ・リザーバー</td><td>減圧で抜いた液をマスターシリンダー側に戻す（ペダルに「ゴツゴツ」と返ってくるのはこのため）</td></tr>
+<tr><td>ECU</td><td>車輪速から車体速度とスリップ率を推定し、弁を数ミリ秒ごとに切り替える</td></tr>
+</table></div>
+<p><b>車体速度は直接測れません</b>。ABS は 4 輪のうち一番速い車輪の速度を基準に、「車は 1.2 G 以上では減速できない」などの上限をつけて車体速度を推定します。4 輪すべてが同時に滑ると推定が難しくなるため、4WD 車では加速度センサーも使います。</p>
+
+<!-- ================= 8 ================= -->
+<h2 id="s8">8. ABS の制御サイクル</h2>
+<p>ABS は「ピークを少し超えたら減圧、戻ったら少しずつ増圧」をくり返します。路面や車速によって変わりますが、1 秒間に数回〜20 回ほどのサイクルです。</p>
+<figure>
+<svg viewBox="0 0 820 330" width="820">
+<path d="M60,20 V290 H800" class="s"/>
+<text x="805" y="300" font-size="13" text-anchor="end">時間</text>
+<path d="M60,40 L800,150" style="stroke:var(--acc);stroke-width:2.5;fill:none"/>
+<text x="700" y="125" font-size="13" style="fill:var(--acc)">車体速度 v</text>
+<path d="M60,40 L170,60 C200,70 215,110 235,105 C255,100 270,78 300,80 L360,90 C385,96 395,128 415,123 C435,118 450,104 480,106 L540,115 C565,121 575,148 595,143 C615,138 630,128 660,131 L720,140" style="stroke:var(--acc2);stroke-width:2.5;fill:none"/>
+<text x="250" y="140" font-size="13" style="fill:var(--acc2)">車輪の周速 rω</text>
+<path d="M60,280 L170,200 L200,200 L235,250 L270,250 L300,228 L330,222 L360,214 L385,214 L415,258 L450,258 L480,236 L510,230 L540,222 L565,222 L595,262 L630,262 L660,244 L690,238 L720,232" style="stroke:var(--acc3);stroke-width:2.5;fill:none"/>
+<text x="70" y="255" font-size="13" style="fill:var(--acc3)">油圧 p</text>
+<g font-size="12"><text x="105" y="190">①増圧</text><text x="168" y="190">②保持</text><text x="212" y="275">③減圧</text><text x="240" y="240">④保持</text><text x="295" y="210">⑤緩やかに増圧（階段状）</text></g>
+<path d="M170,20 V290 M200,20 V290 M235,20 V290 M270,20 V290" style="stroke:var(--muted);stroke-dasharray:3 4;stroke-width:1"/>
+</svg>
+<figcaption>図4　ABS のサイクルのイメージ（減圧で車輪が回復し、またピークに近づく）</figcaption>
+</figure>
+<ol>
+<li><b>増圧</b>：ドライバーの踏力どおりに油圧が上がる。</li>
+<li><b>保持</b>：車輪の減速度がしきい値（例：−1.5〜−2.5 G 相当）を超えたら、いったん油圧を止める。</li>
+<li><b>減圧</b>：スリップ率もしきい値（例：20%）を超えたら、油圧を抜く。</li>
+<li><b>保持</b>：車輪が再加速して車体速度に近づくまで待つ。</li>
+<li><b>緩やかな増圧</b>：ピークの手前から少しずつ油圧を上げ、ピーク付近の時間を長くする。</li>
+</ol>
+<h3>後輪のセレクトロー制御</h3>
+<p>前輪は左右別々に制御しますが、後輪は<b>左右のうち滑りやすい方に合わせて両方の油圧を下げる</b>（セレクトロー）のが一般的です。左右で路面 μ が違う道（片側だけ凍結など）で、後輪の左右の制動力差が車を回してしまうのを防ぐためです。</p>
+<h3>ABS の効果と限界</h3>
+<ul>
+<li><b>ハンドルが効く</b>：これが最大の目的。急ブレーキ中でも障害物をよけられる。</li>
+<li><b>制動距離</b>：乾燥・湿潤路ではロックより短くなることが多い（ピーク μ を使えるため）。</li>
+<li><b>砂利道・新雪</b>：ロックしたタイヤの前に砂利や雪が盛り上がって抵抗になるため、ABS の方が距離が<b>長くなる</b>ことがある。</li>
+</ul>
+
+<!-- ================= 9 ================= -->
+<h2 id="s9">9. TCS（トラクションコントロール）</h2>
+<p>TCS は ABS の逆で、<b>加速時の空転</b>を防ぎます。駆動時のスリップ率は</p>
+<div class="eq">s = (r ω − v) / (r ω) <span class="c">駆動時（タイヤの方が速く回る）</span></div>
+<p>空転を検知すると、次の 2 つで駆動力を下げます。</p>
+<ul>
+<li><b>エンジン（モーター）トルクを下げる</b>：電子スロットルを閉じる、点火時期を遅らせる、燃料を止める。電動車はモーター電流を絞るだけなので、反応が非常に速い。</li>
+<li><b>空転している車輪だけにブレーキをかける</b>：ABS/ESC ユニットのポンプで油圧を作る（ドライバーはペダルを踏んでいない）。</li>
+</ul>
+<h3>ブレーキで「もう片方」に力を送る（ブレーキ LSD 効果）</h3>
+<p>普通のデファレンシャル（デフ：左右の回転差を許す歯車）は、<b>左右に同じトルクしか送れません</b>。片輪が氷に乗ると、その輪が出せる小さなトルクに、もう片方も合わせられてしまいます。</p>
+<div class="ex"><b class="t">例</b>　左輪が氷（μ = 0.1、F<sub>z</sub> = 4,000 N、r = 0.30 m）→ 左輪の限界トルク 0.1 × 4,000 × 0.30 = 120 N·m。デフは右にも 120 N·m しか送れず、駆動力は合計 (120 + 120) / 0.30 = <b>800 N</b>。<br>
+左輪に 600 N·m のブレーキをかけると、デフは左に 720 N·m を送れるようになり、右輪にも 720 N·m が届きます（右が乾燥路なら限界 0.8 × 4,000 × 0.30 = 960 N·m 以内）。駆動力は (120 + 720) / 0.30 = <b>2,800 N</b>（3.5 倍）。</div>
+
+<!-- ================= 10 ================= -->
+<h2 id="s10">10. ESC（横滑り防止装置）</h2>
+<p>ESC（Electronic Stability Control。メーカーにより VSC、VDC、DSC などとも呼ぶ）は、カーブで車が<b>ドライバーの意図どおりに曲がっているか</b>を監視し、ずれたら<b>1 輪だけにブレーキ</b>をかけて車の向きを直します。</p>
+<figure>
+<svg viewBox="0 0 820 320" width="820">
+<defs><marker id="ar3" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" style="fill:#d0402c"/></marker></defs>
+<!-- understeer -->
+<path d="M60,300 C80,180 160,90 320,60" class="s" stroke-dasharray="6 4"/>
+<path d="M60,300 C90,190 210,130 360,120" style="stroke:var(--acc2);stroke-width:2.5;fill:none"/>
+<text x="250" y="40" font-size="13">ドライバーが狙う線</text><text x="280" y="148" font-size="13" style="fill:var(--acc2)">外へふくらむ</text>
+<g transform="translate(150,190) rotate(-40)"><rect x="-34" y="-16" width="68" height="32" rx="6" class="f1"/>
+<rect x="18" y="-21" width="14" height="6" style="fill:var(--fg)"/><rect x="18" y="15" width="14" height="6" style="fill:var(--fg)"/>
+<rect x="-30" y="-21" width="14" height="6" style="fill:#d0402c"/><rect x="-30" y="15" width="14" height="6" style="fill:var(--fg)"/>
+<path d="M-23,-24 H-55" style="stroke:#d0402c;stroke-width:3" marker-end="url(#ar3)"/></g>
+<text x="185" y="250" font-size="13" style="fill:#d0402c">内側後輪にブレーキ</text>
+<text x="200" y="300" text-anchor="middle">アンダーステア（曲がりきれない）</text>
+<!-- oversteer -->
+<path d="M470,300 C490,180 570,90 730,60" class="s" stroke-dasharray="6 4"/>
+<g transform="translate(560,175) rotate(-90)"><rect x="-34" y="-16" width="68" height="32" rx="6" class="f2"/>
+<rect x="18" y="-21" width="14" height="6" style="fill:var(--fg)"/><rect x="18" y="15" width="14" height="6" style="fill:#d0402c"/>
+<rect x="-30" y="-21" width="14" height="6" style="fill:var(--fg)"/><rect x="-30" y="15" width="14" height="6" style="fill:var(--fg)"/>
+<path d="M25,24 H-7" style="stroke:#d0402c;stroke-width:3" marker-end="url(#ar3)"/></g>
+<path d="M600,230 A60,60 0 0,0 640,150" style="stroke:var(--acc2);stroke-width:2;fill:none" marker-end="url(#ar3)"/>
+<text x="650" y="200" font-size="13" style="fill:var(--acc2)">お尻が外へ（巻き込む）</text>
+<text x="600" y="258" font-size="13" style="fill:#d0402c">外側前輪にブレーキ</text>
+<text x="620" y="300" text-anchor="middle">オーバーステア（スピンしかける）</text>
+</svg>
+<figcaption>図5　左カーブでの ESC の働き（赤い車輪にブレーキ。矢印は制動力）</figcaption>
+</figure>
+<h3>「意図した曲がり方」の求め方</h3>
+<p>ドライバーの意図は、<b>ハンドル角と車速</b>から、線形 2 輪モデル（前輪 1 つ・後輪 1 つに簡略化した車のモデル）で計算します。</p>
+<div class="eq">γ<sub>ref</sub> = V δ / ( L (1 + K V<sup>2</sup>) )　，　K = m (l<sub>r</sub> C<sub>r</sub> − l<sub>f</sub> C<sub>f</sub>) / ( L<sup>2</sup> C<sub>f</sub> C<sub>r</sub> ) <span class="c">γ：ヨーレート（車が向きを変える速さ [rad/s]）</span></div>
+<p class="var">δ：前輪の切れ角、C<sub>f</sub>, C<sub>r</sub>：前後車軸のコーナリングパワー（スリップ角 1 rad あたりの横力）、K：スタビリティファクター（K &gt; 0 で弱アンダーステア＝安定な車）</p>
+<p>ただし、タイヤの摩擦を超えては曲がれないので、上限をつけます。</p>
+<div class="eq">|γ<sub>ref</sub>| ≤ μ g / V <span class="c">横加速度 V·γ が μg を超えないように</span></div>
+<div class="ex"><b class="t">例</b>　m = 1,300 kg、l<sub>f</sub> = 1.08 m、l<sub>r</sub> = 1.62 m、C<sub>f</sub> = 80,000 N/rad、C<sub>r</sub> = 90,000 N/rad → K = 1.47 × 10⁻³ s²/m²。72 km/h（20 m/s）で 1 + K V² = 1.59。半径 50 m を曲がる意図（γ = 0.40 rad/s）でも、μ = 0.6 の路面では上限 0.6 × 9.81 / 20 = <b>0.29 rad/s</b> までしか曲がれません。</div>
+<h3>どの車輪にブレーキをかけるか</h3>
+<p>1 輪にブレーキ力 F<sub>b</sub> をかけると、車の重心まわりに回転の力（ヨーモーメント）が生まれます。</p>
+<div class="eq">M<sub>z</sub> = F<sub>b</sub> · t / 2 <span class="c">t：トレッド（左右の車輪の間隔）</span></div>
+<div class="ex"><b class="t">例</b>　F<sub>b</sub> = 1,500 N、t = 1.5 m → M<sub>z</sub> = 1,125 N·m。ヨー慣性モーメント 2,200 kg·m² の車なら、ヨーの角加速度 0.51 rad/s²。0.5 秒で 0.26 rad/s の修正ができ、スピンの始まりを止めるのに十分です。</div>
+<div class="tbl"><table>
+<tr><th>状態</th><th>判定</th><th>ブレーキする車輪</th><th>効果</th></tr>
+<tr><td><b>オーバーステア</b></td><td>γ が γ<sub>ref</sub> より大きい、または横滑り角 β が大きい</td><td><b>外側の前輪</b></td><td>外向きのモーメントで巻き込みを止める。前輪のブレーキは横力も減らすので、さらに効く</td></tr>
+<tr><td><b>アンダーステア</b></td><td>γ が意図より小さく、車が限界付近</td><td><b>内側の後輪</b>（＋内側前輪）</td><td>内向きのモーメントを加え、同時に減速して曲がれる速度に近づける。エンジントルクも下げる</td></tr>
+</table></div>
+<p>使うセンサーは、ハンドル角センサー、ヨーレートセンサー、横加速度センサー、4 輪の車輪速センサー、マスターシリンダー圧センサーです。油圧は ABS と同じユニットのポンプで作ります。</p>
+<p><b>ESC は物理の限界を超えられません</b>。アンダーステアでは減速によって「曲がれる速度」に近づけるだけで、速すぎればやはり外にふくらみます。3D 構造ビューアの「④ ESC」で、ESC あり／なしの走り方を比べられます。</p>
+
+<!-- ================= 11 ================= -->
+<h2 id="s11">11. 回生協調ブレーキとブレーキバイワイヤ</h2>
+<h3>回生協調ブレーキ</h3>
+<p>ハイブリッド車や電気自動車は、減速時にモーターを発電機として使い、運動エネルギーを電気に戻します（<b>回生ブレーキ</b>）。ただし回生できる力には限りがあるので、足りない分を摩擦ブレーキで補います。</p>
+<div class="eq">F<sub>要求</sub> = F<sub>回生</sub> + F<sub>摩擦</sub> <span class="c">ドライバーが踏んだ量 → 必要な総制動力。まず回生を使い、残りを摩擦で</span></div>
+<p>回生が小さくなる場面：バッテリーが満充電に近い、低温、ごく低速（モーターがほとんど発電しない）、急ブレーキや ABS 作動中（安定性を優先）。これらの切り替わりでも減速感が変わらないように、ペダルと油圧を<b>切り離して</b>電子制御するのがブレーキバイワイヤです。</p>
+<h3>ブレーキバイワイヤ（電線で指令するブレーキ）</h3>
+<div class="tbl"><table>
+<tr><th>方式</th><th>しくみ</th><th>特徴</th></tr>
+<tr><td>電動ブースター</td><td>負圧の代わりにモーターでマスターシリンダーを押す</td><td>負圧が不要。自動ブレーキや回生協調で踏力と無関係に油圧を作れる</td></tr>
+<tr><td>ECB / EHB（電子制御油圧ブレーキ）</td><td>ペダルはストロークシミュレーター（踏みごたえを作るばね）につながり、油圧はポンプ・アキュムレーター（蓄圧器）で作る</td><td>回生協調の自由度が高い。故障時は油圧をペダル直結に戻す</td></tr>
+<tr><td>統合型（ワンボックス）</td><td>ブースター・マスターシリンダー・ESC ユニットを 1 つにまとめる</td><td>部品点数と重量が減る。電動車で増えている</td></tr>
+<tr><td>EMB（電動機械式ブレーキ）</td><td>各輪のモーターで直接パッドを押す。ブレーキ液なし</td><td>配管不要・応答が速い。電源の冗長化（二重化）が課題</td></tr>
+</table></div>
+<h3>制御開発とモデルベース開発（MBD）</h3>
+<p>ABS・ESC のような制御は、実車で危険な状況をくり返し試すのが難しいため、<b>MBD（モデルベース開発：シミュレーションモデルで設計・検証する開発手法）</b>が早くから使われてきた分野です。</p>
+<ul>
+<li><b>プラントモデル</b>（制御される側のモデル）：車両の運動、タイヤの μ-s 特性、油圧回路と電磁弁の応答。12 章の計算ツールはその最小版です。</li>
+<li><b>MILS / SILS</b>：制御モデル・制御ソフトを PC 上のプラントモデルと組み合わせて検証する。</li>
+<li><b>HILS</b>：実物の ECU（と実物の油圧ユニット）を、リアルタイムで動く車両モデルにつないで検証する。氷上・μ スプリット路などを安全に再現できる。</li>
+</ul>
+<p>ESC は自動ブレーキ（AEB）、車間距離制御（ACC）、車線維持支援などの<b>「ブレーキを自動でかける」すべての機能の実行役</b>でもあります。ADAS（先進運転支援システム）を学ぶ前提知識になります。</p>
+
+<!-- ================= 12 ================= -->
+<h2 id="s12">12. 計算ツール：ABS あり／なしの制動シミュレーション</h2>
+<p>前輪・後輪を 1 つずつにまとめた車（2 輪モデル）で、急ブレーキを Δt = 0.05 ms で数値計算します。μ-s 曲線（Burckhardt モデル：タイヤと車両運動ノートと同じ式）、荷重移動、車輪の回転の運動方程式、油圧の増減を含みます。値を変えるとすぐに再計算されます。</p>
+<div class="calc">
+<div><label>初速 [km/h]</label><input id="sV0" type="number" value="100"></div>
+<div><label>路面</label><select id="sRoad"><option value="0">乾燥アスファルト</option><option value="1">湿潤アスファルト</option><option value="2">雪</option></select></div>
+<div><label>車両質量 m [kg]</label><input id="sM" type="number" value="1300"></div>
+<div><label>前輪荷重の割合 l<sub>r</sub>/L</label><input id="sWf" type="number" step="0.01" value="0.60"></div>
+<div><label>重心高さ h [m]</label><input id="sH" type="number" step="0.01" value="0.55"></div>
+<div><label>ホイールベース L [m]</label><input id="sL" type="number" step="0.05" value="2.70"></div>
+<div><label>踏み込んだ油圧 p<sub>max</sub> [MPa]（0.2 s で到達）</label><input id="sP" type="number" step="0.5" value="10"></div>
+<div><label>ブレーキ係数 前／後 [N·m/MPa・車軸]</label><input id="sK" value="470,175"></div>
+<div><label>ABS：減圧するスリップ率 [%]</label><input id="sHi" type="number" value="20"></div>
+<div><label>ABS：増圧に戻すスリップ率 [%]</label><input id="sLo" type="number" value="8"></div>
+<div><label>グラフに表示するケース</label><select id="sShow"><option value="1">ABS あり</option><option value="0">ABS なし</option></select></div>
+</div>
+<div class="kpi" id="sKpi"></div>
+<div class="chart"><h4>車体速度と車輪の周速 [km/h]</h4><canvas id="cSv" height="280"></canvas><div class="tip"></div>
+<div class="legend"><span><i style="border-top:2px solid var(--acc)"></i>車体速度 v</span><span><i style="border-top:2px dashed var(--acc2)"></i>前輪の周速 rω</span><span><i style="border-top:2px dotted var(--acc3)"></i>後輪の周速 rω</span><span><i style="height:10px;background:var(--band)"></i>前輪ロック中（ハンドルが効かない）</span></div></div>
+<div class="chart"><h4>スリップ率 s [%]</h4><canvas id="cSs" height="220"></canvas><div class="tip"></div>
+<div class="legend"><span><i style="border-top:2px dashed var(--acc2)"></i>前輪</span><span><i style="border-top:2px dotted var(--acc3)"></i>後輪</span><span><i style="border-top:1px dashed var(--muted)"></i>μ がピークになるスリップ率</span></div></div>
+<div class="chart"><h4>ブレーキ油圧 p [MPa]</h4><canvas id="cSp" height="220"></canvas><div class="tip"></div>
+<div class="legend"><span><i style="border-top:2px dashed var(--acc2)"></i>前輪</span><span><i style="border-top:2px dotted var(--acc3)"></i>後輪</span></div></div>
+<p class="note">モデルの仮定：平坦な直線路、車輪の慣性 1.0 kg·m²／輪、タイヤ半径 0.30 m、空気抵抗なし。ABS は「スリップ率 &gt; 減圧しきい値 または 車輪の減速度 &gt; 2.5 G で減圧（150 MPa/s）→ 保持 → スリップ率 &lt; 増圧しきい値 または 40 ms 経過で緩増圧（25 MPa/s）」の単純なルールで、車体速度は既知とします。ABS なしの後輪には P バルブ（3.5 MPa で折れ、以降 30%）があるとします。車速 7 km/h 以下は直前の減速度で停止するとして計算します。実車の値とは一致しませんが、<b>ロックと ABS の違い、路面による差</b>を比べるのに使えます。</p>
+</div>
+
+<script>
+const $=id=>document.getElementById(id);
+const dark=matchMedia('(prefers-color-scheme: dark)');
+const css=n=>getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+const G=9.81;
+function prep(cv){const dpr=window.devicePixelRatio||1,w=cv.clientWidth,h=+cv.getAttribute('height');cv.width=w*dpr;cv.height=h*dpr;cv.style.height=h+'px';const c=cv.getContext('2d');c.setTransform(dpr,0,0,dpr,0,0);c.clearRect(0,0,w,h);c.font='12px "Yu Gothic UI",sans-serif';return {c,w,h};}
+const ticks=(lo,hi,n)=>{const st=Math.pow(10,Math.floor(Math.log10((hi-lo)/n)));const s=[1,2,2.5,5,10].map(m=>m*st).find(s=>(hi-lo)/s<=n)||st*10;const a=[];for(let x=Math.ceil(lo/s)*s;x<=hi+1e-9;x+=s)a.push(+x.toFixed(6));return a;};
+function frame(c,box,xr,yr,xl,yl){
+  const {l,t,r,b}=box,X=x=>l+(x-xr[0])/(xr[1]-xr[0])*(r-l),Y=y=>b-(y-yr[0])/(yr[1]-yr[0])*(b-t);
+  c.strokeStyle=css('--grid');c.lineWidth=1;c.fillStyle=css('--muted');c.textAlign='right';c.textBaseline='middle';
+  ticks(yr[0],yr[1],5).forEach(y=>{c.beginPath();c.moveTo(l,Y(y));c.lineTo(r,Y(y));c.stroke();c.fillText(y,l-5,Y(y));});
+  c.textAlign='center';c.textBaseline='top';ticks(xr[0],xr[1],7).forEach(x=>c.fillText(x,X(x),b+5));
+  c.strokeStyle=css('--muted');c.beginPath();c.moveTo(l,b);c.lineTo(r,b);c.stroke();
+  c.fillText(xl,(l+r)/2,b+20);c.save();c.translate(12,(t+b)/2);c.rotate(-Math.PI/2);c.fillText(yl,0,-6);c.restore();
+  return {X,Y};
+}
+function tip(cv,html,x,y){const t=cv.parentNode.querySelector('.tip');if(!html){t.style.display='none';return;}t.innerHTML=html;t.style.display='block';const pw=cv.parentNode.clientWidth;t.style.left=Math.max(4,Math.min(x+14,pw-t.offsetWidth-4))+'px';t.style.top=(y+10)+'px';}
+function line(c,pts,X,Y,col,w,dash){c.strokeStyle=col;c.lineWidth=w;c.lineJoin='round';c.setLineDash(dash||[]);c.beginPath();pts.forEach(([x,y],k)=>k?c.lineTo(X(x),Y(y)):c.moveTo(X(x),Y(y)));c.stroke();c.setLineDash([]);}
+function dot(c,x,y,col){c.fillStyle=col;c.strokeStyle=css('--bg');c.lineWidth=2;c.beginPath();c.arc(x,y,5,0,7);c.fill();c.stroke();}
+const nums=id=>$(id).value.split(',').map(Number);
+
+// ================= 4章：踏力 → 制動力 =================
+function brakeCalc(){
+  const g=id=>parseFloat($(id).value),F=g('bF'),ip=g('bIp'),ib=g('bIb'),Am=Math.PI/4*g('bDm')**2,Af=Math.PI/4*g('bDf')**2,Ar=Math.PI/4*g('bDr')**2;
+  const [muf,mur]=nums('bMu'),[ref,rer]=nums('bRe'),r=g('bR'),m=g('bM'),mu=g('bRoad');
+  const Fmc=F*ip*ib,p=Fmc/Am,Cf=p*Af,Cr=p*Ar,Tf=2*muf*Cf*ref,Tr=2*mur*Cr*rer,Ff=Tf/r,Fr=Tr/r,Ft=2*(Ff+Fr),a=Ft/m;
+  const lim=a>mu*G;
+  $('bKpi').innerHTML=`<div><small>油圧 p</small><b>${p.toFixed(2)}</b><small>MPa</small></div>
+<div><small>減速度（ブレーキが出そうとする値）</small><b>${(a/G).toFixed(2)} G</b><small>${a.toFixed(2)} m/s²</small></div>
+<div><small>前輪の割合 β</small><b>${(Ff/(Ff+Fr)*100).toFixed(0)}%</b></div>
+<div><small>路面の限界 μg と比べて</small><b class="${lim?'warn':''}">${lim?'超える':'以内'}</b><small>${lim?'タイヤがロック（または ABS が作動）':'踏力どおりに減速できる'}</small></div>`;
+  $('bOut').innerHTML=`<table><tr><th>段階</th><th>前輪（1 輪）</th><th>後輪（1 輪）</th></tr>
+<tr><td>マスターシリンダーを押す力 F<sub>mc</sub> = F·i<sub>p</sub>·i<sub>b</sub></td><td colspan="2" style="text-align:center">${Fmc.toFixed(0)} N</td></tr>
+<tr><td>パッドの押し付け力 F<sub>clamp</sub> = p·A<sub>cal</sub></td><td>${Cf.toFixed(0)} N</td><td>${Cr.toFixed(0)} N</td></tr>
+<tr><td>ブレーキトルク T<sub>b</sub> = 2μ<sub>pad</sub>F<sub>clamp</sub>r<sub>eff</sub></td><td>${Tf.toFixed(0)} N·m</td><td>${Tr.toFixed(0)} N·m</td></tr>
+<tr><td>制動力 F<sub>b</sub> = T<sub>b</sub>/r</td><td>${Ff.toFixed(0)} N</td><td>${Fr.toFixed(0)} N</td></tr>
+<tr><td>倍率（F<sub>clamp</sub> / 踏力）</td><td>${(Cf/F).toFixed(0)} 倍</td><td>${(Cr/F).toFixed(0)} 倍</td></tr>
+<tr><td>12 章のブレーキ係数（車軸 2 輪分）</td><td>${(2*Tf/p).toFixed(0)} N·m/MPa</td><td>${(2*Tr/p).toFixed(0)} N·m/MPa</td></tr></table>`;
+}
+
+// ================= 5章：制動力配分 =================
+function distChart(){
+  const g=id=>parseFloat($(id).value),beta=g('dB'),wf=g('dW'),h=g('dH'),L=g('dL'),mu=g('dMu'),pv=$('dPV').value==='1';
+  const lr=wf*L,lf=L-lr;
+  const cv=$('cD'),{c,w,h:H}=prep(cv),box={l:52,t:14,r:w-14,b:H-42};
+  const xm=Math.max(1.0,mu*1.15),ym=xm*0.55;
+  const {X,Y}=frame(c,box,[0,xm],[0,ym],'前輪の制動力 F_bf / mg','後輪 F_br / mg');
+  // 一定減速度の線（45°）
+  c.strokeStyle=css('--grid');c.setLineDash([2,4]);c.fillStyle=css('--muted');c.textAlign='left';c.textBaseline='bottom';
+  for(let z=0.2;z<=xm+0.01;z+=0.2){c.beginPath();c.moveTo(X(z),Y(0));c.lineTo(X(Math.max(0,z-ym)),Y(Math.min(z,ym)));c.stroke();c.fillText(z.toFixed(1)+' G',X(z)+2,Y(0)-2);}
+  c.setLineDash([]);
+  // 理想配分曲線
+  const ideal=[];for(let z=0;z<=1.6;z+=0.01){const xf=z*(lr+z*h)/L,xr=z*(lf-z*h)/L;if(xr<0||xf>xm)break;ideal.push([xf,xr]);}
+  line(c,ideal,X,Y,css('--acc'),2.5);
+  // ロック線（その μ で前輪／後輪がロックし始める点の集まり）
+  const fl=[],rl=[];for(let xr=0;xr<=ym;xr+=ym/50){fl.push([mu*(lr+h*xr)/(L-mu*h),xr]);}
+  for(let xf=0;xf<=xm;xf+=xm/50){const xr=(mu*lf-mu*h*xf)/(L+mu*h);if(xr<0)break;rl.push([xf,xr]);}
+  line(c,fl,X,Y,css('--acc2'),1.5,[6,4]);line(c,rl,X,Y,css('--acc3'),1.5,[2,3]);
+  // 実際の配分線
+  const zk=0.35,real=[];let lock=null;
+  for(let k=0;k<=400;k++){const z0=k/400*1.6;let xf=beta*z0,xr=(1-beta)*z0;
+    if(pv&&z0>zk){xr=(1-beta)*(zk+0.3*(z0-zk));}
+    const z=xf+xr,nf=xf/((lr+z*h)/L),nr=xr/Math.max(1e-6,(lf-z*h)/L);
+    if(!lock&&(nf>mu||nr>mu)){lock={z,axle:nf/mu>=nr/mu?'前輪':'後輪',xf,xr};}
+    if(xf>xm||xr>ym)break;real.push([xf,xr]);}
+  line(c,real,X,Y,css('--fg'),2.2);
+  if(lock){dot(c,X(lock.xf),Y(lock.xr),lock.axle==='前輪'?css('--acc2'):css('--acc3'));c.fillStyle=css('--fg');c.textAlign='left';c.textBaseline='bottom';c.fillText(`${lock.axle}が先にロック（${lock.z.toFixed(2)} G）`,X(lock.xf)+8,Y(lock.xr)-4);}
+  // 交点 z*
+  const zs=(beta*L-lr)/h;
+  $('dLegend').innerHTML=`<span><i style="border-top:2.5px solid var(--acc)"></i>理想配分曲線</span><span><i style="border-top:2px solid var(--fg)"></i>この車の配分${pv?'（P バルブあり）':''}</span><span><i style="border-top:2px dashed var(--acc2)"></i>前輪がロックし始める線（μ = ${mu}）</span><span><i style="border-top:2px dotted var(--acc3)"></i>後輪がロックし始める線</span><span><i style="border-top:1px dotted var(--muted)"></i>減速度一定の線</span>`;
+  $('dOut').innerHTML=(lock?`μ = ${mu} の路面では、<b>${lock.axle}</b>が先に <b>${lock.z.toFixed(2)} G</b> でロックします。${lock.axle==='後輪'?'<span class="warn">後輪先行ロック：スピンの危険</span>（ABS・EBD がない場合）':'前輪先行なので、ロックしても車はまっすぐ滑る（安定）。'}`:'この範囲ではロックしません。')
+   +`<br>直線配分のときの理想曲線との交点 z* = (βL − l<sub>r</sub>)/h = <b>${zs.toFixed(2)} G</b>${zs<0?'（どの減速度でも後輪が先に限界）':''}。`;
+  const snap=c.getImageData(0,0,cv.width,cv.height);
+  cv.onmousemove=e=>{const rc=cv.getBoundingClientRect(),mx=e.clientX-rc.left,xf=(mx-box.l)/(box.r-box.l)*xm;if(xf<0||xf>xm){tip(cv);return;}
+    const pt=real.reduce((a,b)=>Math.abs(b[0]-xf)<Math.abs(a[0]-xf)?b:a);c.putImageData(snap,0,0);dot(c,X(pt[0]),Y(pt[1]),css('--fg'));
+    const z=pt[0]+pt[1];tip(cv,`<b>減速度 ${z.toFixed(2)} G</b><br>前輪 ${pt[0].toFixed(3)} mg（必要 μ ${(pt[0]/((lr+z*h)/L)).toFixed(2)}）<br>後輪 ${pt[1].toFixed(3)} mg（必要 μ ${(pt[1]/((lf-z*h)/L)).toFixed(2)}）`,X(pt[0]),Y(pt[1]));};
+  cv.onmouseleave=()=>{c.putImageData(snap,0,0);tip(cv);};
+}
+
+// ================= 12章：制動シミュレーション =================
+const ROADS=[{n:'乾燥',c:[1.2801,23.99,0.52]},{n:'湿潤',c:[0.857,33.822,0.347]},{n:'雪',c:[0.1946,94.129,0.0646]}];
+const muS=(c,s)=>c[0]*(1-Math.exp(-c[1]*s))-c[2]*s;
+function brakeSim(p,abs){
+  const dt=5e-5,r=0.30,I=2*1.0,c=ROADS[p.road].c,lr=p.wf*p.L,lf=p.L-lr;
+  let v=p.v0/3.6,x=0,t=0,pd=0,a=0,tLast=-1,lockF=0,nDec=0;
+  const w=[{om:v/r,p:0,k:p.kf,mode:'inc',first:true,wd:0},{om:v/r,p:0,k:p.kr,mode:'inc',first:true,wd:0}];
+  const log=[];
+  while(v>2&&t<40){
+    pd=Math.min(p.pmax,pd+p.pmax/0.2*dt);
+    const Fz=[p.m*G*lr/p.L+p.m*a*p.h/p.L,p.m*G*lf/p.L-p.m*a*p.h/p.L];
+    let Fx=0;
+    for(let i=0;i<2;i++){const q=w[i];
+      const s=Math.max(0,Math.min(1,(v-r*q.om)/v));
+      if(q.omPrev!==undefined)q.wd+=((q.om-q.omPrev)/dt*r-q.wd)*dt/0.005;
+      if(abs){
+        const prev=q.mode;
+        if(s>p.shi||q.wd<-2.5*G)q.mode='dec';else if(q.mode==='dec'){q.mode='hold';q.th=0;}else if(q.mode==='hold'&&(s<p.slo||(q.th+=dt)>0.04))q.mode='inc';
+        if(q.mode==='dec'&&prev!=='dec'&&i===0)nDec++;
+        if(q.mode==='dec')q.p=Math.max(0,q.p-150*dt);
+        else if(q.mode==='inc')q.p=Math.min(pd,q.p+(q.first?200:25)*dt);
+        else q.p=Math.min(q.p,pd);
+        if(q.mode!=='inc')q.first=false;
+      }else q.p=i===0?pd:(pd<3.5?pd:3.5+0.3*(pd-3.5));
+      q.omPrev=q.om;
+      const fx=muS(c,s)*Math.max(0,Fz[i]);
+      q.om=Math.max(0,q.om+(fx*r-q.k*q.p)/I*dt);q.s=s;Fx+=fx;
+    }
+    if(w[0].s>0.9)lockF+=dt;
+    a=Fx/p.m;v-=a*dt;x+=v*dt;t+=dt;
+    if(t-tLast>=0.005){log.push({t,v:v*3.6,wf:w[0].om*r*3.6,wr:w[1].om*r*3.6,sf:w[0].s*100,sr:w[1].s*100,pf:w[0].p,pr:w[1].p,a,x,lock:w[0].s>0.9});tLast=t;}
+  }
+  const aEnd=Math.max(a,1);const tEnd=t+v/aEnd;x+=v*v/(2*aEnd);
+  log.push({t:tEnd,v:0,wf:0,wr:0,sf:log.length?log[log.length-1].sf:0,sr:log.length?log[log.length-1].sr:0,pf:w[0].p,pr:w[1].p,a,x,lock:false});
+  return {x,t:tEnd,log,lockF,nDec,aMean:p.v0/3.6/tEnd};
+}
+function simParams(){const g=id=>parseFloat($(id).value),[kf,kr]=nums('sK');
+  return {v0:g('sV0'),road:+$('sRoad').value,m:g('sM'),wf:g('sWf'),h:g('sH'),L:g('sL'),pmax:g('sP'),kf,kr,shi:g('sHi')/100,slo:g('sLo')/100};}
+function tChart(id,log,tEnd,series,yl,yr,band,hline){
+  const cv=$(id),{c,w,h}=prep(cv),box={l:46,t:12,r:w-12,b:h-42},xr=[0,Math.ceil(tEnd*2)/2];
+  const {X,Y}=frame(c,box,xr,yr,'時間 t [s]',yl);
+  if(band){c.fillStyle=css('--band');let s0=null;log.forEach((o,k)=>{if(o.lock&&s0===null)s0=o.t;if((!o.lock||k===log.length-1)&&s0!==null){c.fillRect(X(s0),box.t,X(o.t)-X(s0),box.b-box.t);s0=null;}});}
+  if(hline!==undefined){c.strokeStyle=css('--muted');c.lineWidth=1;c.setLineDash([4,4]);c.beginPath();c.moveTo(box.l,Y(hline));c.lineTo(box.r,Y(hline));c.stroke();c.setLineDash([]);
+    c.fillStyle=css('--muted');c.textAlign='right';c.textBaseline='bottom';c.fillText(`ピーク ${hline.toFixed(0)}%`,box.r-4,Y(hline)-2);}
+  series.forEach(s=>line(c,log.map(o=>[o.t,Math.min(yr[1],o[s.k])]),X,Y,css(s.col),2,s.dash));
+  const snap=c.getImageData(0,0,cv.width,cv.height);
+  cv.onmousemove=e=>{const rc=cv.getBoundingClientRect(),mx=e.clientX-rc.left,tt=(mx-box.l)/(box.r-box.l)*xr[1];
+    const o=log.reduce((a,b)=>Math.abs(b.t-tt)<Math.abs(a.t-tt)?b:a);c.putImageData(snap,0,0);
+    c.strokeStyle=css('--muted');c.lineWidth=1;c.beginPath();c.moveTo(X(o.t),box.t);c.lineTo(X(o.t),box.b);c.stroke();
+    series.forEach(s=>dot(c,X(o.t),Y(Math.min(yr[1],o[s.k])),css(s.col)));
+    tip(cv,`<b>t = ${o.t.toFixed(3)} s</b>（${o.x.toFixed(1)} m 走行）<br>車速 ${o.v.toFixed(1)} km/h<br>前輪 周速 ${o.wf.toFixed(1)} km/h・s ${o.sf.toFixed(1)}%・${o.pf.toFixed(2)} MPa<br>後輪 周速 ${o.wr.toFixed(1)} km/h・s ${o.sr.toFixed(1)}%・${o.pr.toFixed(2)} MPa<br>減速度 ${(o.a/G).toFixed(2)} G`,X(o.t),e.clientY-rc.top);};
+  cv.onmouseleave=()=>{c.putImageData(snap,0,0);tip(cv);};
+}
+function simulate(){
+  const p=simParams();if(!(p.v0>3&&p.m>0&&p.L>0))return;
+  const A=brakeSim(p,true),B=brakeSim(p,false),S=$('sShow').value==='1'?A:B;
+  let pk=0,pm=0;for(let s=0;s<=1;s+=0.002){const m=muS(ROADS[p.road].c,s);if(m>pm){pm=m;pk=s;}}
+  $('sKpi').innerHTML=`<div><small>制動距離（ABS あり）</small><b>${A.x.toFixed(1)} m</b><small>${A.t.toFixed(2)} s・平均 ${(A.aMean/G).toFixed(2)} G</small></div>
+<div><small>制動距離（ABS なし）</small><b>${B.x.toFixed(1)} m</b><small>${B.t.toFixed(2)} s・平均 ${(B.aMean/G).toFixed(2)} G</small></div>
+<div><small>差（なし − あり）</small><b>${(B.x-A.x).toFixed(1)} m</b><small>${((B.x-A.x)/B.x*100).toFixed(0)}% 短縮</small></div>
+<div><small>前輪ロック時間（ハンドルが効かない）</small><b class="${B.lockF>0.1?'warn':''}">${B.lockF.toFixed(2)} s</b><small>ABS なし／ABS ありは ${A.lockF.toFixed(2)} s</small></div>
+<div><small>ABS の減圧回数（前輪）</small><b>${A.nDec}</b><small>回（約 ${(A.nDec/A.t).toFixed(1)} 回/s）</small></div>`;
+  const vmax=Math.ceil(p.v0/20)*20;
+  tChart('cSv',S.log,S.t,[{k:'v',col:'--acc'},{k:'wf',col:'--acc2',dash:[8,4]},{k:'wr',col:'--acc3',dash:[2,3]}],'速度 [km/h]',[0,vmax],true);
+  tChart('cSs',S.log,S.t,[{k:'sf',col:'--acc2',dash:[8,4]},{k:'sr',col:'--acc3',dash:[2,3]}],'s [%]',[0,100],false,pk*100);
+  tChart('cSp',S.log,S.t,[{k:'pf',col:'--acc2',dash:[8,4]},{k:'pr',col:'--acc3',dash:[2,3]}],'p [MPa]',[0,Math.ceil(Math.max(p.pmax,1))],false);
+}
+
+let tmr=null;const later=f=>{clearTimeout(tmr);tmr=setTimeout(f,120)};
+function all(){brakeCalc();distChart();simulate();}
+document.querySelectorAll('#s4 ~ .calc input,#s4 ~ .calc select').forEach(e=>e.addEventListener('input',()=>{
+  const id=e.id;if(id[0]==='b')brakeCalc();else if(id[0]==='d')distChart();else later(simulate);}));
+addEventListener('resize',()=>later(all));dark.addEventListener('change',all);
+all();
+</script>
+</body>
+</html>
