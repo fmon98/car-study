@@ -1,0 +1,528 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>サスペンションとステアリング学習ノート</title>
+<style>
+:root{--bg:#fbfaf7;--fg:#1f2328;--muted:#5b6470;--line:#d9d5cc;--acc:#1f5fa8;--acc2:#b8561d;--acc3:#2f7d4a;--box:#f1eee7;--eq:#eef3fa;--grid:#e4e0d8;--band:rgba(184,86,29,.13)}
+@media (prefers-color-scheme:dark){:root{--bg:#17191c;--fg:#e6e6e3;--muted:#a3a9b1;--line:#3a3d42;--acc:#79aef0;--acc2:#f0a06b;--acc3:#6cc58a;--box:#212328;--eq:#1d2633;--grid:#2c2f34;--band:rgba(240,160,107,.16)}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.8 "Yu Gothic UI","Meiryo",sans-serif}
+.wrap{max-width:920px;margin:0 auto;padding:24px 16px 80px}
+h1{font-size:1.9em;margin:.2em 0 .1em}
+h2{font-size:1.4em;margin:2.2em 0 .6em;padding-bottom:.2em;border-bottom:2px solid var(--acc)}
+h3{font-size:1.12em;margin:1.6em 0 .4em;color:var(--acc)}
+.lead{color:var(--muted)}
+nav{background:var(--box);border:1px solid var(--line);border-radius:8px;padding:12px 18px;margin:20px 0}
+nav ol{margin:0;padding-left:1.4em;columns:2}
+nav a,.lead a{color:var(--acc);text-decoration:none}
+.eq{background:var(--eq);border-left:4px solid var(--acc);padding:10px 16px;margin:12px 0;font-family:"Cambria Math","Cambria","Times New Roman",serif;font-size:1.12em;overflow-x:auto;white-space:nowrap}
+.eq .c{font-family:"Yu Gothic UI",sans-serif;font-size:.8em;color:var(--muted);margin-left:1.2em}
+.var{font-size:.92em;color:var(--muted);margin:-4px 0 12px 4px}
+.ex{background:var(--box);border:1px solid var(--line);border-left:4px solid var(--acc2);border-radius:6px;padding:10px 16px;margin:14px 0}
+.ex b.t{color:var(--acc2)}
+table{border-collapse:collapse;width:100%;margin:10px 0;font-size:.95em}
+th,td{border:1px solid var(--line);padding:6px 10px;text-align:left;vertical-align:top}
+th{background:var(--box)}
+.tbl{overflow-x:auto}
+figure{margin:16px 0;text-align:center}
+figure svg{max-width:100%;height:auto}
+figcaption{font-size:.9em;color:var(--muted)}
+svg text{fill:var(--fg);font-family:"Yu Gothic UI",sans-serif}
+.s{stroke:var(--fg);fill:none;stroke-width:2}
+.f1{fill:var(--acc);opacity:.25;stroke:var(--acc);stroke-width:2}
+.f2{fill:var(--acc2);opacity:.25;stroke:var(--acc2);stroke-width:2}
+.f3{fill:var(--acc3);opacity:.25;stroke:var(--acc3);stroke-width:2}
+.calc{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px;background:var(--box);padding:14px;border-radius:8px;border:1px solid var(--line)}
+.calc label{font-size:.9em;color:var(--muted);display:block}
+.calc input,.calc select{width:100%;padding:5px 8px;font-size:1em;border:1px solid var(--line);border-radius:4px;background:var(--bg);color:var(--fg)}
+.num td:nth-child(n+2){text-align:right;font-variant-numeric:tabular-nums}
+.note{font-size:.9em;color:var(--muted)}
+.chart{position:relative;background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:8px;margin:12px 0}
+.chart h4{margin:0 0 4px;font-size:.95em}
+.chart canvas{width:100%;display:block}
+.tip{position:absolute;pointer-events:none;background:var(--box);border:1px solid var(--line);border-radius:6px;padding:4px 8px;font-size:.82em;line-height:1.5;display:none;white-space:nowrap;box-shadow:0 2px 6px rgba(0,0,0,.15);z-index:2}
+.legend{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:.82em;color:var(--muted);margin-top:4px;align-items:center}
+.legend i{display:inline-block;width:20px;height:0;margin-right:4px;vertical-align:middle}
+.kpi{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin:12px 0}
+.kpi div{background:var(--box);border:1px solid var(--line);border-radius:8px;padding:8px 12px}
+.kpi small{display:block;color:var(--muted);font-size:.82em}
+.kpi b{font-size:1.5em;font-variant-numeric:tabular-nums}
+.warn{color:#d0402c;font-weight:bold}
+</style>
+</head>
+<body>
+<div class="wrap">
+<h1>サスペンションとステアリング学習ノート</h1>
+<p class="lead">車体を支えて路面の凹凸を吸収するサスペンションと、車の向きを変えるステアリングの仕組みを、図と物理式でまとめます。乗り心地・ロール・曲がりやすさ（アンダーステア／オーバーステア）が、ばね・ダンパー・スタビライザーの設定でどう変わるかを計算ツールで確かめられます。ブラウザでそのまま開けます（オフライン可）。<br>
+<b>▶ <a href="3d.html">3D構造ビューア</a></b>（サスペンション形式の動き、段差を越えるときのばねとダンパー、旋回中のロールと荷重移動、EPS の動きを立体的に見られます）<br>
+関連：<b><a href="../vehicle-dynamics/note.html">タイヤと車両運動学習ノート</a></b>（荷重移動、摩擦円）／<b><a href="../brake-chassis/note.html">ブレーキとシャシー制御学習ノート</a></b>（ESC と 2 輪モデル）</p>
+
+<nav><b>目次</b>
+<ol>
+<li><a href="#s1">サスペンションとステアリングの役割</a></li>
+<li><a href="#s2">サスペンションの形式</a></li>
+<li><a href="#s3">ばねとダンパー</a></li>
+<li><a href="#s4">乗り心地の振動モデル</a></li>
+<li><a href="#s5">アライメント</a></li>
+<li><a href="#s6">ロールとロールセンター</a></li>
+<li><a href="#s7">スタビライザーとロール剛性配分</a></li>
+<li><a href="#s8">ステアリングの構造</a></li>
+<li><a href="#s9">定常円旋回とステア特性</a></li>
+<li><a href="#s10">EPS（電動パワーステアリング）</a></li>
+<li><a href="#s11">電子制御サスペンションと後輪操舵</a></li>
+<li><a href="#s12">計算ツール：段差を越えたときの揺れ方</a></li>
+</ol></nav>
+
+<!-- ================= 1 ================= -->
+<h2 id="s1">1. サスペンションとステアリングの役割</h2>
+<p>タイヤが路面に出せる力は、接地荷重 F<sub>z</sub> にほぼ比例します（<a href="../vehicle-dynamics/note.html#s6">摩擦円</a>）。サスペンションの最大の仕事は、<b>凹凸があってもタイヤを路面に押し付け続ける</b>ことと、<b>車体（乗員）に揺れを伝えにくくする</b>ことです。この 2 つはしばしば両立しません。</p>
+<div class="tbl"><table>
+<tr><th>求められる性能</th><th>内容</th><th>主に効く部品</th></tr>
+<tr><td>乗り心地</td><td>路面の凹凸を車体に伝えにくくする</td><td>柔らかいばね、適度なダンパー、ブッシュ（ゴムの継ぎ手）</td></tr>
+<tr><td>接地性（ロードホールディング）</td><td>タイヤの荷重変動を小さくし、跳ねさせない</td><td>ダンパー、軽いばね下（車輪側の部品）</td></tr>
+<tr><td>操縦安定性</td><td>ロールを抑え、曲がり方を素直にする</td><td>スタビライザー、アライメント、ロール剛性配分</td></tr>
+<tr><td>操舵性</td><td>ハンドルの動きを正確に前輪の向きに変え、路面の情報を手に返す</td><td>ステアリングギヤ、EPS</td></tr>
+</table></div>
+<p>車の質量は 2 つに分けて考えます。サスペンションのばねに支えられている<b>ばね上</b>（車体・乗員・エンジン）と、ばねの下の<b>ばね下</b>（タイヤ・ホイール・ブレーキ・アームの一部）です。ばね下が軽いほど、凹凸に素早く追従できます。</p>
+
+<!-- ================= 2 ================= -->
+<h2 id="s2">2. サスペンションの形式</h2>
+<figure>
+<svg viewBox="0 0 860 280" width="860">
+<!-- strut -->
+<rect x="140" y="60" width="56" height="160" rx="26" class="f1" style="opacity:.15"/>
+<path d="M30,200 L120,205" class="s" style="stroke-width:5"/><circle cx="30" cy="200" r="6" class="f2"/>
+<path d="M124,200 L150,40" class="s" style="stroke-width:7;stroke:var(--acc2)"/>
+<path d="M140,70 l26,8 -26,8 26,8 -26,8 26,8 -26,8 26,8" class="s"/>
+<rect x="120" y="30" width="60" height="12" class="f2"/>
+<text x="120" y="250" text-anchor="middle">ストラット</text><text x="120" y="270" text-anchor="middle" font-size="12">下のアーム 1 本＋柱（ストラット）</text>
+<text x="20" y="230" font-size="12">ロアアーム</text><text x="160" y="125" font-size="12">ばね＋ダンパー</text>
+<!-- double wishbone -->
+<rect x="420" y="60" width="56" height="160" rx="26" class="f1" style="opacity:.15"/>
+<path d="M310,200 L405,205" class="s" style="stroke-width:5"/><circle cx="310" cy="200" r="6" class="f2"/>
+<path d="M330,95 L400,100" class="s" style="stroke-width:5"/><circle cx="330" cy="95" r="6" class="f2"/>
+<path d="M405,205 L400,100" class="s" style="stroke-width:7;stroke:var(--acc2)"/>
+<path d="M350,198 L345,60" class="s" style="stroke-dasharray:4 3"/>
+<text x="400" y="250" text-anchor="middle">ダブルウィッシュボーン</text><text x="400" y="270" text-anchor="middle" font-size="12">上下 2 本のアーム（上を短く）</text>
+<text x="300" y="85" font-size="12">アッパーアーム</text><text x="290" y="230" font-size="12">ロアアーム</text><text x="410" y="155" font-size="12">ナックル</text>
+<!-- torsion beam (top view) -->
+<rect x="590" y="70" width="34" height="70" rx="8" class="f1" style="opacity:.3"/><rect x="800" y="70" width="34" height="70" rx="8" class="f1" style="opacity:.3"/>
+<path d="M607,105 L640,190 M817,105 L784,190" class="s" style="stroke-width:5"/>
+<path d="M630,165 H794" class="s" style="stroke-width:7;stroke:var(--acc2)"/>
+<circle cx="640" cy="190" r="6" class="f2"/><circle cx="784" cy="190" r="6" class="f2"/>
+<text x="712" y="155" text-anchor="middle" font-size="12">ねじれるビーム</text><text x="712" y="210" text-anchor="middle" font-size="12">車体への取り付け点</text>
+<text x="712" y="250" text-anchor="middle">トーションビーム（上から見た図）</text><text x="712" y="270" text-anchor="middle" font-size="12">左右の腕をビームでつなぐ（後輪用）</text>
+</svg>
+<figcaption>図1　代表的なサスペンション形式（左 2 つは前から見た右前輪）</figcaption>
+</figure>
+<div class="tbl"><table>
+<tr><th>形式</th><th>しくみ</th><th>長所</th><th>短所</th><th>主な用途</th></tr>
+<tr><td><b>ストラット</b>（マクファーソン）</td><td>ロアアーム 1 本と、ダンパーを兼ねた柱で車輪を支える</td><td>部品が少なく軽い・安い。エンジンルームが広くとれる</td><td>縮んだときのキャンバー（車輪の傾き）変化を大きくできず、旋回中のロールで外輪が外へ傾きやすい。設計の自由度が低い</td><td>小型〜中型車の前輪（最も多い）</td></tr>
+<tr><td><b>ダブルウィッシュボーン</b></td><td>上下 2 本の A 字形アームで車輪を支える</td><td>アームの長さと角度で、動いたときのキャンバー変化を自由に設計できる</td><td>部品が多く、場所をとる</td><td>スポーツカー、高級車、SUV</td></tr>
+<tr><td><b>マルチリンク</b></td><td>3〜5 本のリンク（棒）で車輪の動きを決める</td><td>前後方向の柔らかさと横方向の固さを両立できる</td><td>高価。調整が難しい</td><td>中型以上の後輪</td></tr>
+<tr><td><b>トーションビーム</b></td><td>左右のトレーリングアームを、ねじれる梁（ビーム）でつなぐ</td><td>安い・軽い・荷室を広くとれる。ビーム自体がスタビライザーの働きをする</td><td>左右が完全には独立しない。乗り心地の調整に限界</td><td>FF の小型車の後輪</td></tr>
+</table></div>
+<p>左右の車輪が別々に動ける形式を<b>独立懸架</b>、1 本の軸でつながっている形式を<b>車軸懸架</b>（リジッドアクスル：トラックや本格オフロード車）と呼びます。トーションビームはその中間です。</p>
+
+<!-- ================= 3 ================= -->
+<h2 id="s3">3. ばねとダンパー</h2>
+<h3>ばね（スプリング）</h3>
+<div class="eq">F = k · x <span class="c">k：ばね定数 [N/m]、x：縮んだ量 [m]</span></div>
+<p>乗用車のコイルばねは k ≈ 20〜40 kN/m 程度です。ただし、ばねはアームの途中に付いていることが多いので、<b>車輪の位置で見た固さ</b>（ホイールレート）は、てこ比の 2 乗で小さくなります。</p>
+<div class="eq">k<sub>w</sub> = k · (a / b)<sup>2</sup> <span class="c">a：アームの支点からばねまで、b：支点から車輪まで</span></div>
+<div class="ex"><b class="t">例</b>　ばね 40 kN/m がアームの 80% の位置に付いていれば、k<sub>w</sub> = 40 × 0.8² = <b>25.6 kN/m</b>。てこ比が 1 割変わるだけで、固さは約 2 割変わります。</div>
+<h3>ダンパー（ショックアブソーバー）</h3>
+<p>ばねだけでは、一度揺れるといつまでも揺れ続けます。ダンパーは、油が小さな穴（オリフィス）を通るときの抵抗で、<b>動く速さに比例した力</b>を出し、揺れのエネルギーを熱に変えて消します。</p>
+<div class="eq">F = c · v <span class="c">c：減衰係数 [N·s/m]、v：伸び縮みの速さ [m/s]</span></div>
+<p>実際のダンパーは、縮むとき（バウンド）より伸びるとき（リバウンド）の力を 2〜3 倍強くしてあります。段差で突き上げを小さくし、その後の揺り戻しを強く止めるためです。</p>
+<h3>減衰比</h3>
+<p>揺れがどれだけ早く収まるかは、減衰係数 c だけでなく、ばねと質量との兼ね合いで決まります。これを表すのが<b>減衰比 ζ（ゼータ）</b>です。</p>
+<div class="eq">ζ = c / (2 √(k m)) <span class="c">ζ = 1 で、揺れ返さずに最短で戻る（臨界減衰）</span></div>
+<div class="tbl"><table>
+<tr><th>減衰比 ζ</th><th>揺れ方</th><th>乗り味</th></tr>
+<tr><td>0.1〜0.2</td><td>何度も揺れ返す</td><td>ふわふわ、船酔いしやすい</td></tr>
+<tr><td><b>0.25〜0.4</b></td><td>1〜2 回で収まる</td><td>一般的な乗用車</td></tr>
+<tr><td>0.5〜0.7</td><td>ほぼ 1 回で収まる</td><td>スポーティ、細かい凹凸でゴツゴツ</td></tr>
+</table></div>
+
+<!-- ================= 4 ================= -->
+<h2 id="s4">4. 乗り心地の振動モデル</h2>
+<p>車輪 1 つ分を取り出し、ばね上とばね下を 2 つの重りで表したのが<b>1/4 車両モデル</b>（2 自由度モデル）です。乗り心地の設計の基本になります。</p>
+<figure>
+<svg viewBox="0 0 520 330" width="520">
+<rect x="160" y="20" width="200" height="60" rx="6" class="f1"/><text x="260" y="48" text-anchor="middle">ばね上 m<tspan baseline-shift="sub" font-size="10">s</tspan>（車体の 1/4）</text><text x="260" y="68" text-anchor="middle" font-size="12">変位 z<tspan baseline-shift="sub" font-size="10">s</tspan></text>
+<path d="M210,80 v10 l20,8 -40,8 40,8 -40,8 40,8 -40,8 20,8 v10" class="s"/><text x="150" y="130" font-size="13" text-anchor="end">ばね k<tspan baseline-shift="sub" font-size="10">s</tspan></text>
+<path d="M310,80 v25 M295,105 h30 v40 h-30 z M310,125 v35" class="s"/><rect x="298" y="118" width="24" height="6" style="fill:var(--fg)"/><text x="335" y="130" font-size="13">ダンパー c<tspan baseline-shift="sub" font-size="10">s</tspan></text>
+<rect x="190" y="160" width="140" height="50" rx="6" class="f2"/><text x="260" y="185" text-anchor="middle">ばね下 m<tspan baseline-shift="sub" font-size="10">u</tspan></text><text x="260" y="202" text-anchor="middle" font-size="12">変位 z<tspan baseline-shift="sub" font-size="10">u</tspan></text>
+<path d="M260,210 v10 l15,6 -30,6 30,6 -30,6 30,6 -30,6 15,6 v10" class="s"/><text x="290" y="248" font-size="13">タイヤ k<tspan baseline-shift="sub" font-size="10">t</tspan></text>
+<path d="M60,290 C140,290 170,262 220,262 C270,262 300,290 460,290" class="s" style="stroke:var(--acc3);stroke-width:3"/><text x="70" y="315" font-size="13">路面 z<tspan baseline-shift="sub" font-size="10">r</tspan>（段差）</text>
+</svg>
+<figcaption>図2　1/4 車両モデル。ばね上とばね下の 2 つの重りを、サスペンションとタイヤのばねでつなぐ</figcaption>
+</figure>
+<div class="eq">m<sub>s</sub> z̈<sub>s</sub> = k<sub>s</sub>(z<sub>u</sub> − z<sub>s</sub>) + c<sub>s</sub>(ż<sub>u</sub> − ż<sub>s</sub>)</div>
+<div class="eq">m<sub>u</sub> z̈<sub>u</sub> = −k<sub>s</sub>(z<sub>u</sub> − z<sub>s</sub>) − c<sub>s</sub>(ż<sub>u</sub> − ż<sub>s</sub>) + k<sub>t</sub>(z<sub>r</sub> − z<sub>u</sub>)</div>
+<p>この系には揺れやすい周波数（固有振動数）が 2 つあります。</p>
+<div class="eq">f<sub>s</sub> ≈ (1/2π) √( k<sub>s</sub>k<sub>t</sub>/(k<sub>s</sub>+k<sub>t</sub>) / m<sub>s</sub> )　，　f<sub>u</sub> ≈ (1/2π) √( (k<sub>s</sub>+k<sub>t</sub>) / m<sub>u</sub> )</div>
+<div class="ex"><b class="t">例</b>　m<sub>s</sub> = 325 kg、m<sub>u</sub> = 40 kg、k<sub>s</sub> = 25 kN/m、k<sub>t</sub> = 200 kN/m → ばね上 <b>f<sub>s</sub> = 1.3 Hz</b>（車体がゆっくり上下する。人が歩く周期に近く心地よい）、ばね下 <b>f<sub>u</sub> = 12 Hz</b>（タイヤがバタつく「ばね下共振」）。c<sub>s</sub> = 2,000 N·s/m なら ζ = 0.35。</div>
+<p>下のグラフは、路面の上下動が何倍になって車体に伝わるか（<b>伝達率</b> |z<sub>s</sub>/z<sub>r</sub>|）です。<b>ダンパーを強くすると 1.3 Hz の大きな揺れは減るが、それより高い周波数（細かい凹凸）はかえって伝わりやすくなる</b>ことが分かります。これが乗り心地設計の基本的なジレンマです。</p>
+<div class="calc">
+<div><label>ばね上質量 m<sub>s</sub> [kg]</label><input id="fMs" type="number" value="325"></div>
+<div><label>ばね下質量 m<sub>u</sub> [kg]</label><input id="fMu" type="number" value="40"></div>
+<div><label>ばね k<sub>s</sub> [N/m]（車輪位置）</label><input id="fKs" type="number" step="1000" value="25000"></div>
+<div><label>ダンパー c<sub>s</sub> [N·s/m]</label><input id="fCs" type="number" step="100" value="2000"></div>
+<div><label>タイヤのばね k<sub>t</sub> [N/m]</label><input id="fKt" type="number" step="10000" value="200000"></div>
+</div>
+<div class="kpi" id="fKpi"></div>
+<div class="chart"><h4>車体への伝達率 |z<sub>s</sub>/z<sub>r</sub>|（周波数は対数目盛）</h4><canvas id="cF" height="300"></canvas><div class="tip"></div>
+<div class="legend" id="fLegend"></div></div>
+
+<!-- ================= 5 ================= -->
+<h2 id="s5">5. アライメント</h2>
+<p>車輪の取り付け角度をまとめて<b>ホイールアライメント</b>と呼びます。わずか 1° 前後の違いで、直進性・タイヤの減り方・曲がりやすさが変わります。</p>
+<figure>
+<svg viewBox="0 0 860 250" width="860">
+<!-- camber -->
+<line x1="40" y1="200" x2="240" y2="200" class="s"/>
+<g transform="rotate(-6 140 200)"><rect x="118" y="70" width="44" height="130" rx="10" class="f1"/></g>
+<line x1="140" y1="60" x2="140" y2="200" class="s" style="stroke-dasharray:4 3"/>
+<text x="140" y="230" text-anchor="middle">キャンバー（前から見る）</text><text x="140" y="248" text-anchor="middle" font-size="12">上が内側に倒れる＝ネガティブ</text>
+<!-- toe -->
+<rect x="330" y="60" width="26" height="70" rx="6" class="f1" transform="rotate(4 343 95)"/><rect x="450" y="60" width="26" height="70" rx="6" class="f1" transform="rotate(-4 463 95)"/>
+<rect x="330" y="150" width="26" height="60" rx="6" class="f1" style="opacity:.12"/><rect x="450" y="150" width="26" height="60" rx="6" class="f1" style="opacity:.12"/>
+<path d="M403,50 v-25" class="s"/><text x="410" y="30" font-size="12">進行方向</text>
+<text x="403" y="230" text-anchor="middle">トー（上から見る）</text><text x="403" y="248" text-anchor="middle" font-size="12">前が内側を向く＝トーイン</text>
+<!-- caster -->
+<line x1="580" y1="200" x2="800" y2="200" class="s"/>
+<circle cx="690" cy="140" r="60" class="f1"/>
+<line x1="660" y1="40" x2="707" y2="210" class="s" style="stroke:var(--acc2);stroke-width:3"/>
+<line x1="690" y1="40" x2="690" y2="200" class="s" style="stroke-dasharray:4 3"/>
+<path d="M690,205 h17" class="s" style="stroke:var(--acc3);stroke-width:3"/><text x="745" y="190" font-size="12" style="fill:var(--acc3)">トレール</text>
+<path d="M600,140 h-20" class="s"/><text x="572" y="135" font-size="12" text-anchor="end">前</text>
+<text x="690" y="230" text-anchor="middle">キャスター（横から見る）</text><text x="690" y="248" text-anchor="middle" font-size="12">操舵軸が後ろに傾く</text>
+</svg>
+<figcaption>図3　キャンバー・トー・キャスター（角度は誇張）</figcaption>
+</figure>
+<div class="tbl"><table>
+<tr><th>名称</th><th>定義</th><th>典型値</th><th>効果</th></tr>
+<tr><td><b>キャンバー</b></td><td>前から見た車輪の傾き。上が内側に倒れるのがネガティブ</td><td>−0.5〜−1.5°</td><td>旋回中、車体のロールで車輪が外へ倒れるのを打ち消し、接地面を確保する。付けすぎると内減り</td></tr>
+<tr><td><b>トー</b></td><td>上から見た左右の車輪の向き。前が閉じるのがトーイン</td><td>0〜数 mm のトーイン</td><td>直進安定性。トーアウトは曲がり始めが鋭いが落ち着かない。ずれると片減り</td></tr>
+<tr><td><b>キャスター</b></td><td>横から見た操舵軸（キングピン軸）の後ろへの傾き</td><td>3〜7°</td><td>接地点が操舵軸の後ろに来る（トレール）。台車の車輪と同じで、ハンドルがまっすぐに戻ろうとする（直進性・セルフアライニング）</td></tr>
+<tr><td><b>キングピン角</b></td><td>前から見た操舵軸の内側への傾き</td><td>10〜15°</td><td>ハンドルを切ると車体がわずかに持ち上がり、その重さで中立に戻ろうとする。路面からの衝撃を小さくする</td></tr>
+</table></div>
+<p>ハンドルが中立に戻ろうとする力（<b>セルフアライニングトルク</b>）は、横力 F<sub>y</sub> × トレール（キャスタートレール＋タイヤ自身のニューマチックトレール）で決まります。10 章の EPS は、この力を手応えとしてドライバーに返しています。</p>
+
+<!-- ================= 6 ================= -->
+<h2 id="s6">6. ロールとロールセンター</h2>
+<p>旋回中、重心には外向きの慣性力 m·a<sub>y</sub> がかかります。車体は<b>ロール軸</b>（前後のロールセンターを結んだ線）のまわりに外側へ傾きます。</p>
+<figure>
+<svg viewBox="0 0 640 300" width="640">
+<line x1="60" y1="260" x2="580" y2="260" class="s"/>
+<rect x="150" y="200" width="44" height="60" rx="8" class="f1"/><rect x="446" y="200" width="44" height="60" rx="8" class="f1"/>
+<g transform="rotate(5 320 190)"><rect x="160" y="80" width="320" height="110" rx="20" class="f2"/></g>
+<circle cx="320" cy="135" r="7" style="fill:var(--fg)"/><text x="332" y="125" font-size="13">重心 G</text>
+<circle cx="320" cy="215" r="6" style="fill:var(--acc3)"/><text x="332" y="225" font-size="13" style="fill:var(--acc3)">ロールセンター</text>
+<path d="M320,135 h120" class="s" style="stroke:var(--acc2);stroke-width:3"/><path d="M440,135 l-10,-6 v12 z" style="fill:var(--acc2)"/><text x="400" y="122" font-size="13" style="fill:var(--acc2)">m·a<tspan baseline-shift="sub" font-size="10">y</tspan></text>
+<path d="M300,140 v70" class="s" style="stroke-dasharray:4 3"/><text x="240" y="180" font-size="13">h′</text>
+<text x="472" y="285" font-size="12" text-anchor="middle">外輪（荷重が増える）</text><text x="172" y="285" font-size="12" text-anchor="middle">内輪</text>
+<text x="80" y="40" font-size="13">← 旋回の中心（左カーブ）</text>
+</svg>
+<figcaption>図4　後ろから見た旋回中の車。車体は外へ傾き、外輪の荷重が増える</figcaption>
+</figure>
+<div class="eq">φ = m a<sub>y</sub> h′ / (K<sub>φ</sub> − m g h′) <span class="c">φ：ロール角、h′：重心とロール軸の高さの差、K<sub>φ</sub>：ロール剛性（前後の合計）[N·m/rad]</span></div>
+<div class="ex"><b class="t">例</b>　m = 1,300 kg、h′ = 0.48 m、K<sub>φ</sub> = 80,000 N·m/rad、0.5 G の旋回（a<sub>y</sub> = 4.9 m/s²）→ φ = 1,300 × 4.9 × 0.48 / (80,000 − 1,300 × 9.81 × 0.48) = <b>0.041 rad（2.4°）</b>。乗用車では 0.5 G で 2〜3° 程度が普通です。</div>
+<h3>左右の荷重移動</h3>
+<p>外輪に移る荷重は、前後それぞれで 2 つの経路を通ります。</p>
+<div class="eq">ΔF<sub>z,前</sub> = (m a<sub>y</sub> / t) · ( s<sub>f</sub> · h′ + (l<sub>r</sub>/L) · h<sub>rf</sub> ) <span class="c">t：トレッド、s<sub>f</sub>：前輪側のロール剛性の割合、h<sub>rf</sub>：前のロールセンター高さ</span></div>
+<ul>
+<li><b>ばね経由</b>（s<sub>f</sub>·h′ の項）：車体が傾き、前後のばね・スタビライザーがロール剛性の比率で荷重を受け持つ。</li>
+<li><b>アーム経由</b>（h<sub>rf</sub> の項）：ロールセンターの高さの分は、車体を傾けずにアームを通って直接伝わる。ロールセンターが高いとロールは小さいが、ジャッキアップ（車体が持ち上がる）が起きやすい。</li>
+</ul>
+<p>重要なのは、<b>前後どちらにどれだけ荷重移動させるかを、ロール剛性の配分 s<sub>f</sub> で選べる</b>ことです。次章でその効果を見ます。</p>
+
+<!-- ================= 7 ================= -->
+<h2 id="s7">7. スタビライザーとロール剛性配分</h2>
+<p><b>スタビライザー</b>（アンチロールバー）は、左右の車輪をつなぐ U 字形のねじり棒です。左右が同じ向きに動く（段差を両輪で越える）ときはねじれないので乗り心地をほとんど悪くせず、左右が逆に動く（ロール）ときだけねじれて抵抗します。</p>
+<h3>タイヤの荷重感度</h3>
+<p>タイヤのコーナリングパワー（スリップ角あたりの横力）C<sub>α</sub> は荷重とともに増えますが、<b>比例よりも伸びが鈍い</b>（荷重感度）性質があります。このため、左右の荷重差が大きいほど、その車軸の左右合計の C<sub>α</sub> は<b>減ります</b>。</p>
+<div class="eq">C<sub>α</sub>(F<sub>z</sub>) = a F<sub>z</sub> − b F<sub>z</sub><sup>2</sup>　→　C<sub>α</sub>(F<sub>z0</sub> + ΔF) + C<sub>α</sub>(F<sub>z0</sub> − ΔF) = 2 C<sub>α</sub>(F<sub>z0</sub>) − 2 b ΔF<sup>2</sup></div>
+<p>つまり、<b>前のロール剛性を高く（前のスタビライザーを太く）すると、前輪の荷重移動が増えて前のグリップが落ち、アンダーステアが強くなります</b>。後ろを固くすれば逆にオーバーステア寄りになります。これはサスペンションのセッティングで曲がり方を調整する、最も基本的な方法です。</p>
+<p>下の計算ツールで、ロール剛性配分を変えたときのスタビリティファクター K（<a href="../brake-chassis/note.html#s10">ESC の章</a>で使った値。正なら弱アンダーステア）の変化を確かめられます。</p>
+<div class="calc">
+<div><label>横加速度 a<sub>y</sub> [G]</label><input id="rAy" type="number" step="0.05" value="0.5"></div>
+<div><label>前輪側のロール剛性の割合 s<sub>f</sub></label><input id="rSf" type="number" step="0.05" value="0.6"></div>
+<div><label>ロール剛性 K<sub>φ</sub>（前後合計）[N·m/rad]</label><input id="rKp" type="number" step="5000" value="80000"></div>
+<div><label>前輪荷重の割合 l<sub>r</sub>/L</label><input id="rWf" type="number" step="0.01" value="0.60"></div>
+<div><label>重心高さ h [m]</label><input id="rH" type="number" step="0.01" value="0.55"></div>
+<div><label>ロールセンター高さ 前／後 [m]</label><input id="rRc" value="0.05,0.10"></div>
+</div>
+<div class="kpi" id="rKpi"></div>
+<div class="chart"><h4>ロール剛性配分とスタビリティファクター K（a<sub>y</sub> は上の値）</h4><canvas id="cR" height="280"></canvas><div class="tip"></div>
+<div class="legend"><span><i style="border-top:2px solid var(--acc)"></i>K（荷重感度を考慮）</span><span><i style="border-top:2px dashed var(--muted)"></i>荷重移動がない場合の K</span><span><i style="border-top:1px solid var(--acc2)"></i>K = 0（ニュートラルステア）</span></div></div>
+<p class="note">モデルの仮定：m = 1,300 kg、L = 2.7 m、t = 1.5 m、1 輪のコーナリングパワー C<sub>α</sub> = 17 F<sub>z</sub> − 0.0015 F<sub>z</sub>² [N/rad]（F<sub>z</sub> は N）。ステアリングの変形やキャンバー変化は無視しています。</p>
+
+<!-- ================= 8 ================= -->
+<h2 id="s8">8. ステアリングの構造</h2>
+<figure>
+<svg viewBox="0 0 760 290" width="760">
+<circle cx="380" cy="50" r="34" class="s"/><text x="440" y="45" font-size="13">ハンドル</text>
+<path d="M380,84 L380,170" class="s" style="stroke-width:4"/><text x="390" y="125" font-size="13">ステアリングコラム（トルクセンサー・EPS モーター）</text>
+<circle cx="380" cy="185" r="12" class="f2"/><text x="398" y="208" font-size="13">ピニオン</text>
+<rect x="250" y="173" width="260" height="14" class="f1"/><text x="260" y="168" font-size="13">ラック（左右に動く）</text>
+<path d="M250,180 L170,200 M510,180 L590,200" class="s" style="stroke-width:3"/><text x="180" y="190" font-size="12">タイロッド</text>
+<g transform="rotate(14 150 230)"><rect x="135" y="190" width="30" height="80" rx="6" class="f3"/></g>
+<g transform="rotate(10 610 230)"><rect x="595" y="190" width="30" height="80" rx="6" class="f3"/></g>
+<path d="M150,230 L380,560" class="s" style="stroke-dasharray:3 4;stroke-width:1"/><path d="M610,230 L380,560" class="s" style="stroke-dasharray:3 4;stroke-width:1"/>
+<text x="100" y="285" font-size="12">内輪は大きく切れる</text><text x="560" y="285" font-size="12">外輪は小さく</text>
+</svg>
+<figcaption>図5　ラック＆ピニオン式ステアリング（上から見た図。点線の延長は後軸の延長線上で交わる＝アッカーマン配置）</figcaption>
+</figure>
+<p>ハンドルを回すとピニオン（小さな歯車）が回り、歯の付いた棒（ラック）が左右に動いて、タイロッドとナックルアームを介して前輪の向きを変えます。</p>
+<div class="eq">ステアリングギヤ比 i<sub>s</sub> = ハンドルの回転角 / 前輪の切れ角 <span class="c">乗用車で 14〜18 程度</span></div>
+<div class="ex"><b class="t">例</b>　ピニオン半径 8 mm、ナックルアーム長さ 120 mm → ハンドルを 1 rad 回すとラックは 8 mm 動き、前輪は 8/120 rad 切れる → i<sub>s</sub> = 120/8 = <b>15</b>。ハンドルを 1.5 回転（540°）回すと前輪は 36° 切れます。</div>
+<h3>アッカーマン配置</h3>
+<p>曲がるとき、内輪は外輪より小さい円を描きます。4 輪が横滑りせずに転がるには、すべての車輪の回転軸の延長が 1 点（旋回中心）で交わる必要があり、<b>内輪を外輪より大きく切る</b>必要があります。</p>
+<div class="eq">tan δ<sub>i</sub> = L / (R − t/2)　，　tan δ<sub>o</sub> = L / (R + t/2) <span class="c">R：後輪軸の中心が描く旋回半径</span></div>
+<div class="calc">
+<div><label>ホイールベース L [m]</label><input id="aL" type="number" step="0.05" value="2.70"></div>
+<div><label>トレッド t [m]</label><input id="aT" type="number" step="0.05" value="1.50"></div>
+<div><label>旋回半径 R [m]</label><input id="aR" type="number" step="0.5" value="5.5"></div>
+<div><label>ステアリングギヤ比 i<sub>s</sub></label><input id="aI" type="number" step="0.5" value="15"></div>
+</div>
+<div class="kpi" id="aKpi"></div>
+<p>実際の車は、高い横加速度ではタイヤのスリップ角があるので、完全なアッカーマンより内輪の切れ角を少し減らす（平行寄り）ことが多いです。</p>
+
+<!-- ================= 9 ================= -->
+<h2 id="s9">9. 定常円旋回とステア特性</h2>
+<p>一定の半径 R の円を、速度 V を少しずつ上げながら回る試験を<b>定常円旋回</b>と呼びます。線形 2 輪モデル（前輪 1 つ・後輪 1 つにまとめたモデル）では、必要な前輪の切れ角は</p>
+<div class="eq">δ = (L / R) · (1 + K V<sup>2</sup>)　，　K = m (l<sub>r</sub> C<sub>r</sub> − l<sub>f</sub> C<sub>f</sub>) / ( L<sup>2</sup> C<sub>f</sub> C<sub>r</sub> )</div>
+<div class="tbl"><table>
+<tr><th>K の符号</th><th>呼び方</th><th>速度を上げると</th><th>特徴</th></tr>
+<tr><td>K &gt; 0</td><td><b>アンダーステア</b>（US）</td><td>ハンドルを切り増す必要がある</td><td>安定。ほぼすべての市販車はこれ（弱アンダーステア）</td></tr>
+<tr><td>K = 0</td><td>ニュートラルステア</td><td>切れ角は L/R のまま</td><td>理論上の境界</td></tr>
+<tr><td>K &lt; 0</td><td><b>オーバーステア</b>（OS）</td><td>ハンドルを戻す必要がある</td><td>臨界速度 V<sub>c</sub> = √(−1/K) を超えると不安定（スピン）</td></tr>
+</table></div>
+<div class="eq">特性速度 V<sub>ch</sub> = √(1/K) <span class="c">US 車で、ハンドル操作に対するヨーレートの効きが最大になる速度</span></div>
+<div class="ex"><b class="t">例</b>　K = 5 × 10⁻⁴ s²/m² → V<sub>ch</sub> = 44.7 m/s（<b>161 km/h</b>）。100 km/h（27.8 m/s）では 1 + K V² = 1.39 で、低速より 39% 多くハンドルを切る必要があります。</div>
+<div class="chart"><h4>半径 50 m の円を回るのに必要なハンドル角（ギヤ比 15）</h4><canvas id="cK" height="300"></canvas><div class="tip"></div>
+<div class="legend" id="kLegend"></div></div>
+<p>実際の車は、横加速度が大きくなるとタイヤが限界に近づき、多くの車で K が大きくなります（限界でアンダーステアが強まる）。7 章のロール剛性配分は、この「限界付近の曲がり方」を調整する手段です。</p>
+
+<!-- ================= 10 ================= -->
+<h2 id="s10">10. EPS（電動パワーステアリング）</h2>
+<p>止まったまま（据え切り）ハンドルを切ると、タイヤが路面でねじれるため、ラックに 7,000 N 程度の力が必要です。ピニオン半径 8 mm なら 56 N·m で、腕の力（数 N·m）では到底回せません。<b>EPS</b> は、ドライバーのトルクをセンサーで測り、足りない分を電動モーターで補います。</p>
+<div class="tbl"><table>
+<tr><th>方式</th><th>モーターの位置</th><th>特徴</th></tr>
+<tr><td>コラム式</td><td>ハンドルの軸（車室内）</td><td>安い・小型車向け。モーターの振動や音が手に伝わりやすい</td></tr>
+<tr><td>ピニオン式</td><td>ピニオンの近く</td><td>中型車向け</td></tr>
+<tr><td>ラック式（デュアルピニオン、ラック同軸）</td><td>ラックに直接</td><td>大きな力を出せる。大型車・高級車向け。モーターはエンジンルームの熱に耐える必要がある</td></tr>
+</table></div>
+<p>かつては油圧ポンプをエンジンで回す油圧パワステが主流でしたが、EPS は<b>切っているときだけ電力を使う</b>ので燃費が良く、ソフトウェアで手応えを自由に作れるため、現在の乗用車はほぼすべて EPS です。</p>
+<h3>アシスト制御</h3>
+<div class="eq">T<sub>pinion</sub> = T<sub>d</sub> + T<sub>a</sub>　，　T<sub>a</sub> = G(V) · max(0, T<sub>d</sub> − T<sub>0</sub>) <span class="c">T<sub>d</sub>：ドライバーのトルク、T<sub>a</sub>：アシストトルク、T<sub>0</sub>：不感帯</span></div>
+<p>アシストの倍率 G(V) は<b>車速が高いほど小さく</b>します。据え切りでは軽く、高速では手応えを重くして、ふらつかないようにするためです（車速感応型）。</p>
+<div class="chart"><h4>アシスト特性（ドライバーのトルクとアシストトルク）</h4><canvas id="cE" height="280"></canvas><div class="tip"></div>
+<div class="legend"><span><i style="border-top:2px solid var(--acc)"></i>0 km/h（据え切り）</span><span><i style="border-top:2px dashed var(--acc2)"></i>40 km/h</span><span><i style="border-top:2px dotted var(--acc3)"></i>100 km/h</span></div></div>
+<div class="tbl num"><table>
+<tr><th>場面</th><th>ラック力</th><th>ピニオンに必要なトルク</th><th>ドライバー</th><th>モーター（アシスト）</th></tr>
+<tr><td>据え切り（0 km/h）</td><td>7,000 N</td><td>56 N·m</td><td>2.9 N·m</td><td>53 N·m</td></tr>
+<tr><td>交差点（20 km/h、0.08 G）</td><td>570 N</td><td>4.6 N·m</td><td>0.6 N·m</td><td>4.0 N·m</td></tr>
+<tr><td>高速道路のカーブ（100 km/h、0.3 G）</td><td>720 N</td><td>5.8 N·m</td><td>1.3 N·m</td><td>4.5 N·m</td></tr>
+</table></div>
+<p class="note">ラック力は、低速ではタイヤのねじれ、走行中はセルフアライニングトルク（横力 × トレール 4 cm ÷ ナックルアーム 12 cm）で計算した目安です。G(V) = 20 / (1 + V/30)（V は km/h）、T<sub>0</sub> = 0.3 N·m。</p>
+<h3>アシスト以外の制御</h3>
+<ul>
+<li><b>戻り制御</b>：低速ではセルフアライニングトルクが小さく、ハンドルが戻りにくいので、モーターで中立へ戻す。</li>
+<li><b>ダンピング制御</b>：高速でハンドルが振れすぎないよう、操舵速度に応じた抵抗を加える。</li>
+<li><b>運転支援の実行役</b>：車線維持支援（LKA）、自動駐車では、EPS がカメラの情報に基づいて自動でハンドルを動かす。ESC が「ブレーキの実行役」なら、EPS は「ハンドルの実行役」です。</li>
+</ul>
+
+<!-- ================= 11 ================= -->
+<h2 id="s11">11. 電子制御サスペンションと後輪操舵</h2>
+<div class="tbl"><table>
+<tr><th>技術</th><th>しくみ</th><th>効果</th></tr>
+<tr><td><b>可変減衰ダンパー</b>（セミアクティブ）</td><td>電磁弁や磁性流体（磁場で粘りが変わる油）で、減衰力を数ミリ秒ごとに変える</td><td>4 章のジレンマを緩和。揺れ始めは柔らかく、揺れ返しは固く（スカイフック制御：車体を空から吊るしたように揺れを止める考え方）</td></tr>
+<tr><td><b>エアサスペンション</b></td><td>コイルばねの代わりに空気ばね。空気量で車高と固さを変える</td><td>荷物の重さによらず車高を一定に。高速で車高を下げて空気抵抗を減らす</td></tr>
+<tr><td><b>アクティブサスペンション</b></td><td>油圧や電動のアクチュエーターで、車輪ごとに力を加える</td><td>ロールやピッチをほぼゼロにできる。カメラで前方の凹凸を見て先回りする方式もある。消費電力とコストが課題</td></tr>
+<tr><td><b>アクティブスタビライザー</b></td><td>スタビライザーの中央をモーターでねじる</td><td>直進では左右を切り離して乗り心地を確保、旋回ではロールを抑える</td></tr>
+<tr><td><b>後輪操舵</b>（4WS）</td><td>後輪をモーターで数度切る</td><td>低速では逆位相（前と逆向き）で小回り、高速では同位相で車線変更が安定する</td></tr>
+<tr><td><b>ステアバイワイヤ</b></td><td>ハンドルと前輪の機械的なつながりをなくし、電気信号で操舵する</td><td>ギヤ比を車速で自由に変えられる。ハンドルの位置や形の自由度が増す。故障に備えた二重化（冗長化）が必須</td></tr>
+</table></div>
+<p>これらの制御も、ABS・ESC と同じく<b>プラントモデル（車両・サスペンション・タイヤのモデル）を使った MBD（モデルベース開発）</b>で設計されます。12 章の 1/4 車両モデルは、可変減衰ダンパーの制御設計で最初に使うモデルです。</p>
+
+<!-- ================= 12 ================= -->
+<h2 id="s12">12. 計算ツール：段差を越えたときの揺れ方</h2>
+<p>4 章の 1/4 車両モデルで、スピードバンプ（半波の正弦形の段差）を一定速度で越えたときの動きを Δt = 0.2 ms で数値計算します。タイヤは路面を引っ張れない（浮き上がる）ことも含みます。値を変えるとすぐに再計算されます。</p>
+<div class="calc">
+<div><label>車速 [km/h]</label><input id="qV" type="number" value="30"></div>
+<div><label>段差の高さ [mm]</label><input id="qH" type="number" value="50"></div>
+<div><label>段差の長さ [m]</label><input id="qL" type="number" step="0.1" value="2.0"></div>
+<div><label>ばね上質量 m<sub>s</sub> [kg]</label><input id="qMs" type="number" value="325"></div>
+<div><label>ばね下質量 m<sub>u</sub> [kg]</label><input id="qMu" type="number" value="40"></div>
+<div><label>ばね k<sub>s</sub> [N/m]</label><input id="qKs" type="number" step="1000" value="25000"></div>
+<div><label>ダンパー c<sub>s</sub> [N·s/m]</label><input id="qCs" type="number" step="100" value="2000"></div>
+<div><label>タイヤのばね k<sub>t</sub> [N/m]</label><input id="qKt" type="number" step="10000" value="200000"></div>
+</div>
+<div class="kpi" id="qKpi"></div>
+<div class="chart"><h4>上下の動き [mm]</h4><canvas id="cQz" height="280"></canvas><div class="tip"></div>
+<div class="legend"><span><i style="border-top:2px solid var(--acc)"></i>車体（ばね上）z<sub>s</sub></span><span><i style="border-top:2px dashed var(--acc2)"></i>車輪（ばね下）z<sub>u</sub></span><span><i style="border-top:2px dotted var(--acc3)"></i>路面 z<sub>r</sub></span></div></div>
+<div class="chart"><h4>タイヤの接地荷重（静止時 = 100%）</h4><canvas id="cQf" height="220"></canvas><div class="tip"></div>
+<div class="legend"><span><i style="border-top:2px solid var(--acc2)"></i>接地荷重</span><span><i style="height:10px;background:var(--band)"></i>タイヤが浮いている（グリップ 0）</span></div></div>
+<div class="chart"><h4>ダンパーの強さと「乗り心地・接地性」の関係（同じ段差・ほかの値は上と同じ）</h4><canvas id="cQs" height="280"></canvas><div class="tip"></div>
+<div class="legend"><span><i style="border-top:2px solid var(--acc)"></i>車体の最大加速度 [G]（小さいほど乗り心地が良い）</span><span><i style="border-top:2px dashed var(--acc2)"></i>車体が揺れ収まるまでの時間 [s]</span><span><i style="border-top:2px dotted var(--acc3)"></i>接地荷重の最小値 [÷100%]（大きいほど接地性が良い）</span></div></div>
+<p class="note">モデルの仮定：車輪 1 つ分、上下方向だけ。ダンパーは伸び縮みで同じ c<sub>s</sub>（実車は伸び側が強い）。揺れ収まるまでの時間は、段差を抜けてから車体の上下動が ±2 mm 以内に収まるまで。実車の値とは一致しませんが、<b>ばね・ダンパー・ばね下質量の違いによる傾向</b>を比べるのに使えます。</p>
+</div>
+
+<script>
+const $=id=>document.getElementById(id);
+const dark=matchMedia('(prefers-color-scheme: dark)');
+const css=n=>getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+const G=9.81;
+function prep(cv){const dpr=window.devicePixelRatio||1,w=cv.clientWidth,h=+cv.getAttribute('height');cv.width=w*dpr;cv.height=h*dpr;cv.style.height=h+'px';const c=cv.getContext('2d');c.setTransform(dpr,0,0,dpr,0,0);c.clearRect(0,0,w,h);c.font='12px "Yu Gothic UI",sans-serif';return {c,w,h};}
+const ticks=(lo,hi,n)=>{const st=Math.pow(10,Math.floor(Math.log10((hi-lo)/n)));const s=[1,2,2.5,5,10].map(m=>m*st).find(s=>(hi-lo)/s<=n)||st*10;const a=[];for(let x=Math.ceil(lo/s)*s;x<=hi+1e-9;x+=s)a.push(+x.toFixed(6));return a;};
+function frame(c,box,xr,yr,xl,yl,xt){
+  const {l,t,r,b}=box,X=xt?xt.X:x=>l+(x-xr[0])/(xr[1]-xr[0])*(r-l),Y=y=>b-(y-yr[0])/(yr[1]-yr[0])*(b-t);
+  c.strokeStyle=css('--grid');c.lineWidth=1;c.fillStyle=css('--muted');c.textAlign='right';c.textBaseline='middle';
+  ticks(yr[0],yr[1],5).forEach(y=>{c.beginPath();c.moveTo(l,Y(y));c.lineTo(r,Y(y));c.stroke();c.fillText(y,l-5,Y(y));});
+  c.textAlign='center';c.textBaseline='top';(xt?xt.ticks:ticks(xr[0],xr[1],7)).forEach(x=>{if(xt){c.beginPath();c.moveTo(X(x),t);c.lineTo(X(x),b);c.stroke();}c.fillText(x,X(x),b+5);});
+  c.strokeStyle=css('--muted');c.beginPath();c.moveTo(l,b);c.lineTo(r,b);c.stroke();
+  c.fillText(xl,(l+r)/2,b+20);c.save();c.translate(12,(t+b)/2);c.rotate(-Math.PI/2);c.fillText(yl,0,-6);c.restore();
+  return {X,Y};
+}
+function tip(cv,html,x,y){const t=cv.parentNode.querySelector('.tip');if(!html){t.style.display='none';return;}t.innerHTML=html;t.style.display='block';const pw=cv.parentNode.clientWidth;t.style.left=Math.max(4,Math.min(x+14,pw-t.offsetWidth-4))+'px';t.style.top=(y+10)+'px';}
+function line(c,pts,X,Y,col,w,dash){c.strokeStyle=col;c.lineWidth=w;c.lineJoin='round';c.setLineDash(dash||[]);c.beginPath();pts.forEach(([x,y],k)=>k?c.lineTo(X(x),Y(y)):c.moveTo(X(x),Y(y)));c.stroke();c.setLineDash([]);}
+function dot(c,x,y,col){c.fillStyle=col;c.strokeStyle=css('--bg');c.lineWidth=2;c.beginPath();c.arc(x,y,5,0,7);c.fill();c.stroke();}
+const num=id=>parseFloat($(id).value),nums=id=>$(id).value.split(',').map(Number);
+function hover(cv,box,xr,pick,draw){const snap=cv.getContext('2d').getImageData(0,0,cv.width,cv.height),c=cv.getContext('2d');
+  cv.onmousemove=e=>{const rc=cv.getBoundingClientRect(),mx=e.clientX-rc.left;if(mx<box.l||mx>box.r){c.putImageData(snap,0,0);tip(cv);return;}
+    c.putImageData(snap,0,0);c.strokeStyle=css('--muted');c.lineWidth=1;c.beginPath();c.moveTo(mx,box.t);c.lineTo(mx,box.b);c.stroke();tip(cv,draw(c,pick(mx)),mx,e.clientY-rc.top);};
+  cv.onmouseleave=()=>{c.putImageData(snap,0,0);tip(cv);};}
+
+// ================= 4章：伝達率 =================
+function trans(p,f){const w=2*Math.PI*f;
+  // [a11 a12; a21 a22] [zs; zu] = [0; kt zr]  （複素数）
+  const a11=[p.ks-w*w*p.ms,w*p.cs],a12=[-p.ks,-w*p.cs],a22=[p.ks+p.kt-w*w*p.mu,w*p.cs];
+  const mul=(a,b)=>[a[0]*b[0]-a[1]*b[1],a[0]*b[1]+a[1]*b[0]],det=[mul(a11,a22)[0]-mul(a12,a12)[0],mul(a11,a22)[1]-mul(a12,a12)[1]];
+  const zs=mul([-a12[0]*p.kt,-a12[1]*p.kt],[det[0],-det[1]]),d2=det[0]**2+det[1]**2;return Math.hypot(zs[0],zs[1])/d2;}
+function freqChart(){
+  const p={ms:num('fMs'),mu:num('fMu'),ks:num('fKs'),cs:num('fCs'),kt:num('fKt')};if(!(p.ms>0&&p.mu>0&&p.ks>0&&p.kt>0))return;
+  const fs=Math.sqrt(p.ks*p.kt/(p.ks+p.kt)/p.ms)/2/Math.PI,fu=Math.sqrt((p.ks+p.kt)/p.mu)/2/Math.PI,z=p.cs/(2*Math.sqrt(p.ks*p.ms));
+  $('fKpi').innerHTML=`<div><small>ばね上の固有振動数 f<sub>s</sub></small><b>${fs.toFixed(2)} Hz</b></div><div><small>ばね下の固有振動数 f<sub>u</sub></small><b>${fu.toFixed(1)} Hz</b></div><div><small>減衰比 ζ</small><b>${z.toFixed(2)}</b><small>${z<0.2?'ふわふわ':z<0.45?'一般的な乗用車':'固め'}</small></div><div><small>1.3 Hz 付近のピーク</small><b>${Math.max(...[...Array(60)].map((_,k)=>trans(p,0.5+k*0.05))).toFixed(2)} 倍</b></div>`;
+  const cv=$('cF'),{c,w,h}=prep(cv),box={l:46,t:12,r:w-12,b:h-42},lf=[Math.log10(0.5),Math.log10(25)],X=f=>box.l+(Math.log10(f)-lf[0])/(lf[1]-lf[0])*(box.r-box.l);
+  const cases=[{k:0.5,col:'--acc3',dash:[2,3],n:`c = ${p.cs*0.5} N·s/m（半分）`},{k:1,col:'--acc',dash:[],n:`c = ${p.cs} N·s/m（入力値）`},{k:2,col:'--acc2',dash:[8,4],n:`c = ${p.cs*2} N·s/m（2 倍）`}];
+  const fr=[];for(let k=0;k<=300;k++)fr.push(Math.pow(10,lf[0]+(lf[1]-lf[0])*k/300));
+  const data=cases.map(cs=>fr.map(f=>[f,trans({...p,cs:p.cs*cs.k},f)]));const ym=Math.min(6,Math.ceil(Math.max(...data.flat().map(a=>a[1]))*1.1));
+  const {Y}=frame(c,box,[0,1],[0,ym],'周波数 [Hz]','|z_s / z_r|',{X,ticks:[0.5,1,2,5,10,20]});
+  c.fillStyle=css('--band');c.fillRect(X(4),box.t,X(8)-X(4),box.b-box.t);c.fillStyle=css('--muted');c.textAlign='center';c.textBaseline='top';c.fillText('人が不快に感じやすい 4〜8 Hz',X(5.7),box.t+2);
+  data.forEach((d,k)=>line(c,d.map(([f,v])=>[f,Math.min(v,ym)]),X,Y,css(cases[k].col),2,cases[k].dash));
+  [[fs,'f_s'],[fu,'f_u']].forEach(([f,n])=>{if(f>0.5&&f<25){c.strokeStyle=css('--muted');c.setLineDash([3,3]);c.beginPath();c.moveTo(X(f),box.t+14);c.lineTo(X(f),box.b);c.stroke();c.setLineDash([]);c.fillStyle=css('--fg');c.fillText(`${n} = ${f.toFixed(f<3?2:1)} Hz`,X(f),box.t+18);}});
+  $('fLegend').innerHTML=cases.map(cs=>`<span><i style="border-top:2px ${cs.dash.length?(cs.dash[0]>4?'dashed':'dotted'):'solid'} var(${cs.col})"></i>${cs.n}</span>`).join('');
+  hover(cv,box,null,mx=>Math.pow(10,lf[0]+(mx-box.l)/(box.r-box.l)*(lf[1]-lf[0])),(c,f)=>{let html=`<b>${f.toFixed(2)} Hz</b>`;cases.forEach(cs=>{const v=trans({...p,cs:p.cs*cs.k},f);dot(c,X(f),Y(Math.min(v,ym)),css(cs.col));html+=`<br>${cs.n}：${v.toFixed(2)} 倍`;});return html;});
+}
+
+// ================= 7章：ロール剛性配分 =================
+const VM=1300,VL=2.7,VT=1.5;
+const Ca=Fz=>17*Fz-0.0015*Fz*Fz;
+function rollCalc(q){const lr=q.wf*VL,lf=VL-lr,ay=q.ay*G,hra=q.hrf+(q.hrr-q.hrf)*lf/VL,hp=q.h-hra,phi=VM*ay*hp/(q.Kp-VM*G*hp);
+  const dF=VM*ay/VT*(q.sf*hp+lr/VL*q.hrf),dR=VM*ay/VT*((1-q.sf)*hp+lf/VL*q.hrr),Ff=VM*G*lr/VL/2,Fr=VM*G*lf/VL/2;
+  const Cf=Ca(Ff+dF)+Ca(Ff-Math.min(dF,Ff)),Cr=Ca(Fr+dR)+Ca(Fr-Math.min(dR,Fr)),Cf0=2*Ca(Ff),Cr0=2*Ca(Fr);
+  const Kf=(c1,c2)=>(VM/VL/VL)*(lr*c2-lf*c1)/(c1*c2);return{phi,hp,dF,dR,Ff,Fr,Cf,Cr,Cf0,Cr0,K:Kf(Cf,Cr),K0:Kf(Cf0,Cr0),lift:dF>=Ff||dR>=Fr};}
+let lastK=4.87e-4;
+function rollChart(){
+  const [hrf,hrr]=nums('rRc'),q={ay:num('rAy'),sf:num('rSf'),Kp:num('rKp'),wf:num('rWf'),h:num('rH'),hrf,hrr};if(!(q.Kp>0))return;
+  const r=rollCalc(q);lastK=r.K;
+  const ten=k=>k>0?`アンダーステア（V<sub>ch</sub> = ${(Math.sqrt(1/k)*3.6).toFixed(0)} km/h）`:k<0?`<span class="warn">オーバーステア（臨界速度 ${(Math.sqrt(-1/k)*3.6).toFixed(0)} km/h）</span>`:'ニュートラル';
+  $('rKpi').innerHTML=`<div><small>ロール角 φ</small><b>${(r.phi*180/Math.PI).toFixed(2)}°</b><small>h′ = ${r.hp.toFixed(2)} m</small></div>
+<div><small>荷重移動（片側あたり）</small><b>前 ${r.dF.toFixed(0)} N</b><small>後 ${r.dR.toFixed(0)} N（静止時 前 ${r.Ff.toFixed(0)}／後 ${r.Fr.toFixed(0)} N）${r.lift?'　<span class="warn">内輪が浮く</span>':''}</small></div>
+<div><small>車軸のコーナリングパワー</small><b>前 ${(r.Cf/1000).toFixed(1)}k</b><small>後 ${(r.Cr/1000).toFixed(1)}k N/rad（荷重移動なし 前 ${(r.Cf0/1000).toFixed(1)}k／後 ${(r.Cr0/1000).toFixed(1)}k）</small></div>
+<div><small>スタビリティファクター K</small><b>${(r.K*1e4).toFixed(2)}×10⁻⁴</b><small>${ten(r.K)}</small></div>`;
+  const cv=$('cR'),{c,w,h}=prep(cv),box={l:56,t:12,r:w-12,b:h-42},pts=[];for(let sf=0.2;sf<=0.901;sf+=0.01)pts.push([sf,rollCalc({...q,sf}).K*1e4]);
+  const ys=pts.map(a=>a[1]).concat([r.K0*1e4,0]),yr=[Math.floor(Math.min(...ys)-0.5),Math.ceil(Math.max(...ys)+0.5)];
+  const {X,Y}=frame(c,box,[0.2,0.9],yr,'前輪側のロール剛性の割合 s_f','K [×10⁻⁴ s²/m²]');
+  line(c,[[0.2,0],[0.9,0]],X,Y,css('--acc2'),1);c.fillStyle=css('--acc2');c.textAlign='left';c.textBaseline='bottom';c.fillText('↑ アンダーステア／↓ オーバーステア',X(0.21),Y(0)-3);
+  line(c,[[0.2,r.K0*1e4],[0.9,r.K0*1e4]],X,Y,css('--muted'),1.5,[6,4]);line(c,pts,X,Y,css('--acc'),2.2);dot(c,X(q.sf),Y(r.K*1e4),css('--acc'));
+  hover(cv,box,null,mx=>Math.max(0.2,Math.min(0.9,0.2+(mx-box.l)/(box.r-box.l)*0.7)),(c,sf)=>{const k=rollCalc({...q,sf});dot(c,X(sf),Y(k.K*1e4),css('--acc'));return `<b>s<sub>f</sub> = ${sf.toFixed(2)}</b><br>K = ${(k.K*1e4).toFixed(2)}×10⁻⁴<br>荷重移動 前 ${k.dF.toFixed(0)}／後 ${k.dR.toFixed(0)} N`;});
+  ksChart();
+}
+
+// ================= 8章：アッカーマン =================
+function acker(){const L=num('aL'),t=num('aT'),R=num('aR'),i=num('aI');if(!(R>t/2))return;
+  const di=Math.atan(L/(R-t/2)),dout=Math.atan(L/(R+t/2)),dm=Math.atan(L/R),deg=x=>(x*180/Math.PI).toFixed(1);
+  $('aKpi').innerHTML=`<div><small>内輪の切れ角 δ<sub>i</sub></small><b>${deg(di)}°</b></div><div><small>外輪の切れ角 δ<sub>o</sub></small><b>${deg(dout)}°</b></div><div><small>差（内輪 − 外輪）</small><b>${deg(di-dout)}°</b></div><div><small>ハンドル角（平均の切れ角 × i<sub>s</sub>）</small><b>${(dm*180/Math.PI*i).toFixed(0)}°</b><small>${(dm*180/Math.PI*i/360).toFixed(2)} 回転</small></div>`;}
+
+// ================= 9章：定常円旋回 =================
+function ksChart(){
+  const cv=$('cK'),{c,w,h}=prep(cv),box={l:52,t:12,r:w-12,b:h-42},R=50,is=15;
+  const cases=[{K:5e-4,col:'--acc',dash:[],n:'アンダーステア K = 5×10⁻⁴'},{K:0,col:'--muted',dash:[2,3],n:'ニュートラル K = 0'},{K:-6e-4,col:'--acc2',dash:[8,4],n:'オーバーステア K = −6×10⁻⁴'},{K:lastK,col:'--acc3',dash:[],n:`7 章の設定 K = ${(lastK*1e4).toFixed(2)}×10⁻⁴`}];
+  const sw=(K,v)=>VL/R*(1+K*v*v)*is*180/Math.PI;
+  const {X,Y}=frame(c,box,[0,150],[0,120],'車速 [km/h]','ハンドル角 [°]');
+  const vc=Math.sqrt(1/6e-4)*3.6;c.fillStyle=css('--muted');c.textAlign='left';c.textBaseline='bottom';
+  cases.forEach(cs=>{const pts=[];for(let v=0;v<=150;v+=1){const a=sw(cs.K,v/3.6);if(a<0)break;pts.push([v,Math.min(120,a)]);}line(c,pts,X,Y,css(cs.col),cs.col==='--acc3'?1.6:2.2,cs.dash);});
+  line(c,[[vc,0],[vc,120]],X,Y,css('--acc2'),1,[3,3]);c.fillStyle=css('--acc2');c.fillText(`OS 車の臨界速度 ${vc.toFixed(0)} km/h`,X(vc)-160,Y(110));
+  c.fillStyle=css('--muted');c.fillText('（横加速度 μg を超える速度では実際には曲がれない）',X(2),Y(6));
+  $('kLegend').innerHTML=cases.map(cs=>`<span><i style="border-top:2px ${cs.dash.length?(cs.dash[0]>4?'dashed':'dotted'):'solid'} var(${cs.col})"></i>${cs.n}</span>`).join('');
+  hover(cv,box,null,mx=>(mx-box.l)/(box.r-box.l)*150,(c,v)=>{let html=`<b>${v.toFixed(0)} km/h</b>（横加速度 ${((v/3.6)**2/R/G).toFixed(2)} G）`;cases.forEach(cs=>{const a=sw(cs.K,v/3.6);if(a>=0&&a<=120)dot(c,X(v),Y(a),css(cs.col));html+=`<br>${cs.n}：${a.toFixed(0)}°`;});return html;});
+}
+
+// ================= 10章：EPS アシスト特性 =================
+function epsChart(){
+  const cv=$('cE'),{c,w,h}=prep(cv),box={l:52,t:12,r:w-12,b:h-42},Gv=v=>20/(1+v/30),T0=0.3;
+  const {X,Y}=frame(c,box,[0,4],[0,60],'ドライバーのトルク T_d [N·m]','アシストトルク T_a [N·m]');
+  const sp=[{v:0,col:'--acc',dash:[]},{v:40,col:'--acc2',dash:[8,4]},{v:100,col:'--acc3',dash:[2,3]}];
+  sp.forEach(s=>{const pts=[];for(let td=0;td<=4.001;td+=0.02){const ta=Gv(s.v)*Math.max(0,td-T0);if(ta>60)break;pts.push([td,ta]);}line(c,pts,X,Y,css(s.col),2.2,s.dash);});
+  dot(c,X(2.95),Y(53),css('--acc'));c.fillStyle=css('--fg');c.textAlign='right';c.textBaseline='bottom';c.fillText('据え切り（2.9 N·m → 53 N·m）',X(2.95)-8,Y(53)-2);
+  hover(cv,box,null,mx=>Math.max(0,(mx-box.l)/(box.r-box.l)*4),(c,td)=>{let html=`<b>T<sub>d</sub> = ${td.toFixed(2)} N·m</b>`;sp.forEach(s=>{const ta=Gv(s.v)*Math.max(0,td-T0);if(ta<=60)dot(c,X(td),Y(ta),css(s.col));html+=`<br>${s.v} km/h：T<sub>a</sub> = ${ta.toFixed(1)} N·m（倍率 ${Gv(s.v).toFixed(1)}）`;});return html;});
+}
+
+// ================= 12章：段差シミュレーション =================
+function qcar(p){
+  const dt=2e-4,v=p.v/3.6,x0=1.0,Fz0=(p.ms+p.mu)*G,road=x=>(x>x0&&x<x0+p.bl)?p.bh*Math.sin(Math.PI*(x-x0)/p.bl):0;
+  const tIn=x0/v,tOut=(x0+p.bl)/v,T=Math.max(3,tOut+2.5);
+  let zs=0,vs=0,zu=0,vu=0,t=0,x=0,amax=0,fmin=1e9,lift=0,lastBig=tOut,tl=-1;const log=[];
+  while(t<T){const zr=road(x),Fs=p.ks*(zu-zs)+p.cs*(vu-vs),Ft=Math.max(-Fz0,p.kt*(zr-zu)),as=Fs/p.ms,au=(-Fs+Ft)/p.mu;
+    vs+=as*dt;zs+=vs*dt;vu+=au*dt;zu+=vu*dt;x+=v*dt;t+=dt;const Fz=Fz0+Ft;
+    amax=Math.max(amax,Math.abs(as));fmin=Math.min(fmin,Fz);if(Fz<=0)lift+=dt;if(t>tOut&&Math.abs(zs)>0.002)lastBig=t;
+    if(t-tl>=0.004){log.push({t,zs:zs*1000,zu:zu*1000,zr:zr*1000,fz:Fz/Fz0*100,as:as/G,lift:Fz<=0});tl=t;}}
+  return{log,amax:amax/G,fmin:fmin/Fz0,lift,settle:lastBig-tOut,tIn,tOut,T};
+}
+function qParams(){return{v:num('qV'),bh:num('qH')/1000,bl:num('qL'),ms:num('qMs'),mu:num('qMu'),ks:num('qKs'),cs:num('qCs'),kt:num('qKt')};}
+function bumpSim(){
+  const p=qParams();if(!(p.v>0&&p.bl>0&&p.ms>0&&p.mu>0&&p.ks>0&&p.kt>0))return;const S=qcar(p),z=p.cs/(2*Math.sqrt(p.ks*p.ms));
+  $('qKpi').innerHTML=`<div><small>車体の最大加速度（乗り心地）</small><b>${S.amax.toFixed(2)} G</b></div>
+<div><small>接地荷重の最小値（接地性）</small><b class="${S.fmin<=0?'warn':''}">${(Math.max(0,S.fmin)*100).toFixed(0)}%</b><small>${S.lift>0?`タイヤが ${(S.lift*1000).toFixed(0)} ms 浮いた`:'浮きなし'}</small></div>
+<div><small>揺れ収まるまで（±2 mm）</small><b>${S.settle.toFixed(2)} s</b></div>
+<div><small>減衰比 ζ</small><b>${z.toFixed(2)}</b><small>段差の通過時間 ${((S.tOut-S.tIn)*1000).toFixed(0)} ms</small></div>`;
+  const tx=[0,Math.ceil(S.T)];
+  // 上下の動き
+  {const cv=$('cQz'),{c,w,h}=prep(cv),box={l:46,t:12,r:w-12,b:h-42},vals=S.log.flatMap(o=>[o.zs,o.zu,o.zr]),yr=[Math.floor(Math.min(...vals)/10)*10,Math.ceil(Math.max(...vals)/10)*10];
+   const {X,Y}=frame(c,box,tx,yr,'時間 t [s]','変位 [mm]');
+   line(c,S.log.map(o=>[o.t,o.zr]),X,Y,css('--acc3'),2,[2,3]);line(c,S.log.map(o=>[o.t,o.zu]),X,Y,css('--acc2'),1.8,[8,4]);line(c,S.log.map(o=>[o.t,o.zs]),X,Y,css('--acc'),2.2);
+   hover(cv,box,null,mx=>tx[0]+(mx-box.l)/(box.r-box.l)*(tx[1]-tx[0]),(c,t)=>{const o=S.log.reduce((a,b)=>Math.abs(b.t-t)<Math.abs(a.t-t)?b:a);dot(c,X(o.t),Y(o.zs),css('--acc'));dot(c,X(o.t),Y(o.zu),css('--acc2'));
+     return `<b>t = ${o.t.toFixed(2)} s</b><br>車体 ${o.zs.toFixed(1)} mm（加速度 ${o.as.toFixed(2)} G）<br>車輪 ${o.zu.toFixed(1)} mm<br>路面 ${o.zr.toFixed(1)} mm`;});}
+  // 接地荷重
+  {const cv=$('cQf'),{c,w,h}=prep(cv),box={l:46,t:12,r:w-12,b:h-42},ym=Math.ceil(Math.max(...S.log.map(o=>o.fz))/50)*50;
+   const {X,Y}=frame(c,box,tx,[0,ym],'時間 t [s]','接地荷重 [%]');
+   c.fillStyle=css('--band');S.log.forEach((o,k)=>{if(o.lift&&k)c.fillRect(X(S.log[k-1].t),box.t,X(o.t)-X(S.log[k-1].t)+0.5,box.b-box.t);});
+   line(c,S.log.map(o=>[o.t,o.fz]),X,Y,css('--acc2'),2);
+   hover(cv,box,null,mx=>tx[0]+(mx-box.l)/(box.r-box.l)*(tx[1]-tx[0]),(c,t)=>{const o=S.log.reduce((a,b)=>Math.abs(b.t-t)<Math.abs(a.t-t)?b:a);dot(c,X(o.t),Y(o.fz),css('--acc2'));return `<b>t = ${o.t.toFixed(2)} s</b><br>接地荷重 ${o.fz.toFixed(0)}%${o.lift?'（浮いている）':''}`;});}
+  // ダンパーの強さのスイープ
+  {const cs=[];for(let c0=250;c0<=8000;c0+=250){const r=qcar({...p,cs:c0});cs.push([c0,r.amax,Math.min(3,r.settle),Math.max(0,r.fmin)]);}
+   const cv=$('cQs'),{c,w,h}=prep(cv),box={l:46,t:12,r:w-12,b:h-42},ym=Math.ceil(Math.max(...cs.map(a=>Math.max(a[1],a[2])))*2)/2;
+   const {X,Y}=frame(c,box,[0,8000],[0,Math.max(1,ym)],'ダンパー c_s [N·s/m]','値');
+   const cc=2*Math.sqrt(p.ks*p.ms);[0.2,0.4,0.7].forEach(zz=>{const xx=zz*cc;if(xx<8000){c.strokeStyle=css('--grid');c.setLineDash([3,3]);c.beginPath();c.moveTo(X(xx),box.t);c.lineTo(X(xx),box.b);c.stroke();c.setLineDash([]);c.fillStyle=css('--muted');c.textAlign='center';c.textBaseline='top';c.fillText(`ζ=${zz}`,X(xx),box.t+2);}});
+   line(c,cs.map(a=>[a[0],a[1]]),X,Y,css('--acc'),2.2);line(c,cs.map(a=>[a[0],a[2]]),X,Y,css('--acc2'),2,[8,4]);line(c,cs.map(a=>[a[0],a[3]]),X,Y,css('--acc3'),2,[2,3]);
+   if(p.cs<=8000){const r=qcar(p);dot(c,X(p.cs),Y(r.amax),css('--acc'));}
+   hover(cv,box,null,mx=>(mx-box.l)/(box.r-box.l)*8000,(c,x)=>{const a=cs.reduce((u,b)=>Math.abs(b[0]-x)<Math.abs(u[0]-x)?b:u);[[1,'--acc'],[2,'--acc2'],[3,'--acc3']].forEach(([k,col])=>dot(c,X(a[0]),Y(a[k]),css(col)));
+     return `<b>c<sub>s</sub> = ${a[0]} N·s/m</b>（ζ = ${(a[0]/cc).toFixed(2)}）<br>最大加速度 ${a[1].toFixed(2)} G<br>揺れ収まるまで ${a[2].toFixed(2)} s<br>接地荷重の最小 ${(a[3]*100).toFixed(0)}%`;});}
+}
+
+let tmr=null;const later=f=>{clearTimeout(tmr);tmr=setTimeout(f,120)};
+function all(){freqChart();rollChart();acker();epsChart();bumpSim();}
+document.querySelectorAll('.calc input,.calc select').forEach(e=>e.addEventListener('input',()=>{const k=e.id[0];
+  if(k==='f')freqChart();else if(k==='r')rollChart();else if(k==='a')acker();else later(bumpSim);}));
+addEventListener('resize',()=>later(all));dark.addEventListener('change',all);
+all();
+</script>
+</body>
+</html>
