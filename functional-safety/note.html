@@ -1,0 +1,395 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>機能安全学習ノート</title>
+<style>
+:root{--bg:#fbfaf7;--fg:#1f2328;--muted:#5b6470;--line:#d9d5cc;--acc:#1f5fa8;--acc2:#b8561d;--acc3:#2f7d4a;--acc4:#7a4fb0;--box:#f1eee7;--eq:#eef3fa;--grid:#e4e0d8;--band:rgba(184,86,29,.13)}
+@media (prefers-color-scheme:dark){:root{--bg:#17191c;--fg:#e6e6e3;--muted:#a3a9b1;--line:#3a3d42;--acc:#79aef0;--acc2:#f0a06b;--acc3:#6cc58a;--acc4:#b896e8;--box:#212328;--eq:#1d2633;--grid:#2c2f34;--band:rgba(240,160,107,.16)}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.8 "Yu Gothic UI","Meiryo",sans-serif}
+.wrap{max-width:920px;margin:0 auto;padding:24px 16px 80px}
+h1{font-size:1.9em;margin:.2em 0 .1em}
+h2{font-size:1.4em;margin:2.2em 0 .6em;padding-bottom:.2em;border-bottom:2px solid var(--acc)}
+h3{font-size:1.12em;margin:1.6em 0 .4em;color:var(--acc)}
+.lead{color:var(--muted)}
+nav{background:var(--box);border:1px solid var(--line);border-radius:8px;padding:12px 18px;margin:20px 0}
+nav ol{margin:0;padding-left:1.4em;columns:2}
+nav a,.lead a{color:var(--acc);text-decoration:none}
+.eq{background:var(--eq);border-left:4px solid var(--acc);padding:10px 16px;margin:12px 0;font-family:"Cambria Math","Cambria","Times New Roman",serif;font-size:1.12em;overflow-x:auto;white-space:nowrap}
+.eq .c{font-family:"Yu Gothic UI",sans-serif;font-size:.8em;color:var(--muted);margin-left:1.2em}
+.var{font-size:.92em;color:var(--muted);margin:-4px 0 12px 4px}
+.ex{background:var(--box);border:1px solid var(--line);border-left:4px solid var(--acc2);border-radius:6px;padding:10px 16px;margin:14px 0}
+.ex b.t{color:var(--acc2)}
+table{border-collapse:collapse;width:100%;margin:10px 0;font-size:.95em}
+th,td{border:1px solid var(--line);padding:6px 10px;text-align:left;vertical-align:top}
+th{background:var(--box)}
+.tbl{overflow-x:auto}
+figure{margin:16px 0;text-align:center}
+figure svg{max-width:100%;height:auto}
+figcaption{font-size:.9em;color:var(--muted)}
+svg text{fill:var(--fg);font-family:"Yu Gothic UI",sans-serif}
+.s{stroke:var(--fg);fill:none;stroke-width:2}
+.f1{fill:var(--acc);opacity:.25;stroke:var(--acc);stroke-width:2}
+.f2{fill:var(--acc2);opacity:.25;stroke:var(--acc2);stroke-width:2}
+.f3{fill:var(--acc3);opacity:.25;stroke:var(--acc3);stroke-width:2}
+.f4{fill:var(--acc4);opacity:.25;stroke:var(--acc4);stroke-width:2}
+.calc{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px;background:var(--box);padding:14px;border-radius:8px;border:1px solid var(--line)}
+.calc label{font-size:.9em;color:var(--muted);display:block}
+.calc input,.calc select{width:100%;padding:5px 8px;font-size:1em;border:1px solid var(--line);border-radius:4px;background:var(--bg);color:var(--fg)}
+.num td:nth-child(n+2){text-align:right;font-variant-numeric:tabular-nums}
+.note{font-size:.9em;color:var(--muted)}
+.chart{position:relative;background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:8px;margin:12px 0}
+.chart h4{margin:0 0 4px;font-size:.95em}
+.chart canvas{width:100%;display:block}
+.tip{position:absolute;pointer-events:none;background:var(--box);border:1px solid var(--line);border-radius:6px;padding:4px 8px;font-size:.82em;line-height:1.5;display:none;white-space:nowrap;box-shadow:0 2px 6px rgba(0,0,0,.15);z-index:2}
+.legend{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:.82em;color:var(--muted);margin-top:4px;align-items:center}
+.legend i{display:inline-block;width:20px;height:0;margin-right:4px;vertical-align:middle}
+.legend b.sw{display:inline-block;width:12px;height:12px;border-radius:2px;margin-right:4px;vertical-align:-1px}
+.kpi{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin:12px 0}
+.kpi div{background:var(--box);border:1px solid var(--line);border-radius:8px;padding:8px 12px}
+.kpi small{display:block;color:var(--muted);font-size:.82em}
+.kpi b{font-size:1.5em;font-variant-numeric:tabular-nums}
+.warn{color:#d0402c;font-weight:bold}
+.eq .c{display:block;margin:4px 0 0;white-space:normal}
+</style>
+<style>.hw input{width:70px;padding:3px 6px;border:1px solid var(--line);border-radius:4px;background:var(--bg);color:var(--fg);font:inherit}.asil td{text-align:center}.asil td.on{outline:3px solid var(--acc);font-weight:bold}.qm{background:transparent}.aA{background:rgba(70,190,110,.18)}.aB{background:rgba(250,212,70,.25)}.aC{background:rgba(232,128,48,.25)}.aD{background:rgba(220,60,50,.25)}</style>
+</head>
+<body>
+<div class="wrap">
+<div style="font-size:.9em;margin:0 0 4px"><a href="../index.html" style="color:var(--acc);text-decoration:none">← トップ（目次）へ戻る</a></div>
+<h1>機能安全（ISO 26262）学習ノート</h1>
+<p class="lead">ブレーキ・ステアリング・駆動を電子制御で動かす今のクルマでは、センサーやマイコンが<b>壊れたとき</b>、ソフトウェアに<b>誤り</b>があったときにも、人を危険にさらさないことが求められます。その考え方と進め方を決めた国際規格が <b>ISO 26262</b>（道路車両の機能安全）です。危険の大きさを評価して <b>ASIL</b>（安全の厳しさの等級）を決める方法、ハードウェアの故障率の評価、安全メカニズム、FMEA・FTA を、図と計算ツールでまとめます。最後に、<b>電動パワーステアリングが故障したとき、何秒以内に止めれば車線をはみ出さないか</b>を試すシミュレーションがあります。ブラウザでそのまま開けます（オフライン可）。<br>
+<b>▶ <a href="3d.html">3D構造ビューア</a></b>（冗長構成の故障と切り替え、EPS の故障と FTTI、ロックステップ CPU と E2E 保護を立体的に動かして見られます）<br>
+関連：<b><a href="../ee-architecture/note.html">E/Eアーキテクチャ学習ノート</a></b>（V 字モデル・機能安全の概要）／<b><a href="../adas/note.html">ADAS・自動運転学習ノート</a></b>（冗長化・SOTIF）／<b><a href="../cybersecurity/note.html">サイバーセキュリティ学習ノート</a></b></p>
+
+<nav><b>目次</b>
+<ol>
+<li><a href="#s1">機能安全とは</a></li>
+<li><a href="#s2">安全ライフサイクルと V 字モデル</a></li>
+<li><a href="#s3">HARA と ASIL</a></li>
+<li><a href="#s4">安全目標・安全要求と FTTI</a></li>
+<li><a href="#s5">ハードウェアの評価指標</a></li>
+<li><a href="#s6">安全メカニズムと冗長化</a></li>
+<li><a href="#s7">FMEA と FTA</a></li>
+<li><a href="#s8">ASIL 分解と独立性</a></li>
+<li><a href="#s9">ソフトウェア・SOTIF・関連規格</a></li>
+<li><a href="#s10">計算ツール：EPS の故障と車線逸脱</a></li>
+</ol></nav>
+
+<!-- ================= 1 ================= -->
+<h2 id="s1">1. 機能安全とは</h2>
+<p><b>機能安全</b>とは、電気・電子のシステム（E/E システム）が<b>故障したり誤動作したりしても、許容できないリスクを生まない</b>ようにすることです。「壊れないようにする」だけでなく、「壊れたことに気づき、安全な状態にする」ことが中心です。</p>
+<div class="tbl"><table>
+<tr><th>故障の種類</th><th>例</th><th>対策の考え方</th></tr>
+<tr><td><b>ランダムハードウェア故障</b></td><td>マイコンのメモリのビット化け、抵抗の断線、センサーの劣化</td><td>いつ起きるかは予測できないが、<b>確率（故障率）</b>で扱える。監視して検出し、確率を目標以下にする（5・6 章）</td></tr>
+<tr><td><b>システマティック故障</b></td><td>仕様の漏れ、ソフトウェアのバグ、設計の誤り</td><td>確率では扱えない。<b>開発プロセス</b>（要求の管理、レビュー、テスト）を厳しくして作り込まない（2・9 章）</td></tr>
+</table></div>
+<p>ISO 26262 は 2011 年に初版、2018 年に第 2 版が出ました。全 12 部で、管理（Part 2）、コンセプト（Part 3）、システム（Part 4）、ハードウェア（Part 5）、ソフトウェア（Part 6）、生産・運用（Part 7）、支援プロセス（Part 8）、ASIL に関する分析（Part 9）などからなります。対象は量産の乗用車・トラック・バス・二輪車です。</p>
+<p class="note">機能安全が扱うのは「故障」による危険です。故障がなくても、センサーの性能の限界などで起きる危険は <b>SOTIF</b>（ISO 21448、9 章）、悪意のある攻撃は<b>サイバーセキュリティ</b>（ISO/SAE 21434）が扱います。</p>
+
+<!-- ================= 2 ================= -->
+<h2 id="s2">2. 安全ライフサイクルと V 字モデル</h2>
+<figure>
+<svg viewBox="0 0 860 300" width="860">
+<defs><marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" style="fill:var(--muted)"/></marker></defs>
+<rect x="20" y="20" width="200" height="50" rx="8" class="f2"/><text x="120" y="42" text-anchor="middle" font-weight="bold">コンセプト（Part 3）</text><text x="120" y="60" text-anchor="middle" font-size="12">アイテム定義・HARA・安全目標</text>
+<rect x="90" y="95" width="200" height="50" rx="8" class="f1"/><text x="190" y="117" text-anchor="middle" font-weight="bold">システム設計（Part 4）</text><text x="190" y="135" text-anchor="middle" font-size="12">技術安全要求・アーキテクチャ</text>
+<rect x="160" y="170" width="200" height="50" rx="8" class="f1"/><text x="260" y="192" text-anchor="middle" font-weight="bold">HW / SW 設計（Part 5・6）</text><text x="260" y="210" text-anchor="middle" font-size="12">詳細設計・故障率の評価</text>
+<rect x="330" y="240" width="200" height="45" rx="8" class="f4"/><text x="430" y="268" text-anchor="middle" font-weight="bold">実装（回路・コード）</text>
+<rect x="500" y="170" width="200" height="50" rx="8" class="f3"/><text x="600" y="192" text-anchor="middle" font-weight="bold">HW / SW のテスト</text><text x="600" y="210" text-anchor="middle" font-size="12">単体・結合テスト</text>
+<rect x="570" y="95" width="200" height="50" rx="8" class="f3"/><text x="670" y="117" text-anchor="middle" font-weight="bold">システムの統合テスト</text><text x="670" y="135" text-anchor="middle" font-size="12">故障注入テスト</text>
+<rect x="640" y="20" width="200" height="50" rx="8" class="f3"/><text x="740" y="42" text-anchor="middle" font-weight="bold">安全の妥当性確認</text><text x="740" y="60" text-anchor="middle" font-size="12">車両で安全目標を満たすか</text>
+<path d="M120,70 L170,93" class="s" marker-end="url(#ar)" style="stroke:var(--muted)"/><path d="M190,145 L240,168" class="s" marker-end="url(#ar)" style="stroke:var(--muted)"/><path d="M260,220 L340,245" class="s" marker-end="url(#ar)" style="stroke:var(--muted)"/>
+<path d="M520,245 L590,222" class="s" marker-end="url(#ar)" style="stroke:var(--muted)"/><path d="M620,168 L660,147" class="s" marker-end="url(#ar)" style="stroke:var(--muted)"/><path d="M690,93 L730,72" class="s" marker-end="url(#ar)" style="stroke:var(--muted)"/>
+<path d="M290,120 H566" style="stroke:var(--muted);stroke-dasharray:5 4;fill:none"/><path d="M360,195 H496" style="stroke:var(--muted);stroke-dasharray:5 4;fill:none"/><path d="M220,45 H636" style="stroke:var(--muted);stroke-dasharray:5 4;fill:none"/>
+<text x="430" y="112" text-anchor="middle" font-size="12" style="fill:var(--muted)">左の要求を、右のテストで確かめる</text>
+</svg>
+<figcaption>図1　ISO 26262 の V 字モデル（左：要求と設計、右：検証と妥当性確認）</figcaption>
+</figure>
+<ul>
+<li><b>アイテム</b>：機能安全を考える対象の単位（例：電動パワーステアリング、自動ブレーキ）。最初に、何をするか・どこまでが範囲か・他とどうつながるかを定義する。</li>
+<li><b>安全計画と安全ケース</b>：どの作業を誰がいつやるかを計画し、最後に「安全だと言える根拠」（成果物と論理）を<b>安全ケース</b>としてまとめる。</li>
+<li><b>確認方策</b>：成果物のレビュー、<b>機能安全監査</b>（プロセスが守られたか）、<b>機能安全アセスメント</b>（安全が達成されたかの判断）。ASIL が高いほど、作った人から独立した人が行う。</li>
+<li><b>サプライヤーとの分担</b>：自動車メーカーと部品メーカーの役割を <b>DIA</b>（開発インターフェース合意書）で決める。</li>
+</ul>
+
+<!-- ================= 3 ================= -->
+<h2 id="s3">3. HARA と ASIL</h2>
+<p><b>HARA</b>（ハザード分析とリスクアセスメント）では、アイテムが誤動作したときの<b>ハザード</b>（危険のもと）を、運転の場面（高速道路、駐車場、雨…）と組み合わせて洗い出し、それぞれのリスクを 3 つの観点で評価します。</p>
+<div class="tbl"><table>
+<tr><th>観点</th><th>0</th><th>1</th><th>2</th><th>3</th><th>4</th></tr>
+<tr><td><b>S</b>：被害の大きさ（Severity）</td><td>けがなし</td><td>軽傷・中等傷</td><td>重傷（生存の可能性が高い）</td><td>生命を脅かす・致命傷</td><td>—</td></tr>
+<tr><td><b>E</b>：その場面にいる頻度（Exposure）</td><td>ほぼない</td><td>とてもまれ</td><td>まれ（運転時間の 1% 未満）</td><td>ときどき（1〜10%）</td><td>よくある（10% 以上）</td></tr>
+<tr><td><b>C</b>：運転者などが避けられるか（Controllability）</td><td>ふつう避けられる</td><td>簡単に避けられる（99% 以上）</td><td>たいてい避けられる（90% 以上）</td><td>避けにくい（90% 未満）</td><td>—</td></tr>
+</table></div>
+<p>3 つを組み合わせて <b>ASIL</b>（Automotive Safety Integrity Level）を <b>A（ゆるい）〜 D（最も厳しい）</b>、または <b>QM</b>（通常の品質管理で十分）に決めます。S・E・C の数字の合計が 10 なら D、9 なら C、8 なら B、7 なら A、それ以下は QM（どれかが 0 なら QM）と覚えられます。</p>
+<div class="calc">
+<div><label>S（被害の大きさ）</label><select id="aS"><option value="0">S0</option><option value="1">S1</option><option value="2">S2</option><option value="3" selected>S3</option></select></div>
+<div><label>E（頻度）</label><select id="aE"><option value="0">E0</option><option value="1">E1</option><option value="2">E2</option><option value="3">E3</option><option value="4" selected>E4</option></select></div>
+<div><label>C（避けられるか）</label><select id="aC"><option value="0">C0</option><option value="1">C1</option><option value="2" selected>C2</option><option value="3">C3</option></select></div>
+</div>
+<div class="kpi" id="aKpi"></div>
+<div class="tbl"><table class="asil" id="aTbl"></table></div>
+<div class="tbl"><table>
+<tr><th>ハザードの例</th><th>場面</th><th>S / E / C</th><th>ASIL の目安</th></tr>
+<tr><td>走行中にハンドルが勝手に切れる（EPS の誤動作）</td><td>高速道路を走行</td><td>S3 / E4 / C3</td><td><b>D</b></td></tr>
+<tr><td>意図しない急ブレーキ</td><td>高速道路、後ろに車</td><td>S3 / E4 / C2〜C3</td><td><b>C〜D</b></td></tr>
+<tr><td>ブレーキランプが点かない</td><td>市街地、後ろに車</td><td>S1〜S2 / E4 / C2</td><td>A〜B</td></tr>
+<tr><td>パワーウィンドウが挟み込みを検知しない</td><td>子どもが窓から顔を出す</td><td>S2 / E2 / C3</td><td>A</td></tr>
+</table></div>
+<p class="note">実際の評価は、場面の分け方や根拠（事故統計など）によって変わる。表は一般的な目安。</p>
+
+<!-- ================= 4 ================= -->
+<h2 id="s4">4. 安全目標・安全要求と FTTI</h2>
+<p>ASIL が付いたハザードごとに<b>安全目標</b>（例：「意図しない操舵トルクを出さない（ASIL D）」）を決め、それを段階的に細かい要求に分けていきます。</p>
+<div class="tbl"><table>
+<tr><th>段階</th><th>内容の例（EPS）</th></tr>
+<tr><td>安全目標（Safety Goal）</td><td>意図しない操舵トルクを、車両が危険になる前に止める（ASIL D）</td></tr>
+<tr><td>機能安全要求（FSR）</td><td>トルクセンサーの異常を検出したら、アシストを 0 に下げる。<b>安全状態</b>＝アシストなし（手動操舵は可能）</td></tr>
+<tr><td>技術安全要求（TSR）</td><td>トルクセンサーを 2 系統にし、差が 0.5 Nm を 10 ms 超えたら異常と判断。異常から 50 ms 以内にモーター電流を遮断</td></tr>
+<tr><td>HW / SW の安全要求</td><td>2 系統の AD 変換を別のモジュールで行う。比較のソフトウェアを 1 ms 周期で実行する…</td></tr>
+</table></div>
+<p>故障が起きてから危険になるまでの時間的な余裕を <b>FTTI</b>（Fault Tolerant Time Interval：故障許容時間）と呼びます。故障を<b>検出するまでの時間（FDTI）</b>と、<b>安全状態にするまでの時間（FRTI）</b>の合計が FTTI より短くなければなりません。</p>
+<div class="eq">FDTI ＋ FRTI ≦ FTTI 　，　FDTI ≈ 診断の周期 ＋ 確定までのフィルター時間 <span class="c">FTTI は車両の動き（10 章）から求める。EPS の誤操舵なら数百 ms、ブレーキの抜けなら 1 秒前後</span></div>
+<div class="calc">
+<div><label>診断の周期 [ms]</label><input id="tD" type="number" value="10"></div>
+<div><label>確定までのフィルター時間 [ms]</label><input id="tF" type="number" value="30"></div>
+<div><label>安全状態にするまで（FRTI）[ms]</label><input id="tR" type="number" value="60"></div>
+<div><label>FTTI [ms]</label><input id="tT" type="number" value="200"></div>
+</div>
+<div class="chart"><h4>故障から安全状態までのタイムライン [ms]</h4><canvas id="cT" height="130"></canvas><div class="tip"></div></div>
+
+<!-- ================= 5 ================= -->
+<h2 id="s5">5. ハードウェアの評価指標</h2>
+<p>ランダムハードウェア故障は、部品ごとの<b>故障率</b>で評価します。単位は <b>FIT</b>（1 FIT = 10 億時間に 1 回の故障）です。各部品の故障を、安全への影響と、安全メカニズム（監視）で検出できるかで分類します。</p>
+<div class="tbl"><table>
+<tr><th>分類</th><th>意味</th></tr>
+<tr><td>安全な故障</td><td>起きても安全目標の違反につながらない</td></tr>
+<tr><td><b>シングルポイント故障（SPF）・残余故障（RF）</b></td><td>それ 1 つで安全目標の違反につながる。監視がない（SPF）、または監視をすり抜ける分（RF）＝ 故障率 ×（1 − <b>診断カバー率 DC</b>）</td></tr>
+<tr><td><b>潜在的なマルチポイント故障</b></td><td>監視で検出されるはずの故障に、監視そのものの故障が重なると違反になる。監視の故障に気づかない（潜在）分</td></tr>
+</table></div>
+<div class="eq">SPFM = 1 − Σ(λ<sub>SPF</sub> + λ<sub>RF</sub>) / Σλ 　，　LFM = 1 − Σλ<sub>MPF,潜在</sub> / Σ(λ − λ<sub>SPF</sub> − λ<sub>RF</sub>) 　，　PMHF ≈ Σλ<sub>RF</sub> ＋ Σλ<sub>潜在</sub> · Σλ<sub>MPF</sub> · T <span class="c">SPFM：シングルポイント故障の指標、LFM：潜在故障の指標、PMHF：ランダムハードウェア故障による違反の確率（1 時間あたり）。T：車両の使用時間（ここでは 10,000 時間）</span></div>
+<div class="tbl"><table>
+<tr><th>ASIL</th><th>SPFM の目標</th><th>LFM の目標</th><th>PMHF の目標</th></tr>
+<tr><td>B</td><td>≧ 90%</td><td>≧ 60%</td><td>&lt; 100 FIT</td></tr>
+<tr><td>C</td><td>≧ 97%</td><td>≧ 80%</td><td>&lt; 100 FIT</td></tr>
+<tr><td>D</td><td>≧ 99%</td><td>≧ 90%</td><td>&lt; 10 FIT</td></tr>
+</table></div>
+<p>下の表の数字を書き換えると、EPS の ECU の指標を計算します（数値は学習用の例）。</p>
+<div class="calc" style="display:block">
+<div style="max-width:220px"><label>目標の ASIL</label><select id="hA"><option value="B">ASIL B</option><option value="C">ASIL C</option><option value="D" selected>ASIL D</option></select></div>
+<div class="tbl"><table class="hw num" id="hTbl"></table></div>
+</div>
+<div class="kpi" id="hKpi"></div>
+<p class="note">初期値は ASIL C の目標は満たしますが、ASIL D には届きません。モータードライバーの DC（シングルポイント）を 99% にすると、どう変わるか試してください。<br>安全な故障の割合を除いた残りを「安全に関係する故障」とし、そのうち DC（シングルポイント）の分が検出され、残りが残余故障。検出される故障のうち DC（潜在）の分は、起動時の自己診断などで潜在のまま残らないとした。</p>
+
+<!-- ================= 6 ================= -->
+<h2 id="s6">6. 安全メカニズムと冗長化</h2>
+<div class="tbl"><table>
+<tr><th>安全メカニズム</th><th>何を見つけるか</th><th>DC の目安</th></tr>
+<tr><td><b>ウォッチドッグ</b></td><td>ソフトウェアが止まった・周期が狂った（外部の IC が定期的な合図を見張る）</td><td>低〜中</td></tr>
+<tr><td><b>ロックステップ CPU</b></td><td>2 つの CPU コアで同じ計算をして結果を比べ、違えば故障</td><td>高（99%）</td></tr>
+<tr><td><b>ECC</b>（誤り訂正符号）</td><td>メモリのビット化けを検出・訂正</td><td>高</td></tr>
+<tr><td><b>E2E 保護</b>（CRC・カウンター）</td><td>通信の化け・抜け・繰り返し・遅れを検出</td><td>高</td></tr>
+<tr><td>妥当性チェック</td><td>2 つのセンサーの比較、物理的にありえない値の検出</td><td>中〜高</td></tr>
+<tr><td>起動時の自己診断</td><td>監視回路そのものが壊れていないか（潜在故障）を確かめる</td><td>潜在故障に効く</td></tr>
+</table></div>
+<p>故障したときの振る舞いには 2 種類あります。<b>フェールセーフ</b>は機能を止めて安全状態にすること（例：EPS のアシストを止めても手で回せる）、<b>フェールオペレーショナル</b>は機能を続けること（例：運転者がいない自動運転では、ブレーキとステアリングを 2 系統にして、片方が壊れても安全に止まるまで動かし続ける）です。後者には<b>冗長化</b>が必要です。</p>
+<div class="eq">1oo1：P = 1 − e<sup>−λt</sup> 　，　1oo2：P ≈ (1 − e<sup>−(1−β)λt</sup>)<sup>2</sup> ＋ (1 − e<sup>−βλt</sup>) 　，　2oo3：P = 3p<sup>2</sup> − 2p<sup>3</sup> <span class="c">P：機能を失う確率、1oo2：2 系統のうち 1 つ動けばよい。β：共通原因故障（同じ原因で両方壊れる）の割合</span></div>
+<div class="calc">
+<div><label>1 系統の故障率 [FIT]</label><input id="rL" type="number" value="2000"></div>
+<div><label>共通原因故障の割合 β [%]</label><input id="rB" type="number" step="0.5" value="2"></div>
+<div><label>1 年の使用時間 [h]</label><input id="rH" type="number" value="500"></div>
+</div>
+<div class="kpi" id="rKpi"></div>
+<div class="chart"><h4>使用年数と、機能を失う確率（対数目盛り）</h4><canvas id="cR" height="260"></canvas><div class="tip"></div>
+<div class="legend"><span><i style="border-top:2.5px solid #d0402c"></i>1 系統（1oo1）</span><span><i style="border-top:2.5px solid var(--acc)"></i>2 系統（1oo2）</span><span><i style="border-top:2px dashed var(--acc)"></i>1oo2・β = 0（共通原因なし）</span><span><i style="border-top:2.5px solid var(--acc3)"></i>3 系統の多数決（2oo3）</span></div></div>
+
+<!-- ================= 7 ================= -->
+<h2 id="s7">7. FMEA と FTA</h2>
+<div class="tbl"><table>
+<tr><th>手法</th><th>向き</th><th>やり方</th><th>得意なこと</th></tr>
+<tr><td><b>FMEA</b>（故障モード影響解析）</td><td>帰納的（部品 → 結果）</td><td>部品ごとに「どう壊れるか（故障モード）」を挙げ、その影響と対策を表にする</td><td>漏れなく洗い出す</td></tr>
+<tr><td><b>FTA</b>（故障の木解析）</td><td>演繹的（結果 → 原因）</td><td>望ましくない事象（トップ事象）から、原因を AND・OR でつないだ木を作り、確率を計算する</td><td>重なった故障の影響、どこが弱いかの定量化</td></tr>
+</table></div>
+<p>下は「意図しない急ブレーキ」の簡単な故障の木です。基本事象の確率（1 時間あたり）を変えると、トップ事象の確率が計算されます。OR は足し算（どれか 1 つで起きる）、AND は掛け算（両方が重なると起きる）が基本です。</p>
+<div class="calc">
+<div><label>① ソフトウェアの誤り [/h]</label><input id="f1" type="number" step="any" value="1e-9"></div>
+<div><label>② ペダルセンサーの誤信号 [/h]</label><input id="f2" type="number" step="any" value="1e-6"></div>
+<div><label>③ 比較監視の見逃し（確率）</label><input id="f3" type="number" step="any" value="1e-3"></div>
+<div><label>④ ECU の誤出力 [/h]</label><input id="f4" type="number" step="any" value="5e-7"></div>
+<div><label>⑤ 監視 ECU の故障（確率）</label><input id="f5" type="number" step="any" value="1e-3"></div>
+</div>
+<figure><svg viewBox="0 0 860 260" width="860" id="ftSvg"></svg><figcaption>図2　故障の木（数字は 1 時間あたりの発生確率）</figcaption></figure>
+<div class="kpi" id="fKpi"></div>
+
+<!-- ================= 8 ================= -->
+<h2 id="s8">8. ASIL 分解と独立性</h2>
+<p>高い ASIL の要求を、<b>十分に独立した</b> 2 つの要素に分けて、それぞれを低い ASIL で開発する方法を <b>ASIL 分解</b>といいます。例えば、主の制御と、それを見張る監視を別々に作ると、両方が同時に誤らない限り危険にならないからです。</p>
+<div class="tbl"><table>
+<tr><th>元の ASIL</th><th>分解の組み合わせ（括弧は元の ASIL）</th></tr>
+<tr><td>D</td><td>C(D) + A(D)　／　B(D) + B(D)　／　D(D) + QM(D)</td></tr>
+<tr><td>C</td><td>B(C) + A(C)　／　C(C) + QM(C)</td></tr>
+<tr><td>B</td><td>A(B) + A(B)　／　B(B) + QM(B)</td></tr>
+<tr><td>A</td><td>A(A) + QM(A)</td></tr>
+</table></div>
+<p>分解するには、<b>従属故障分析</b>（DFA）で、2 つの要素が同じ原因で同時に壊れない（共通原因故障がない）こと、片方の故障がもう片方に連鎖しない（カスケード故障がない）ことを示す必要があります。電源・クロック・ソフトウェアの作り手・温度などの共通点が問題になります。なお、ハードウェアの指標（SPFM・PMHF）は分解しても元の ASIL の目標で評価します。</p>
+
+<!-- ================= 9 ================= -->
+<h2 id="s9">9. ソフトウェア・SOTIF・関連規格</h2>
+<p>ソフトウェアの誤りはシステマティック故障なので、ASIL に応じて開発の方法を厳しくします（Part 6）。</p>
+<div class="tbl"><table>
+<tr><th>項目</th><th>ASIL A</th><th>B</th><th>C</th><th>D</th></tr>
+<tr><td>コーディング規約（MISRA C など）</td><td colspan="4">すべての ASIL で強く推奨</td></tr>
+<tr><td>文（ステートメント）網羅</td><td>++</td><td>++</td><td>+</td><td>+</td></tr>
+<tr><td>分岐（ブランチ）網羅</td><td>+</td><td>++</td><td>++</td><td>++</td></tr>
+<tr><td>MC/DC（条件の組み合わせの網羅）</td><td>+</td><td>+</td><td>+</td><td>++</td></tr>
+<tr><td>形式検証・静的解析</td><td>+</td><td>+</td><td>++</td><td>++</td></tr>
+</table></div>
+<p class="note">++：強く推奨、+：推奨（概要）。開発に使うツール（コンパイラ・コード生成ツール）の信頼性を確かめる「ツールの適格性確認」も求められる。</p>
+<div class="tbl"><table>
+<tr><th>規格</th><th>対象</th></tr>
+<tr><td><b>ISO 26262</b></td><td>E/E システムの<b>故障</b>による危険</td></tr>
+<tr><td><b>ISO 21448（SOTIF）</b></td><td>故障がなくても、<b>性能の限界や想定外の使われ方</b>で起きる危険（センサーが見落とす、AI の誤認識）。「既知の危険な場面」と「未知の危険な場面」を減らしていく</td></tr>
+<tr><td><b>ISO/SAE 21434</b></td><td>サイバー攻撃による危険（サイバーセキュリティ学習ノート）</td></tr>
+<tr><td>ISO/PAS 8800</td><td>AI（機械学習）を使うシステムの安全</td></tr>
+<tr><td>UL 4600</td><td>運転者がいない自動運転の安全ケースの評価</td></tr>
+<tr><td>IEC 61508</td><td>産業機械などの機能安全の基本規格（ISO 26262 の元）</td></tr>
+</table></div>
+
+<!-- ================= 10 ================= -->
+<h2 id="s10">10. 計算ツール：EPS の故障と車線逸脱</h2>
+<p>電動パワーステアリング（EPS）が故障して、運転者が回していないのに前輪が切れた（誤操舵）とします。車は横へずれ始め、車線（幅 3.5 m、車の幅 1.8 m → 片側の余裕 0.85 m）をはみ出すと危険です。<b>故障を検出してアシストを止めるまでの時間</b>を変えて、はみ出すかどうかを調べます。何もしないとき、はみ出すまでの時間が、この故障の <b>FTTI</b> の目安になります。</p>
+<div class="eq">r = v · δ / [L · (1 + K · v<sup>2</sup>)] 　，　dψ/dt = r 　，　dy/dt = v · sinψ <span class="c">r：ヨーレート、δ：前輪の切れ角、L：ホイールベース 2.7 m、K：スタビリティファクター 0.002 s²/m²（弱いアンダーステア）、ψ：向き、y：横のずれ</span></div>
+<div class="calc">
+<div><label>車速 [km/h]</label><input id="eV" type="number" value="100"></div>
+<div><label>故障による前輪の切れ角 [°]</label><input id="eD" type="number" step="0.1" value="1.0"></div>
+<div><label>検出までの時間 FDTI [ms]</label><input id="eF" type="number" value="40"></div>
+<div><label>アシストを止めるまで FRTI [ms]</label><input id="eR" type="number" value="60"></div>
+<div><label>運転者</label><select id="eP"><option value="1" selected>1.0 秒後に修正の操作を始める</option><option value="0">修正しない（よそ見）</option></select></div>
+</div>
+<div class="kpi" id="eKpi"></div>
+<div class="chart"><h4>横のずれ [m]</h4><canvas id="cE" height="300"></canvas><div class="tip"></div>
+<div class="legend"><span><i style="border-top:2.5px solid var(--acc)"></i>今の設定</span><span><i style="border-top:2px dashed #d0402c"></i>止めない場合</span><span><i style="border-top:2px dashed var(--muted)"></i>車線の端（±0.85 m）</span><span><b class="sw" style="background:var(--acc2);opacity:.35"></b>検出まで</span><span><b class="sw" style="background:var(--acc3);opacity:.35"></b>アシストを止めるまで</span></div></div>
+<h3>車速ごとの FTTI の目安（今の切れ角、止めない・運転者も修正しない場合）</h3>
+<div class="tbl"><table class="num" id="eTbl"></table></div>
+<p class="note">モデル：故障は 0.5 秒に起き、EPS の応答（時定数 0.08 s）で切れ角が増える。アシストを止めると、FRTI の間に切れ角が 0 に戻る。運転者の修正は、ずれと向きを戻す操作（ゲインは一定）。実際の FTTI は、車線の位置、カーブ、対向車の有無などで変わる。</p>
+</div>
+
+<script>
+const $=id=>document.getElementById(id);
+const dark=matchMedia('(prefers-color-scheme: dark)');
+const css=n=>getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+const G=9.81;
+function prep(cv){const dpr=window.devicePixelRatio||1,w=cv.clientWidth,h=+cv.getAttribute('height');cv.width=w*dpr;cv.height=h*dpr;cv.style.height=h+'px';const c=cv.getContext('2d');c.setTransform(dpr,0,0,dpr,0,0);c.clearRect(0,0,w,h);c.font='12px "Yu Gothic UI",sans-serif';return {c,w,h};}
+const ticks=(lo,hi,n)=>{const st=Math.pow(10,Math.floor(Math.log10((hi-lo)/n)));const s=[1,2,2.5,5,10].map(m=>m*st).find(s=>(hi-lo)/s<=n)||st*10;const a=[];for(let x=Math.ceil(lo/s)*s;x<=hi+1e-9;x+=s)a.push(+x.toFixed(6));return a;};
+function frame(c,box,xr,yr,xl,yl,noGrid){
+  const {l,t,r,b}=box,X=x=>l+(x-xr[0])/(xr[1]-xr[0])*(r-l),Y=y=>b-(y-yr[0])/(yr[1]-yr[0])*(b-t);
+  c.strokeStyle=css('--grid');c.lineWidth=1;c.fillStyle=css('--muted');c.textAlign='right';c.textBaseline='middle';
+  ticks(yr[0],yr[1],5).forEach(y=>{if(!noGrid){c.beginPath();c.moveTo(l,Y(y));c.lineTo(r,Y(y));c.stroke();}c.fillText(y,l-5,Y(y));});
+  c.textAlign='center';c.textBaseline='top';ticks(xr[0],xr[1],7).forEach(x=>c.fillText(x,X(x),b+5));
+  c.strokeStyle=css('--muted');c.beginPath();c.moveTo(l,b);c.lineTo(r,b);c.stroke();
+  c.fillText(xl,(l+r)/2,b+20);c.save();c.translate(12,(t+b)/2);c.rotate(-Math.PI/2);c.fillText(yl,0,-6);c.restore();
+  return {X,Y};
+}
+function tip(cv,html,x,y){const t=cv.parentNode.querySelector('.tip');if(!html){t.style.display='none';return;}t.innerHTML=html;t.style.display='block';const pw=cv.parentNode.clientWidth;t.style.left=Math.max(4,Math.min(x+14,pw-t.offsetWidth-4))+'px';t.style.top=(y+10)+'px';}
+function line(c,pts,X,Y,col,w,dash){c.strokeStyle=col;c.lineWidth=w;c.lineJoin='round';c.setLineDash(dash||[]);c.beginPath();pts.forEach(([x,y],k)=>k?c.lineTo(X(x),Y(y)):c.moveTo(X(x),Y(y)));c.stroke();c.setLineDash([]);}
+function dot(c,x,y,col){c.fillStyle=col;c.strokeStyle=css('--bg');c.lineWidth=2;c.beginPath();c.arc(x,y,5,0,7);c.fill();c.stroke();}
+const num=id=>parseFloat($(id).value);
+function hover(cv,box,pick,draw){const c=cv.getContext('2d'),snap=c.getImageData(0,0,cv.width,cv.height);
+  cv.onmousemove=e=>{const rc=cv.getBoundingClientRect(),mx=e.clientX-rc.left,my=e.clientY-rc.top;if(mx<box.l||mx>box.r){c.putImageData(snap,0,0);tip(cv);return;}
+    c.putImageData(snap,0,0);const h=draw(c,pick(mx,my),mx,my);tip(cv,h,mx,my);};
+  cv.onmouseleave=()=>{c.putImageData(snap,0,0);tip(cv);};}
+const rpm=w=>w*60/(2*Math.PI);
+
+// ================= 3章：ASIL =================
+function asilOf(s,e,c){if(!s||!e||!c)return 'QM';const n=s+e+c;return n>=10?'D':n===9?'C':n===8?'B':n===7?'A':'QM'}
+function asilRun(){
+  const s=+$('aS').value,e=+$('aE').value,c=+$('aC').value,a=asilOf(s,e,c);
+  const dsc={QM:'通常の品質管理で十分（機能安全の特別な要求なし）',A:'最もゆるい ASIL',B:'中程度',C:'厳しい',D:'最も厳しい（PMHF < 10 FIT など）'};
+  $('aKpi').innerHTML=`<div><small>S${s} + E${e} + C${c}</small><b>ASIL ${a==='QM'?'なし（QM）':a}</b><small>${dsc[a]}</small></div><div><small>合計の数字</small><b>${s+e+c}</b><small>10 → D、9 → C、8 → B、7 → A</small></div>`;
+  let h='<tr><th rowspan="2">S</th><th rowspan="2">E</th><th colspan="3">C</th></tr><tr><th>C1</th><th>C2</th><th>C3</th></tr>';
+  for(let S=1;S<=3;S++)for(let E=1;E<=4;E++){h+=`<tr>${E===1?`<td rowspan="4"><b>S${S}</b></td>`:''}<td>E${E}</td>`;for(let C=1;C<=3;C++){const x=asilOf(S,E,C);h+=`<td class="a${x} ${S===s&&E===e&&C===c?'on':''}">${x}</td>`}h+='</tr>'}
+  $('aTbl').innerHTML=h;
+}
+// ================= 4章：FTTI =================
+function fttiRun(){
+  const d=num('tD'),f=num('tF'),r=num('tR'),T=num('tT');if([d,f,r,T].some(isNaN))return;
+  const fd=d+f,tot=fd+r,ok=tot<=T,xm=Math.max(T,tot)*1.15;
+  const cv=$('cT'),{c,w,h}=prep(cv),box={l:20,t:14,r:w-20,b:h-30},X=x=>box.l+x/xm*(box.r-box.l);
+  const bar=(x0,x1,y,col,t)=>{c.fillStyle=col;c.globalAlpha=0.35;c.fillRect(X(x0),y,X(x1)-X(x0),22);c.globalAlpha=1;c.fillStyle=css('--fg');c.textAlign='center';c.textBaseline='middle';c.fillText(t,(X(x0)+X(x1))/2,y+11)};
+  bar(0,d,box.t,css('--acc2'),'診断の周期 '+d);bar(d,fd,box.t,css('--acc4'),'フィルター '+f);bar(fd,tot,box.t,css('--acc3'),'FRTI '+r);
+  c.fillStyle=css('--acc');c.globalAlpha=0.15;c.fillRect(X(0),box.t+34,X(T)-X(0),22);c.globalAlpha=1;c.fillStyle=css('--fg');c.textAlign='center';c.fillText('FTTI '+T+' ms（この間に安全状態にする）',X(T/2),box.t+45);
+  c.strokeStyle=ok?css('--acc3'):'#d0402c';c.lineWidth=2.5;c.beginPath();c.moveTo(X(tot),box.t-4);c.lineTo(X(tot),box.t+60);c.stroke();
+  c.strokeStyle=css('--muted');c.lineWidth=1;c.beginPath();c.moveTo(X(0),box.b);c.lineTo(X(xm),box.b);c.stroke();c.fillStyle=css('--muted');c.textBaseline='top';ticks(0,xm,8).forEach(x=>c.fillText(x,X(x),box.b+4));
+  c.fillStyle=ok?css('--acc3'):'#d0402c';c.textAlign='left';c.textBaseline='bottom';c.font='bold 13px "Yu Gothic UI",sans-serif';c.fillText(ok?`OK：${tot} ms ≦ FTTI（余裕 ${T-tot} ms）`:`NG：${tot} ms > FTTI（${tot-T} ms 足りない）`,X(0),box.b-2);
+}
+// ================= 5章：ハードウェアの指標 =================
+const HW=[['マイコン（MCU）',300,20,99,90],['電源 IC',100,30,99,90],['トルクセンサー（2 系統）',150,10,99,90],['モータードライバー',200,40,90,90],['CAN トランシーバー',50,50,99,60]];
+function hwInit(){$('hTbl').innerHTML='<tr><th>部品</th><th>故障率 [FIT]</th><th>安全な故障 [%]</th><th>DC（シングルポイント）[%]</th><th>DC（潜在）[%]</th><th>残余故障 [FIT]</th><th>潜在故障 [FIT]</th></tr>'+HW.map((r,i)=>`<tr><td>${r[0]}</td>${[1,2,3,4].map(j=>`<td><input id="hw${i}_${j}" type="number" step="any" value="${r[j]}"></td>`).join('')}<td id="hr${i}"></td><td id="hl${i}"></td></tr>`).join('');}
+function hwRun(){
+  const tgt={B:[90,60,100],C:[97,80,100],D:[99,90,10]}[$('hA').value];let L=0,RF=0,MPF=0,LAT=0;
+  HW.forEach((r,i)=>{const g=j=>num(`hw${i}_${j}`),l=g(1),sr=l*(1-g(2)/100),rf=sr*(1-g(3)/100),mpf=sr-rf,lat=mpf*(1-g(4)/100);L+=l;RF+=rf;MPF+=mpf;LAT+=lat;$('hr'+i).textContent=rf.toFixed(2);$('hl'+i).textContent=lat.toFixed(2);});
+  const spfm=(1-RF/L)*100,lfm=(1-LAT/(L-RF))*100,pm=RF+LAT*MPF*1e-9*10000;
+  const k=(v,ok,u,t)=>`<div><small>${t}</small><b class="${ok?'':'warn'}">${v}</b><small>${u}　${ok?'✓ 目標を満たす':'✗ 目標に届かない'}</small></div>`;
+  $('hKpi').innerHTML=k(spfm.toFixed(2)+'%',spfm>=tgt[0],'目標 ≧ '+tgt[0]+'%','SPFM')+k(lfm.toFixed(1)+'%',lfm>=tgt[1],'目標 ≧ '+tgt[1]+'%','LFM')+k(pm.toFixed(1)+' FIT',pm<tgt[2],'目標 < '+tgt[2]+' FIT','PMHF')+`<div><small>合計の故障率</small><b>${L.toFixed(0)} FIT</b><small>残余 ${RF.toFixed(1)}・潜在 ${LAT.toFixed(1)} FIT</small></div>`;
+}
+// ================= 6章：冗長化 =================
+function redRun(){
+  const l=num('rL')*1e-9,b=num('rB')/100,hy=num('rH');if(!(l>0&&hy>0))return;
+  const p1=t=>1-Math.exp(-l*t),p12=(t,bb)=>(1-Math.exp(-(1-bb)*l*t))**2+(1-Math.exp(-bb*l*t)),p23=t=>{const p=p1(t);return 3*p*p-2*p**3};
+  const T=15*hy;$('rKpi').innerHTML=`<div><small>15 年（${T} h）後：1 系統</small><b>${p1(T).toExponential(2)}</b></div><div><small>2 系統（β = ${(b*100).toFixed(1)}%）</small><b>${p12(T,b).toExponential(2)}</b><small>1 系統の ${(p1(T)/p12(T,b)).toFixed(0)} 分の 1</small></div><div><small>2 系統・共通原因なし</small><b>${p12(T,0).toExponential(2)}</b><small>共通原因が効果を大きく下げる</small></div><div><small>2oo3</small><b>${p23(T).toExponential(2)}</b></div>`;
+  const cv=$('cR'),{c,w,h}=prep(cv),box={l:52,t:12,r:w-12,b:h-42},{X}=frame(c,box,[0,15],[0,1],'使用年数','',true),lo=-12,hi=0,Y=p=>box.b-(Math.log10(Math.max(1e-12,p))-lo)/(hi-lo)*(box.b-box.t);
+  c.clearRect(0,box.t-8,box.l-1,box.b-box.t+14);c.fillStyle=css('--muted');c.textAlign='right';c.textBaseline='middle';c.strokeStyle=css('--grid');for(let e=lo;e<=hi;e+=2){c.beginPath();c.moveTo(box.l,Y(10**e));c.lineTo(box.r,Y(10**e));c.stroke();c.fillText('1e'+e,box.l-5,Y(10**e))}
+  const S=f=>{const a=[];for(let y=0.05;y<=15;y+=0.05)a.push([y,f(y*hy)]);return a};
+  line(c,S(p1),X,Y,'#d0402c',2.5);line(c,S(t=>p12(t,0)),X,Y,css('--acc'),2,[6,4]);line(c,S(t=>p12(t,b)),X,Y,css('--acc'),2.5);line(c,S(p23),X,Y,css('--acc3'),2.5);
+  hover(cv,box,mx=>Math.max(0.05,Math.min(15,(mx-box.l)/(box.r-box.l)*15)),(c,y)=>{const t=y*hy;dot(c,X(y),Y(p12(t,b)),css('--acc'));return `<b>${y.toFixed(1)} 年（${t.toFixed(0)} h）</b><br>1oo1 ${p1(t).toExponential(2)}<br>1oo2 ${p12(t,b).toExponential(2)}<br>2oo3 ${p23(t).toExponential(2)}`;});
+}
+// ================= 7章：FTA =================
+function ftaRun(){
+  const p=[1,2,3,4,5].map(i=>num('f'+i));if(p.some(x=>isNaN(x)||x<0))return;
+  const g2=p[1]*p[2],g3=p[3]*p[4],top=1-(1-p[0])*(1-g2)*(1-g3),e=x=>x.toExponential(1);
+  const nd=(x,y,w,t,v,cls)=>`<rect x="${x-w/2}" y="${y}" width="${w}" height="44" rx="6" class="${cls}"/><text x="${x}" y="${y+18}" text-anchor="middle" font-size="12">${t}</text><text x="${x}" y="${y+36}" text-anchor="middle" font-size="12" font-weight="bold">${v}</text>`;
+  const gate=(x,y,t)=>`<circle cx="${x}" cy="${y}" r="13" style="fill:var(--box);stroke:var(--fg)"/><text x="${x}" y="${y+4}" text-anchor="middle" font-size="10" font-weight="bold">${t}</text>`;
+  const ln=(x1,y1,x2,y2)=>`<path d="M${x1},${y1} L${x2},${y2}" class="s" style="stroke-width:1.5"/>`;
+  let s=nd(430,4,240,'意図しない急ブレーキ（トップ事象）',e(top)+' /h','f2')+ln(430,48,430,62)+gate(430,75,'OR');
+  [140,375,720].forEach(x=>s+=ln(430,88,x,108));
+  s+=nd(140,108,200,'① ソフトウェアの誤り',e(p[0]),'f4');
+  s+=nd(375,108,220,'センサー誤信号 × 見逃し',e(g2),'f1')+ln(375,152,375,164)+gate(375,177,'AND')+ln(375,190,290,206)+ln(375,190,460,206)+nd(290,206,160,'② センサーの誤信号',e(p[1]),'f3')+nd(460,206,160,'③ 監視の見逃し',e(p[2]),'f3');
+  s+=nd(720,108,220,'ECU の誤出力 × 監視の故障',e(g3),'f1')+ln(720,152,720,164)+gate(720,177,'AND')+ln(720,190,640,206)+ln(720,190,800,206)+nd(640,206,150,'④ ECU の誤出力',e(p[3]),'f3')+nd(800,206,110,'⑤ 監視 ECU',e(p[4]),'f3');
+  $('ftSvg').innerHTML=s;
+  const parts=[['① ソフトウェア',p[0]],['② × ③ センサー',g2],['④ × ⑤ ECU',g3]].sort((a,b)=>b[1]-a[1]);
+  $('fKpi').innerHTML=`<div><small>トップ事象の確率</small><b class="${top>=1e-8?'warn':''}">${e(top)} /h</b><small>${(top*1e9).toFixed(1)} FIT（ASIL D の目安 &lt; 10 FIT）</small></div><div><small>一番効いている経路</small><b>${parts[0][0]}</b><small>全体の ${(parts[0][1]/top*100).toFixed(0)}%</small></div><div><small>監視がない場合（③・⑤ = 1）</small><b>${e(1-(1-p[0])*(1-p[1])*(1-p[3]))} /h</b><small>監視（AND）の効果</small></div>`;
+}
+// ================= 10章：EPS の故障 =================
+function epsSim(o){
+  const dt=0.002,v=o.v/3.6,L=2.7,K=0.002,tf=0.5,td=tf+o.fd/1000,tr=o.fr/1000,dmax=o.dd*Math.PI/180;let d=0,r=0,psi=0,y=0,dd=0,tx=null,ym=0;const log=[];
+  for(let k=0,t=0;t<=4;k++,t=k*dt){
+    let tgt=t<tf?0:dmax;if(o.stop&&t>=td)tgt=dmax*Math.max(0,1-(t-td)/Math.max(1e-3,tr));
+    d+=(tgt-d)*dt/0.08;if(o.drv&&t>=tf+1.0){dd+=(-(0.12*y+0.8*psi)-dd)*dt/0.25}
+    const rt=v*(d+dd)/(L*(1+K*v*v));r+=(rt-r)*dt/0.1;psi+=r*dt;y+=v*Math.sin(psi)*dt;ym=Math.max(ym,Math.abs(y));if(tx===null&&Math.abs(y)>=0.85)tx=t-tf;
+    if(k%10===0)log.push({t,y,d:(d+dd)*180/Math.PI});}
+  return{log,ym,tx};}
+function epsRun(){
+  const o={v:num('eV'),dd:num('eD'),fd:num('eF'),fr:num('eR'),drv:$('eP').value==='1',stop:true};if(!(o.v>0))return;
+  const A=epsSim(o),B=epsSim({...o,stop:false,drv:false}),C=epsSim({...o,stop:false});
+  $('eKpi').innerHTML=`<div><small>横のずれの最大</small><b class="${A.ym>=0.85?'warn':''}">${A.ym.toFixed(2)} m</b><small>${A.ym>=0.85?'車線をはみ出す':'車線内（余裕 '+(0.85-A.ym).toFixed(2)+' m）'}</small></div><div><small>止めない・修正なしで、はみ出すまで（FTTI の目安）</small><b>${B.tx===null?'4 秒以上':(B.tx*1000).toFixed(0)+' ms'}</b></div><div><small>FDTI + FRTI</small><b class="${B.tx!==null&&(o.fd+o.fr)/1000>B.tx?'warn':''}">${o.fd+o.fr} ms</b><small>${B.tx===null||(o.fd+o.fr)/1000<=B.tx?'FTTI 以内':'FTTI を超えている'}</small></div><div><small>止めずに運転者の修正だけ</small><b class="${C.ym>=0.85?'warn':''}">${C.ym.toFixed(2)} m</b><small>${o.drv?'1 秒後に修正':'修正しない設定'}</small></div>`;
+  const ym=Math.min(3,Math.max(1.2,Math.ceil(Math.max(A.ym,Math.min(B.ym,3))*1.2*2)/2)),cl=v=>Math.max(-ym,Math.min(ym,v)),cv=$('cE'),{c,w,h}=prep(cv),box={l:46,t:12,r:w-12,b:h-42},{X,Y}=frame(c,box,[0,4],[-ym,ym],'時間 [s]','横のずれ [m]（＋：切れた向き）');
+  const td=0.5+o.fd/1000;c.globalAlpha=0.3;c.fillStyle=css('--acc2');c.fillRect(X(0.5),box.t,X(td)-X(0.5),box.b-box.t);c.fillStyle=css('--acc3');c.fillRect(X(td),box.t,X(td+o.fr/1000)-X(td),box.b-box.t);c.globalAlpha=1;
+  c.fillStyle=css('--muted');c.textAlign='left';c.textBaseline='top';c.fillText('故障',X(0.5)+2,box.t+2);
+  line(c,[[0,0.85],[4,0.85]],X,Y,css('--muted'),1.5,[5,4]);line(c,[[0,-0.85],[4,-0.85]],X,Y,css('--muted'),1.5,[5,4]);line(c,B.log.map(q=>[q.t,cl(q.y)]),X,Y,'#d0402c',2,[6,4]);line(c,A.log.map(q=>[q.t,cl(q.y)]),X,Y,css('--acc'),2.5);
+  hover(cv,box,mx=>Math.max(0,Math.min(4,(mx-box.l)/(box.r-box.l)*4)),(c,t)=>{const i=Math.min(A.log.length-1,Math.round(t/0.02)),a=A.log[i],b=B.log[i];dot(c,X(a.t),Y(cl(a.y)),css('--acc'));return `<b>t = ${a.t.toFixed(2)} s</b><br>ずれ ${a.y.toFixed(3)} m（切れ角 ${a.d.toFixed(2)}°）<br>止めない場合 ${Math.abs(b.y).toFixed(2)} m`;});
+  $('eTbl').innerHTML='<tr><th>車速 [km/h]</th>'+[40,60,80,100,120,140].map(v=>`<td>${v}</td>`).join('')+'</tr><tr><th>はみ出すまで [ms]</th>'+[40,60,80,100,120,140].map(v=>{const x=epsSim({...o,v,stop:false,drv:false});return `<td>${x.tx===null?'&gt; 3500':(x.tx*1000).toFixed(0)}</td>`}).join('')+'</tr>';
+}
+
+hwInit();
+let tmr=null;const later=f=>{clearTimeout(tmr);tmr=setTimeout(f,120)};
+function all(){asilRun();fttiRun();hwRun();redRun();ftaRun();epsRun();}
+document.querySelectorAll('input,select').forEach(e=>e.addEventListener('input',()=>later(all)));
+addEventListener('resize',()=>later(all));dark.addEventListener('change',all);
+all();
+</script>
+</body>
+</html>

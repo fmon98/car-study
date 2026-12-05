@@ -1,0 +1,329 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>サイバーセキュリティ学習ノート</title>
+<style>
+:root{--bg:#fbfaf7;--fg:#1f2328;--muted:#5b6470;--line:#d9d5cc;--acc:#1f5fa8;--acc2:#b8561d;--acc3:#2f7d4a;--acc4:#7a4fb0;--box:#f1eee7;--eq:#eef3fa;--grid:#e4e0d8;--band:rgba(184,86,29,.13)}
+@media (prefers-color-scheme:dark){:root{--bg:#17191c;--fg:#e6e6e3;--muted:#a3a9b1;--line:#3a3d42;--acc:#79aef0;--acc2:#f0a06b;--acc3:#6cc58a;--acc4:#b896e8;--box:#212328;--eq:#1d2633;--grid:#2c2f34;--band:rgba(240,160,107,.16)}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.8 "Yu Gothic UI","Meiryo",sans-serif}
+.wrap{max-width:920px;margin:0 auto;padding:24px 16px 80px}
+h1{font-size:1.9em;margin:.2em 0 .1em}
+h2{font-size:1.4em;margin:2.2em 0 .6em;padding-bottom:.2em;border-bottom:2px solid var(--acc)}
+h3{font-size:1.12em;margin:1.6em 0 .4em;color:var(--acc)}
+.lead{color:var(--muted)}
+nav{background:var(--box);border:1px solid var(--line);border-radius:8px;padding:12px 18px;margin:20px 0}
+nav ol{margin:0;padding-left:1.4em;columns:2}
+nav a,.lead a{color:var(--acc);text-decoration:none}
+.eq{background:var(--eq);border-left:4px solid var(--acc);padding:10px 16px;margin:12px 0;font-family:"Cambria Math","Cambria","Times New Roman",serif;font-size:1.12em;overflow-x:auto;white-space:nowrap}
+.eq .c{font-family:"Yu Gothic UI",sans-serif;font-size:.8em;color:var(--muted);margin-left:1.2em}
+.var{font-size:.92em;color:var(--muted);margin:-4px 0 12px 4px}
+.ex{background:var(--box);border:1px solid var(--line);border-left:4px solid var(--acc2);border-radius:6px;padding:10px 16px;margin:14px 0}
+.ex b.t{color:var(--acc2)}
+table{border-collapse:collapse;width:100%;margin:10px 0;font-size:.95em}
+th,td{border:1px solid var(--line);padding:6px 10px;text-align:left;vertical-align:top}
+th{background:var(--box)}
+.tbl{overflow-x:auto}
+figure{margin:16px 0;text-align:center}
+figure svg{max-width:100%;height:auto}
+figcaption{font-size:.9em;color:var(--muted)}
+svg text{fill:var(--fg);font-family:"Yu Gothic UI",sans-serif}
+.s{stroke:var(--fg);fill:none;stroke-width:2}
+.f1{fill:var(--acc);opacity:.25;stroke:var(--acc);stroke-width:2}
+.f2{fill:var(--acc2);opacity:.25;stroke:var(--acc2);stroke-width:2}
+.f3{fill:var(--acc3);opacity:.25;stroke:var(--acc3);stroke-width:2}
+.f4{fill:var(--acc4);opacity:.25;stroke:var(--acc4);stroke-width:2}
+.calc{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px;background:var(--box);padding:14px;border-radius:8px;border:1px solid var(--line)}
+.calc label{font-size:.9em;color:var(--muted);display:block}
+.calc input,.calc select{width:100%;padding:5px 8px;font-size:1em;border:1px solid var(--line);border-radius:4px;background:var(--bg);color:var(--fg)}
+.num td:nth-child(n+2){text-align:right;font-variant-numeric:tabular-nums}
+.note{font-size:.9em;color:var(--muted)}
+.chart{position:relative;background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:8px;margin:12px 0}
+.chart h4{margin:0 0 4px;font-size:.95em}
+.chart canvas{width:100%;display:block}
+.tip{position:absolute;pointer-events:none;background:var(--box);border:1px solid var(--line);border-radius:6px;padding:4px 8px;font-size:.82em;line-height:1.5;display:none;white-space:nowrap;box-shadow:0 2px 6px rgba(0,0,0,.15);z-index:2}
+.legend{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:.82em;color:var(--muted);margin-top:4px;align-items:center}
+.legend i{display:inline-block;width:20px;height:0;margin-right:4px;vertical-align:middle}
+.legend b.sw{display:inline-block;width:12px;height:12px;border-radius:2px;margin-right:4px;vertical-align:-1px}
+.kpi{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin:12px 0}
+.kpi div{background:var(--box);border:1px solid var(--line);border-radius:8px;padding:8px 12px}
+.kpi small{display:block;color:var(--muted);font-size:.82em}
+.kpi b{font-size:1.5em;font-variant-numeric:tabular-nums}
+.warn{color:#d0402c;font-weight:bold}
+.eq .c{display:block;margin:4px 0 0;white-space:normal}
+</style>
+<style>.rk td{text-align:center}.rk td.on{outline:3px solid var(--acc);font-weight:bold}.r1{background:rgba(70,190,110,.18)}.r2{background:rgba(160,200,80,.22)}.r3{background:rgba(250,212,70,.25)}.r4{background:rgba(232,128,48,.25)}.r5{background:rgba(220,60,50,.25)}</style>
+</head>
+<body>
+<div class="wrap">
+<div style="font-size:.9em;margin:0 0 4px"><a href="../index.html" style="color:var(--acc);text-decoration:none">← トップ（目次）へ戻る</a></div>
+<h1>車載サイバーセキュリティ学習ノート</h1>
+<p class="lead">今のクルマは、携帯電話の回線・Bluetooth・充電器・スマートフォンのアプリなどで外の世界とつながり、ソフトウェアも無線で更新（OTA）されます。便利になる一方で、<b>外部からの不正なアクセス</b>でクルマが操られたり、情報が盗まれたりする危険が生まれました。その対策の考え方を定めたのが国際規格 <b>ISO/SAE 21434</b> と国連の法規 <b>UN-R155・R156</b> です。攻撃の入口、リスク評価（TARA）、多層防御、暗号の基礎、SecOC、セキュアブート、IDS（侵入検知）を、図と計算ツールで<b>守る側の視点</b>からまとめます。最後に、<b>CAN の通信を見張る IDS が、不正なメッセージを何秒で見つけるか</b>を試すシミュレーションがあります。ブラウザでそのまま開けます（オフライン可）。<br>
+<b>▶ <a href="3d.html">3D構造ビューア</a></b>（車載ネットワークと多層防御、SecOC によるなりすましの検出、セキュアブートと OTA を立体的に動かして見られます）<br>
+関連：<b><a href="../ee-architecture/note.html">E/Eアーキテクチャ学習ノート</a></b>（CAN・車載 Ethernet・ゾーン型・OTA）／<b><a href="../functional-safety/note.html">機能安全学習ノート</a></b></p>
+
+<nav><b>目次</b>
+<ol>
+<li><a href="#s1">車載サイバーセキュリティとは</a></li>
+<li><a href="#s2">攻撃の入口（アタックサーフェス）</a></li>
+<li><a href="#s3">法規と規格：UN-R155・R156・ISO/SAE 21434</a></li>
+<li><a href="#s4">TARA（脅威分析とリスク評価）</a></li>
+<li><a href="#s5">多層防御</a></li>
+<li><a href="#s6">暗号の基礎</a></li>
+<li><a href="#s7">SecOC：CAN メッセージの認証</a></li>
+<li><a href="#s8">セキュアブート・HSM・OTA</a></li>
+<li><a href="#s9">ゲートウェイ・IDS と運用（VSOC）</a></li>
+<li><a href="#s10">計算ツール：CAN の IDS のシミュレーション</a></li>
+</ol></nav>
+
+<!-- ================= 1 ================= -->
+<h2 id="s1">1. 車載サイバーセキュリティとは</h2>
+<p><b>サイバーセキュリティ</b>は、悪意のある第三者の<b>攻撃</b>から、クルマとその情報を守ることです。機能安全が「偶然の故障」を扱うのに対し、サイバーセキュリティは「意図的に、弱いところを狙ってくる相手」を扱います。相手は学習し、道具を作り、同じ弱点を何台にも使えるので、<b>1 つの弱点が数十万台の問題</b>になりえます。</p>
+<div class="tbl"><table>
+<tr><th>守るもの（情報セキュリティの 3 要素）</th><th>意味</th><th>クルマでの例</th></tr>
+<tr><td><b>機密性</b>（Confidentiality）</td><td>見せてはいけない人に見せない</td><td>位置の履歴、連絡先、暗号の鍵、制御ソフトの中身</td></tr>
+<tr><td><b>完全性</b>（Integrity）</td><td>勝手に書き換えさせない</td><td>ブレーキの指令、ソフトウェア、走行距離</td></tr>
+<tr><td><b>可用性</b>（Availability）</td><td>使いたいときに使える</td><td>通信を妨害されてもブレーキ・ステアリングが働く</td></tr>
+</table></div>
+<p>2015 年には、セキュリティの研究者が携帯電話の回線を通じて、市販車のインフォテインメント（カーナビ・オーディオ）に入り込み、そこから車載ネットワークへ指令を送ってステアリングやブレーキに影響を与えられることを公表し、140 万台規模のリコールになりました。これをきっかけに、<b>設計の段階から</b>セキュリティを作り込み、<b>販売した後も</b>新しい脅威を監視して対策し続ける仕組みが法規で求められるようになりました。</p>
+<p class="note">このノートは、防御の仕組みを理解するための教材です。攻撃の具体的な手順は扱いません。</p>
+
+<!-- ================= 2 ================= -->
+<h2 id="s2">2. 攻撃の入口（アタックサーフェス）</h2>
+<p>攻撃者がクルマに触れることのできる場所を<b>アタックサーフェス</b>（攻撃面）と呼びます。入口は大きく 3 つに分けられます。</p>
+<div class="tbl"><table>
+<tr><th>種類</th><th>入口の例</th><th>特徴</th></tr>
+<tr><td><b>遠隔</b>（リモート）</td><td>携帯電話の回線（テレマティクス）、Wi-Fi、メーカーのサーバー・スマホアプリ、OTA</td><td>離れた所から、<b>多くの車に同時に</b>攻撃できる。影響が最も大きい</td></tr>
+<tr><td><b>近距離の無線</b></td><td>Bluetooth、スマートキー（電波）、タイヤ空気圧センサー、V2X</td><td>近くにいる必要がある。スマートキーの電波を中継する<b>リレーアタック</b>による盗難が実際に起きている</td></tr>
+<tr><td><b>物理的な接続</b></td><td>OBD-II ポート（診断用の差し込み口）、USB、充電ケーブル（EV）、車載ネットワークの配線、ECU そのもの</td><td>車に触れる必要がある。ヘッドライトの裏の配線から CAN に入り込む盗難（CAN インジェクション）も報告されている</td></tr>
+</table></div>
+<p>入口から入った攻撃者は、外とつながる ECU（テレマティクス、インフォテインメント）を足がかりにして、<b>車載ネットワークの中を移動</b>し、ブレーキ・ステアリング・パワートレインなどの重要な ECU を目指します。そのため、入口を守るだけでなく、<b>途中の通り道と目的地</b>でも防ぐ多層防御（5 章）が必要です。</p>
+
+<!-- ================= 3 ================= -->
+<h2 id="s3">3. 法規と規格：UN-R155・R156・ISO/SAE 21434</h2>
+<div class="tbl"><table>
+<tr><th>名前</th><th>種類</th><th>内容</th></tr>
+<tr><td><b>UN-R155</b></td><td>国連の法規（WP.29）</td><td>自動車メーカーに <b>CSMS</b>（サイバーセキュリティ管理システム）を求める。組織の体制とプロセスの認証と、車種ごとの型式認可の 2 段階。リスクの評価、対策、販売後の監視と対応を含む</td></tr>
+<tr><td><b>UN-R156</b></td><td>国連の法規（WP.29）</td><td><b>SUMS</b>（ソフトウェア更新管理システム）を求める。どの車にどのバージョンのソフトが入っているかの管理、更新の安全性（失敗しても安全、運転中は更新しないなど）</td></tr>
+<tr><td><b>ISO/SAE 21434</b></td><td>国際規格</td><td>車両のサイバーセキュリティ・エンジニアリングの進め方。コンセプトから開発、生産、運用、廃棄までのライフサイクルで、何をすべきかを定める。R155 に適合するための<b>実質的な手引き</b></td></tr>
+<tr><td>ISO 24089</td><td>国際規格</td><td>ソフトウェア更新のエンジニアリング（R156 に対応）</td></tr>
+</table></div>
+<p>日本と EU では、R155・R156 が 2022 年 7 月から新しい型式の車に、2024 年 7 月からはすべての新車に適用されています。対策が認められないと、その車は<b>販売できません</b>。</p>
+<p>ISO/SAE 21434 の流れは機能安全とよく似ています。<b>アイテム定義</b> → <b>TARA</b>（4 章）→ <b>サイバーセキュリティ目標</b> → 要求 → 設計・実装 → 検証（侵入テスト・ファジングなど）→ 生産 → <b>運用中の監視と脆弱性への対応</b>。違うのは、脅威が時間とともに変わるので、<b>販売した後も</b>ずっと見張り続ける点です。</p>
+
+<!-- ================= 4 ================= -->
+<h2 id="s4">4. TARA（脅威分析とリスク評価）</h2>
+<p><b>TARA</b>（Threat Analysis and Risk Assessment）は、守るべきもの（<b>資産</b>）を挙げ、その資産が攻撃されたときの<b>被害の大きさ</b>と、攻撃の<b>実現可能性</b>から<b>リスク値</b>を決める作業です。</p>
+<ol>
+<li><b>資産の特定</b>：例「ブレーキ ECU への CAN メッセージ（完全性）」</li>
+<li><b>ダメージシナリオ</b>：例「意図しないブレーキで後続車に追突される」</li>
+<li><b>影響の評価</b>：安全（S）・財産（F）・運行（O）・プライバシー（P）の 4 つの観点で、無視できる／中程度／重大／深刻 を評価し、最も高いものを使う</li>
+<li><b>脅威シナリオ</b>：例「インフォテインメントを経由して、偽のブレーキ要求を CAN に送る」。STRIDE（なりすまし・改ざん・否認・情報漏えい・サービス妨害・権限昇格）で漏れなく考える</li>
+<li><b>攻撃経路の分析と実現可能性</b>：攻撃にかかる時間、必要な専門知識、内部情報、機会、道具を点数にする（下の計算ツール）</li>
+<li><b>リスク値の決定と対応</b>：影響と実現可能性の表から 1〜5 のリスク値を決め、<b>低減・回避・共有（保険など）・保有</b>のどれにするかを決める。低減するなら<b>サイバーセキュリティ目標</b>を立てる</li>
+</ol>
+<div class="calc">
+<div><label>影響の大きさ</label><select id="kI"><option value="0">無視できる</option><option value="1">中程度</option><option value="2">重大</option><option value="3" selected>深刻（生命に関わる）</option></select></div>
+<div><label>攻撃にかかる時間</label><select id="kT"><option value="0">1 日以内</option><option value="1">1 週間以内</option><option value="4" selected>1 か月以内</option><option value="17">6 か月以内</option><option value="19">6 か月より長い</option></select></div>
+<div><label>必要な専門知識</label><select id="kE"><option value="0">素人</option><option value="3">熟練者</option><option value="6" selected>専門家</option><option value="8">複数の専門家</option></select></div>
+<div><label>対象の知識（内部情報）</label><select id="kK"><option value="0">公開情報</option><option value="3" selected>制限された情報</option><option value="7">機密情報</option><option value="11">極秘情報</option></select></div>
+<div><label>機会（車に近づけるか）</label><select id="kW"><option value="0" selected>無制限（遠隔）</option><option value="1">容易</option><option value="4">中程度</option><option value="10">困難</option></select></div>
+<div><label>必要な機材</label><select id="kQ"><option value="0">市販の標準品</option><option value="4" selected>専用品</option><option value="7">特注品</option><option value="9">複数の特注品</option></select></div>
+</div>
+<div class="kpi" id="kKpi"></div>
+<div class="tbl"><table class="rk" id="kTbl"></table></div>
+<p class="note">攻撃ポテンシャルの点数の合計が 0〜9 なら実現可能性「高」、10〜13「中」、14〜19「低」、20 以上「非常に低い」（ISO/SAE 21434 の附属書の例）。リスク値の表も例で、実際の基準は各社が決める。</p>
+
+<!-- ================= 5 ================= -->
+<h2 id="s5">5. 多層防御</h2>
+<p>どんな対策にも穴はありえるので、<b>何重もの壁</b>を作り、1 枚破られても次で止める（あるいは気づく）ようにします。これを<b>多層防御</b>（Defense in Depth）と呼びます。</p>
+<figure>
+<svg viewBox="0 0 860 250" width="860">
+<rect x="10" y="10" width="840" height="230" rx="14" class="f4"/><text x="24" y="32" font-weight="bold">① 外部との境界</text><text x="24" y="50" font-size="12">TLS（暗号化通信）・機器の認証・ファイアウォール・不要なポートを閉じる</text>
+<rect x="40" y="62" width="780" height="168" rx="12" class="f3"/><text x="54" y="84" font-weight="bold">② ゲートウェイ（ネットワークの分割）</text><text x="54" y="102" font-size="12">ドメイン・ゾーンに分け、決められたメッセージだけを通す（フィルタリング）・IDS で見張る</text>
+<rect x="70" y="114" width="720" height="106" rx="10" class="f1"/><text x="84" y="136" font-weight="bold">③ 車載ネットワークの通信</text><text x="84" y="154" font-size="12">SecOC（メッセージ認証）・車載 Ethernet の MACsec</text>
+<rect x="100" y="164" width="660" height="48" rx="8" class="f2"/><text x="114" y="185" font-weight="bold">④ ECU の中</text><text x="114" y="203" font-size="12">セキュアブート・HSM（鍵の保管）・デバッグポートの封印・メモリ保護・最小権限</text>
+</svg>
+<figcaption>図1　多層防御（外側から順に破られても、内側で止める）</figcaption>
+</figure>
+<div class="tbl"><table>
+<tr><th>原則</th><th>意味</th></tr>
+<tr><td>最小権限</td><td>各 ECU・アプリに、必要最小限のことしか許さない（インフォテインメントはブレーキの指令を送れない）</td></tr>
+<tr><td>分離</td><td>安全に関わる部分と、外とつながる部分を分ける（ゲートウェイ、ハイパーバイザー）</td></tr>
+<tr><td>検知と対応</td><td>完全には防げない前提で、異常に気づき（IDS）、記録し、対応する（VSOC、OTA での修正）</td></tr>
+<tr><td>セキュア・バイ・デザイン</td><td>あとから付け足すのではなく、設計の初めから組み込む</td></tr>
+</table></div>
+
+<!-- ================= 6 ================= -->
+<h2 id="s6">6. 暗号の基礎</h2>
+<div class="tbl"><table>
+<tr><th>道具</th><th>仕組み</th><th>何に使うか</th><th>代表例</th></tr>
+<tr><td><b>共通鍵暗号</b></td><td>送り手と受け手が<b>同じ鍵</b>を持つ。速い</td><td>データの暗号化</td><td>AES（鍵 128・256 ビット）</td></tr>
+<tr><td><b>MAC</b>（メッセージ認証コード）</td><td>共通鍵でメッセージから短い「タグ」を計算して付ける。鍵を知らないと正しいタグを作れない</td><td>改ざん・なりすましの検出（<b>SecOC</b>）</td><td>AES-CMAC、HMAC</td></tr>
+<tr><td><b>ハッシュ</b></td><td>データの「指紋」。1 ビット変わると全く違う値になる</td><td>ソフトウェアが改ざんされていないかの確認</td><td>SHA-256</td></tr>
+<tr><td><b>公開鍵暗号・電子署名</b></td><td><b>秘密鍵</b>で署名し、誰でも持てる<b>公開鍵</b>で確かめる。遅いが、鍵を配りやすい</td><td>ソフトウェアの署名（セキュアブート・OTA）、証明書、鍵の交換</td><td>RSA、ECDSA、（今後）耐量子暗号</td></tr>
+</table></div>
+<p>暗号の強さは、鍵の長さで決まります。鍵を知らない攻撃者が全部の鍵を試す（総当たり）と、平均して鍵の数の半分を試す必要があります。</p>
+<div class="eq">平均の試行回数 = 2<sup>n</sup> / 2 　，　かかる時間 = 2<sup>n−1</sup> / （1 秒あたりの試行回数） <span class="c">n：鍵の長さ [ビット]。1 ビット増えるごとに 2 倍になる</span></div>
+<div class="calc">
+<div><label>1 秒あたりに試せる鍵の数</label><select id="bR"><option value="1e6">100 万（パソコン 1 台・遅い方式）</option><option value="1e12" selected>1 兆（専用の計算機）</option><option value="1e18">100 京（世界最大級の計算資源）</option></select></div>
+<div><label>今の鍵の長さ [ビット]</label><input id="bN" type="number" value="128"></div>
+</div>
+<div class="kpi" id="bKpi"></div>
+<div class="chart"><h4>鍵の長さと、総当たりにかかる時間（対数目盛り）</h4><canvas id="cB" height="260"></canvas><div class="tip"></div>
+<div class="legend"><span><i style="border-top:2.5px solid var(--acc)"></i>かかる時間</span><span><i style="border-top:2px dashed var(--muted)"></i>1 日・1 年・宇宙の年齢（138 億年）</span></div></div>
+<p class="note">共通鍵の 128 ビットは、今のところ総当たりでは破れない。ただし、鍵の保管が甘い、乱数が弱い、実装に誤りがある、などの理由で破られることが多いので、HSM（8 章）や正しい実装が重要。公開鍵暗号は、将来の量子コンピューターで破られるおそれがあり、耐量子暗号への移行が進められている。</p>
+
+<!-- ================= 7 ================= -->
+<h2 id="s7">7. SecOC：CAN メッセージの認証</h2>
+<p>CAN には<b>送り手を確かめる仕組みがありません</b>。どの ECU も、どの ID のメッセージでも送れるので、ネットワークに入り込まれると「ブレーキをかけろ」という偽のメッセージを送れてしまいます。<b>SecOC</b>（Secure Onboard Communication、AUTOSAR の仕様）は、メッセージに <b>MAC</b> と<b>フレッシュネス値</b>（毎回増えるカウンターや時刻）を付けて、受け手が確かめる仕組みです。</p>
+<div class="eq">MAC = AES-CMAC（鍵, ID ‖ データ ‖ フレッシュネス値）の先頭 m ビット 　，　偽造が 1 回で通る確率 = 2<sup>−m</sup> <span class="c">フレッシュネス値で、昔のメッセージをそのまま送り直す「リプレイ攻撃」を防ぐ。CAN（8 バイト）では MAC を 24〜32 ビットに切り詰めることが多い</span></div>
+<div class="calc">
+<div><label>MAC の長さ [ビット]</label><input id="mM" type="number" value="24"></div>
+<div><label>フレッシュネス値（送る分）[ビット]</label><input id="mF" type="number" value="8"></div>
+<div><label>元のデータ [バイト]</label><input id="mD" type="number" value="4"></div>
+<div><label>通信方式</label><select id="mB"><option value="8">CAN（最大 8 バイト）</option><option value="64">CAN FD（最大 64 バイト）</option></select></div>
+<div><label>攻撃者が 1 秒に送れる偽メッセージ</label><input id="mR" type="number" value="1000"></div>
+</div>
+<div class="kpi" id="mKpi"></div>
+<div class="chart"><h4>MAC の長さと、偽造が通るまでの平均時間（対数目盛り）</h4><canvas id="cM" height="250"></canvas><div class="tip"></div></div>
+<p class="note">受け手は MAC が合わないメッセージを捨て、続けて失敗したら記録・警告する。偽造の試行には大量のメッセージが必要で、IDS（9・10 章）で気づける。重要な制御には長い MAC を使える CAN FD や車載 Ethernet が向く。</p>
+
+<!-- ================= 8 ================= -->
+<h2 id="s8">8. セキュアブート・HSM・OTA</h2>
+<p><b>セキュアブート</b>は、電源を入れたときに、これから動かすソフトウェアが正しいかを<b>電子署名で確かめてから</b>実行する仕組みです。書き換えられない ROM の中の最初のプログラムが、次のブートローダーを確かめ、ブートローダーがアプリを確かめる、という<b>信頼の連鎖</b>（Chain of Trust）を作ります。</p>
+<div class="tbl"><table>
+<tr><th>しくみ</th><th>内容</th></tr>
+<tr><td><b>HSM</b>（ハードウェア・セキュリティ・モジュール）</td><td>マイコンの中の、守られた小さな専用回路。鍵を外から読めない場所に保管し、暗号の計算をする。メインの CPU が乗っ取られても鍵は漏れない</td></tr>
+<tr><td>鍵の管理</td><td>車ごと・ECU ごとに違う鍵を、工場で安全に書き込む。1 台の鍵が漏れても、他の車には使えないようにする</td></tr>
+<tr><td>デバッグポートの封印</td><td>開発用の JTAG などを、出荷時に閉じるか、認証がないと使えないようにする</td></tr>
+<tr><td>セキュア診断</td><td>診断機からの書き換えの前に、チャレンジ・レスポンス認証（ランダムな問題に、鍵を使って答える）をする</td></tr>
+</table></div>
+<p><b>OTA</b>（無線でのソフトウェア更新）は、脆弱性を早く直すための重要な手段ですが、それ自体が攻撃の入口にもなります。そのため、更新のパッケージに<b>メーカーの署名</b>を付け、車側で確かめてから書き込みます。書き込みは<b>A/B の 2 面</b>のメモリの使っていない側に行い、確認できてから切り替えるので、失敗しても元のソフトで動き続けられます（ロールバック）。古いバージョンに戻す攻撃（ダウングレード）も、バージョン番号の確認で防ぎます。</p>
+
+<!-- ================= 9 ================= -->
+<h2 id="s9">9. ゲートウェイ・IDS と運用（VSOC）</h2>
+<p><b>セントラルゲートウェイ</b>は、ドメインやゾーンの間をつなぐ ECU で、<b>決められたメッセージだけを通す</b>フィルタリングを行います（例：インフォテインメントからシャシーへは、通すべきメッセージがない）。ゾーン型のアーキテクチャでは、ゾーン ECU と中央コンピューターがこの役割を受け持ちます。</p>
+<p><b>IDS</b>（侵入検知システム）は、ネットワークを見張り、ふだんと違う通信を見つけて記録・報告します。</p>
+<div class="tbl"><table>
+<tr><th>見張り方</th><th>例</th><th>得意・苦手</th></tr>
+<tr><td><b>ルールベース</b></td><td>決められていない ID、長さの違うメッセージ、診断中でないのに来た診断要求</td><td>誤検知が少ない。想定外の攻撃は見逃す</td></tr>
+<tr><td><b>周期の監視</b></td><td>10 ms ごとに来るはずのメッセージが、それより短い間隔で来た（10 章）</td><td>CAN のほとんどのメッセージは周期的なので効く。元の ECU を黙らせて置き換えると見逃す</td></tr>
+<tr><td>値・関係の監視</td><td>車速が急に 0 ↔ 200 km/h に変わる、車速と車輪速が合わない</td><td>置き換え攻撃にも効く。しきい値の調整が難しい</td></tr>
+<tr><td>機械学習</td><td>ふだんの通信を学習し、外れたものを見つける</td><td>未知の攻撃にも効く可能性。理由の説明が難しい</td></tr>
+</table></div>
+<p>車で見つけた異常はメーカーへ送られ、<b>VSOC</b>（Vehicle Security Operation Center）で、多くの車の情報と合わせて分析されます。新しい攻撃とわかれば、OTA で対策のソフトを配ります。R155 は、この<b>販売後の監視と対応</b>の体制を求めています。</p>
+
+<!-- ================= 10 ================= -->
+<h2 id="s10">10. 計算ツール：CAN の IDS のシミュレーション</h2>
+<p>ある ECU が、ID 0x0C1 のメッセージを 10 ms ごとに送っています（実際の送信間隔は、ばらつき σ で揺れる）。1 秒の時点で、ネットワークに入り込んだ攻撃者が<b>同じ ID の偽メッセージ</b>を送り始めます。受け手側の IDS は、メッセージの<b>間隔</b>を見張り、「周期の半分より短い間隔」が決められた時間の中に何回あったら警報を出します。しきい値を変えて、<b>早く見つけること</b>と<b>誤った警報を出さないこと</b>のバランスを確かめます。</p>
+<div class="eq">短い間隔 ⇔ Δt &lt; k · T 　，　警報 ⇔ 直近 W ms の短い間隔の数 ≧ N <span class="c">T：周期 10 ms、k：判定の係数、W：見る時間の幅、N：警報を出す回数</span></div>
+<div class="calc">
+<div><label>攻撃の種類</label><select id="iA"><option value="add" selected>注入（元のメッセージに偽物を追加）</option><option value="slow">低頻度の注入（1 秒に 5 回）</option><option value="rep">置き換え（元の ECU を黙らせて偽物だけを送る）</option></select></div>
+<div><label>攻撃者の送信間隔 [ms]</label><input id="iR" type="number" value="10"></div>
+<div><label>送信のばらつき σ [ms]</label><input id="iJ" type="number" step="0.1" value="0.8"></div>
+<div><label>判定の係数 k</label><input id="iK" type="number" step="0.05" value="0.5"></div>
+<div><label>見る幅 W [ms]</label><input id="iW" type="number" value="100"></div>
+<div><label>警報を出す回数 N</label><input id="iN" type="number" value="3"></div>
+<div><label>SecOC</label><select id="iS"><option value="1" selected>あり（偽物は MAC が合わない）</option><option value="0">なし</option></select></div>
+</div>
+<div class="kpi" id="iKpi"></div>
+<div class="chart"><h4>受信したメッセージの間隔 [ms]（青：本物、赤：偽物）</h4><canvas id="cI" height="300"></canvas><div class="tip"></div>
+<div class="legend"><span><b class="sw" style="background:var(--acc)"></b>本物の ECU から</span><span><b class="sw" style="background:#d0402c"></b>攻撃者から</span><span><i style="border-top:2px dashed var(--muted)"></i>短い間隔のしきい値（k·T）</span><span><b class="sw" style="background:#d0402c;opacity:.25"></b>IDS の警報</span></div></div>
+<p class="note">誤警報の数は、攻撃のない状態を 10 分間続けたときの値（乱数は毎回同じ）。低頻度の注入は、N を 1 にすると見つかるが、ばらつき σ が大きいと誤警報が出やすくなる。置き換え攻撃では間隔がふだんと同じなので、周期の監視では見つからない。値の監視や SecOC と組み合わせる必要がある。</p>
+</div>
+
+<script>
+const $=id=>document.getElementById(id);
+const dark=matchMedia('(prefers-color-scheme: dark)');
+const css=n=>getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+const G=9.81;
+function prep(cv){const dpr=window.devicePixelRatio||1,w=cv.clientWidth,h=+cv.getAttribute('height');cv.width=w*dpr;cv.height=h*dpr;cv.style.height=h+'px';const c=cv.getContext('2d');c.setTransform(dpr,0,0,dpr,0,0);c.clearRect(0,0,w,h);c.font='12px "Yu Gothic UI",sans-serif';return {c,w,h};}
+const ticks=(lo,hi,n)=>{const st=Math.pow(10,Math.floor(Math.log10((hi-lo)/n)));const s=[1,2,2.5,5,10].map(m=>m*st).find(s=>(hi-lo)/s<=n)||st*10;const a=[];for(let x=Math.ceil(lo/s)*s;x<=hi+1e-9;x+=s)a.push(+x.toFixed(6));return a;};
+function frame(c,box,xr,yr,xl,yl,noGrid){
+  const {l,t,r,b}=box,X=x=>l+(x-xr[0])/(xr[1]-xr[0])*(r-l),Y=y=>b-(y-yr[0])/(yr[1]-yr[0])*(b-t);
+  c.strokeStyle=css('--grid');c.lineWidth=1;c.fillStyle=css('--muted');c.textAlign='right';c.textBaseline='middle';
+  ticks(yr[0],yr[1],5).forEach(y=>{if(!noGrid){c.beginPath();c.moveTo(l,Y(y));c.lineTo(r,Y(y));c.stroke();}c.fillText(y,l-5,Y(y));});
+  c.textAlign='center';c.textBaseline='top';ticks(xr[0],xr[1],7).forEach(x=>c.fillText(x,X(x),b+5));
+  c.strokeStyle=css('--muted');c.beginPath();c.moveTo(l,b);c.lineTo(r,b);c.stroke();
+  c.fillText(xl,(l+r)/2,b+20);c.save();c.translate(12,(t+b)/2);c.rotate(-Math.PI/2);c.fillText(yl,0,-6);c.restore();
+  return {X,Y};
+}
+function tip(cv,html,x,y){const t=cv.parentNode.querySelector('.tip');if(!html){t.style.display='none';return;}t.innerHTML=html;t.style.display='block';const pw=cv.parentNode.clientWidth;t.style.left=Math.max(4,Math.min(x+14,pw-t.offsetWidth-4))+'px';t.style.top=(y+10)+'px';}
+function line(c,pts,X,Y,col,w,dash){c.strokeStyle=col;c.lineWidth=w;c.lineJoin='round';c.setLineDash(dash||[]);c.beginPath();pts.forEach(([x,y],k)=>k?c.lineTo(X(x),Y(y)):c.moveTo(X(x),Y(y)));c.stroke();c.setLineDash([]);}
+function dot(c,x,y,col){c.fillStyle=col;c.strokeStyle=css('--bg');c.lineWidth=2;c.beginPath();c.arc(x,y,5,0,7);c.fill();c.stroke();}
+const num=id=>parseFloat($(id).value);
+function hover(cv,box,pick,draw){const c=cv.getContext('2d'),snap=c.getImageData(0,0,cv.width,cv.height);
+  cv.onmousemove=e=>{const rc=cv.getBoundingClientRect(),mx=e.clientX-rc.left,my=e.clientY-rc.top;if(mx<box.l||mx>box.r){c.putImageData(snap,0,0);tip(cv);return;}
+    c.putImageData(snap,0,0);const h=draw(c,pick(mx,my),mx,my);tip(cv,h,mx,my);};
+  cv.onmouseleave=()=>{c.putImageData(snap,0,0);tip(cv);};}
+const rpm=w=>w*60/(2*Math.PI);
+
+// ================= 4章：TARA =================
+const RISK=[[1,1,1,1],[1,2,2,3],[1,2,3,4],[2,3,4,5]],FN=['非常に低い','低','中','高'],IN=['無視できる','中程度','重大','深刻'];
+function taraRun(){
+  const I=+$('kI').value,ap=['kT','kE','kK','kW','kQ'].reduce((a,i)=>a+(+$(i).value),0),f=ap<=9?3:ap<=13?2:ap<=19?1:0,r=RISK[I][f];
+  const act=r>=4?'低減が必要（サイバーセキュリティ目標を立てて対策）':r===3?'低減を検討':r===2?'条件付きで保有（理由を記録）':'保有してよい';
+  $('kKpi').innerHTML=`<div><small>攻撃ポテンシャルの合計</small><b>${ap} 点</b><small>点数が高いほど攻撃が難しい</small></div><div><small>攻撃の実現可能性</small><b>${FN[f]}</b></div><div><small>リスク値（1〜5）</small><b class="${r>=4?'warn':''}">${r}</b><small>${act}</small></div>`;
+  let h='<tr><th>影響 ＼ 実現可能性</th>'+FN.map(x=>`<th>${x}</th>`).join('')+'</tr>';
+  for(let i=3;i>=0;i--)h+=`<tr><th>${IN[i]}</th>`+[0,1,2,3].map(j=>`<td class="r${RISK[i][j]} ${i===I&&j===f?'on':''}">${RISK[i][j]}</td>`).join('')+'</tr>';
+  $('kTbl').innerHTML=h;
+}
+// ================= 6章：総当たり =================
+const YR=3.156e7;
+function fmtT(s){if(s<1)return (s*1000).toPrecision(2)+' ms';if(s<60)return s.toPrecision(2)+' 秒';if(s<3600)return (s/60).toPrecision(2)+' 分';if(s<86400)return (s/3600).toPrecision(2)+' 時間';if(s<YR)return (s/86400).toPrecision(2)+' 日';const y=s/YR;return y<1e4?y.toPrecision(2)+' 年':y.toExponential(1)+' 年';}
+function bruteRun(){
+  const R=+$('bR').value,n=num('bN');if(!(n>0))return;const T=b=>Math.pow(2,b-1)/R;
+  $('bKpi').innerHTML=`<div><small>${n} ビットの鍵：平均の時間</small><b class="${T(n)<YR*10?'warn':''}">${fmtT(T(n))}</b><small>試行 2^${n-1} 回</small></div><div><small>56 ビット（昔の DES）</small><b>${fmtT(T(56))}</b></div><div><small>128 ビット（AES-128）</small><b>${fmtT(T(128))}</b><small>宇宙の年齢の ${(T(128)/YR/1.38e10).toExponential(1)} 倍</small></div>`;
+  const cv=$('cB'),{c,w,h}=prep(cv),box={l:58,t:12,r:w-12,b:h-42},lo=-6,hi=40,{X}=frame(c,box,[16,160],[0,1],'鍵の長さ [ビット]','',true),Y=s=>box.b-(Math.log10(Math.max(1e-6,s))-lo)/(hi-lo)*(box.b-box.t);
+  c.clearRect(0,box.t-8,box.l-1,box.b-box.t+14);c.fillStyle=css('--muted');c.textAlign='right';c.textBaseline='middle';c.strokeStyle=css('--grid');
+  for(let e=lo;e<=hi;e+=6){c.beginPath();c.moveTo(box.l,Y(10**e));c.lineTo(box.r,Y(10**e));c.stroke();c.fillText('1e'+e+' 秒',box.l-4,Y(10**e))}
+  [[86400,'1 日'],[YR,'1 年'],[1.38e10*YR,'宇宙の年齢']].forEach(([s,t])=>{line(c,[[16,s],[160,s]],X,Y,css('--muted'),1.2,[5,4]);c.fillStyle=css('--muted');c.textAlign='left';c.textBaseline='bottom';c.fillText(t,box.l+4,Y(s)-2)});
+  const pts=[];for(let b=16;b<=160;b++){const t=T(b);if(Math.log10(t)<=hi)pts.push([b,t])}line(c,pts,X,Y,css('--acc'),2.5);if(T(n)<=10**hi)dot(c,X(n),Y(T(n)),css('--acc'));
+  hover(cv,box,mx=>Math.round(16+(mx-box.l)/(box.r-box.l)*144),(c,b)=>{const t=T(b);if(Math.log10(t)<=hi)dot(c,X(b),Y(t),css('--acc'));return `<b>${b} ビット</b><br>${fmtT(t)}`;});
+}
+// ================= 7章：SecOC =================
+function canBits(d){return 47+8*d+Math.floor((34+8*d-1)/4)}
+function secocRun(){
+  const m=num('mM'),fv=num('mF'),d=num('mD'),B=+$('mB').value,R=num('mR');if([m,fv,d,R].some(isNaN))return;
+  const tot=d+Math.ceil((m+fv)/8),fit=tot<=B,tf=Math.pow(2,m-1)/R,bitsA=canBits(Math.min(8,d)),bitsB=B===8?(fit?canBits(tot):canBits(8)+canBits(Math.max(0,tot-8))):0;
+  $('mKpi').innerHTML=`<div><small>MAC ＋ フレッシュネスを足したデータ</small><b class="${fit?'':'warn'}">${tot} バイト</b><small>${fit?(B===8?'CAN の 1 フレームに収まる':'CAN FD に収まる'):'1 フレームに収まらない（2 つに分けるか CAN FD）'}</small></div><div><small>偽造が 1 回で通る確率</small><b>1 / ${Math.pow(2,m).toExponential(2)}</b></div><div><small>偽造が通るまでの平均（毎秒 ${R} 回）</small><b class="${tf<86400?'warn':''}">${fmtT(tf)}</b><small>その間、偽物を ${Math.pow(2,m-1).toExponential(1)} 回送り続ける必要</small></div>${B===8?`<div><small>CAN の通信量（このメッセージ）</small><b>+${((bitsB/bitsA-1)*100).toFixed(0)} %</b><small>${bitsA} → ${bitsB} ビット／回（スタッフビット込みの概算）</small></div>`:''}`;
+  const cv=$('cM'),{c,w,h}=prep(cv),box={l:58,t:12,r:w-12,b:h-42},lo=-3,hi=21,{X}=frame(c,box,[8,64],[0,1],'MAC の長さ [ビット]','',true),Y=s=>box.b-(Math.log10(Math.max(1e-3,s))-lo)/(hi-lo)*(box.b-box.t);
+  c.clearRect(0,box.t-8,box.l-1,box.b-box.t+14);c.fillStyle=css('--muted');c.textAlign='right';c.textBaseline='middle';c.strokeStyle=css('--grid');
+  for(let e=lo;e<=hi;e+=3){c.beginPath();c.moveTo(box.l,Y(10**e));c.lineTo(box.r,Y(10**e));c.stroke();c.fillText('1e'+e+' 秒',box.l-4,Y(10**e))}
+  [[3600,'1 時間'],[86400,'1 日'],[YR,'1 年'],[YR*15,'車の一生（15 年）']].forEach(([s,t],i)=>{line(c,[[8,s],[64,s]],X,Y,css('--muted'),1.2,[5,4]);c.fillStyle=css('--muted');c.textAlign='left';c.textBaseline='bottom';c.fillText(t,box.l+4+(i%2)*(box.r-box.l)*0.62,Y(s)-2)});
+  const T=b=>Math.pow(2,b-1)/R,pts=[];for(let b=8;b<=64;b++)if(Math.log10(T(b))<=hi)pts.push([b,T(b)]);line(c,pts,X,Y,css('--acc'),2.5);if(Math.log10(T(m))<=hi)dot(c,X(m),Y(T(m)),css('--acc'));
+  hover(cv,box,mx=>Math.round(8+(mx-box.l)/(box.r-box.l)*56),(c,b)=>{if(Math.log10(T(b))<=hi)dot(c,X(b),Y(T(b)),css('--acc'));return `<b>MAC ${b} ビット</b><br>${fmtT(T(b))}`;});
+}
+// ================= 10章：IDS =================
+function rng(seed){let s=seed>>>0;return()=>{s=(s*1664525+1013904223)>>>0;return s/4294967296}}
+function gauss(r){return Math.sqrt(-2*Math.log(r()+1e-12))*Math.cos(2*Math.PI*r())}
+function idsSim(o,dur,attack){
+  const r=rng(12345),T=10,msgs=[];
+  for(let t=0;t<dur;t+=T){if(attack&&o.a==='rep'&&t>=1000)break;msgs.push({t:t+gauss(r)*o.j,f:0})}
+  if(attack){const P=o.a==='slow'?200:o.a==='rep'?T:Math.max(0.5,o.r);for(let t=1000+(o.a==='rep'?3:3.7);t<dur;t+=P)msgs.push({t:t+(o.a==='rep'?gauss(r)*o.j:0),f:1})}
+  msgs.sort((a,b)=>a.t-b.t);const short=[],al=[];let det=null,fa=0,inA=false;
+  for(let i=1;i<msgs.length;i++){const m=msgs[i],dt=m.t-msgs[i-1].t;m.dt=dt;if(dt<o.k*T)short.push(m.t);while(short.length&&short[0]<m.t-o.W)short.shift();
+   const on=short.length>=o.N;if(on&&!inA){al.push([m.t,m.t]);if(m.t<1000||!attack)fa++;else if(det===null)det=m.t-1000}if(on)al[al.length-1][1]=m.t;inA=on}
+  return{msgs,al,det,fa}}
+function idsRun(){
+  const o={a:$('iA').value,r:num('iR'),j:Math.max(0,num('iJ')),k:num('iK'),W:num('iW'),N:Math.max(1,Math.round(num('iN')))},sec=$('iS').value==='1';if([o.r,o.k,o.W].some(isNaN))return;
+  const A=idsSim(o,2000,true),B=idsSim(o,600000,false),fakes=A.msgs.filter(m=>m.f).length;
+  $('iKpi').innerHTML=`<div><small>IDS が攻撃に気づくまで</small><b class="${A.det===null?'warn':''}">${A.det===null?'気づかない':A.det.toFixed(0)+' ms'}</b><small>攻撃開始（1 秒）から</small></div><div><small>誤警報（攻撃なしの 10 分間）</small><b class="${B.fa>0?'warn':''}">${B.fa} 回</b><small>${B.fa>0?'しきい値が厳しすぎる':'誤警報なし'}</small></div><div><small>偽メッセージ（1 秒間）</small><b>${fakes} 個</b><small>${sec?'SecOC で MAC が合わず、すべて捨てられる':'<span class="warn">受け手は本物と区別できない</span>'}</small></div><div><small>守り</small><b>${A.det!==null&&sec?'検知＋防御':A.det!==null?'検知のみ':sec?'防御のみ':'<span class="warn">なし</span>'}</b><small>${o.a==='rep'?'置き換えは間隔では見つからない':''}</small></div>`;
+  const cv=$('cI'),{c,w,h}=prep(cv),box={l:46,t:12,r:w-12,b:h-42},{X,Y}=frame(c,box,[0,2000],[0,25],'時間 [ms]','間隔 [ms]');
+  c.fillStyle='rgba(208,64,44,.2)';A.al.forEach(([a,b])=>{c.fillRect(X(a),box.t,Math.max(2,X(b+5)-X(a)),box.b-box.t)});
+  line(c,[[0,o.k*10],[2000,o.k*10]],X,Y,css('--muted'),1.5,[5,4]);line(c,[[1000,0],[1000,25]],X,Y,css('--muted'),1,[2,3]);c.fillStyle=css('--muted');c.textAlign='left';c.textBaseline='top';c.fillText('攻撃開始',X(1000)+3,box.t+2);
+  A.msgs.forEach(m=>{if(m.dt==null)return;c.fillStyle=m.f?'#d0402c':css('--acc');c.beginPath();c.arc(X(m.t),Y(Math.min(25,m.dt)),m.f?2.6:2,0,7);c.fill()});
+  hover(cv,box,mx=>(mx-box.l)/(box.r-box.l)*2000,(c,t)=>{let b=null;A.msgs.forEach(m=>{if(m.dt!=null&&(b===null||Math.abs(m.t-t)<Math.abs(b.t-t)))b=m});if(!b)return '';dot(c,X(b.t),Y(Math.min(25,b.dt)),b.f?'#d0402c':css('--acc'));return `<b>${b.t.toFixed(1)} ms</b><br>${b.f?'攻撃者から':'本物の ECU から'}<br>前のメッセージとの間隔 ${b.dt.toFixed(2)} ms`;});
+}
+
+let tmr=null;const later=f=>{clearTimeout(tmr);tmr=setTimeout(f,120)};
+function all(){taraRun();bruteRun();secocRun();idsRun();}
+document.querySelectorAll('input,select').forEach(e=>e.addEventListener('input',()=>later(all)));
+addEventListener('resize',()=>later(all));dark.addEventListener('change',all);
+all();
+</script>
+</body>
+</html>

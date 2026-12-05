@@ -1,0 +1,300 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>サイバーセキュリティ3D構造</title>
+<style>
+:root{--bg:#fbfaf7;--fg:#1f2328;--muted:#5b6470;--line:#d9d5cc;--acc:#1f5fa8;--acc2:#b8561d;--box:#f1eee7;--eq:#eef3fa;--cv:#e9edf2}
+@media (prefers-color-scheme:dark){:root{--bg:#17191c;--fg:#e6e6e3;--muted:#a3a9b1;--line:#3a3d42;--acc:#79aef0;--acc2:#f0a06b;--box:#212328;--eq:#1d2633;--cv:#101418}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:15px/1.7 "Yu Gothic UI","Meiryo",sans-serif}
+.wrap{max-width:1100px;margin:0 auto;padding:16px 16px 60px}
+h1{font-size:1.6em;margin:.2em 0}
+a{color:var(--acc)}
+.tabs{display:flex;flex-wrap:wrap;gap:6px;margin:12px 0}
+.tabs button,.ctl button{font:inherit;padding:6px 14px;border:1px solid var(--line);border-radius:6px;background:var(--box);color:var(--fg);cursor:pointer}
+.tabs button.on,.ctl button.on{background:var(--acc);color:#fff;border-color:var(--acc)}
+#cv{width:100%;height:62vh;min-height:360px;display:block;border-radius:10px;background:var(--cv);touch-action:none;cursor:grab}
+.bar{display:flex;flex-wrap:wrap;gap:14px;align-items:center;margin:10px 0;font-size:.92em;color:var(--muted)}
+.ctl{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;margin:8px 0}
+.ctl input[type=range]{width:200px}
+.row{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;width:100%}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+@media (max-width:800px){.grid{grid-template-columns:1fr}}
+.panel{background:var(--box);border:1px solid var(--line);border-radius:8px;padding:10px 16px}
+.panel h3{margin:.3em 0;color:var(--acc);font-size:1.05em}
+.eq{background:var(--eq);border-left:4px solid var(--acc);padding:6px 12px;margin:8px 0;font-family:"Cambria Math","Cambria","Times New Roman",serif;font-size:1.06em;overflow-x:auto;white-space:nowrap}
+table{border-collapse:collapse;width:100%;font-size:.92em}
+th,td{border:1px solid var(--line);padding:4px 8px;text-align:left}
+.warn{color:#d0402c;font-weight:bold}
+.lg span{display:inline-block;width:12px;height:12px;border-radius:2px;margin:0 4px 0 10px;vertical-align:-1px}
+</style>
+</head>
+<body>
+<div class="wrap">
+<div style="font-size:.9em;margin:0 0 4px"><a href="../index.html" style="color:var(--acc);text-decoration:none">← トップ（目次）へ戻る</a></div>
+<h1>サイバーセキュリティ3D構造</h1>
+<div class="bar">ドラッグで回転／ホイールで拡大縮小（外部ライブラリなし・オフラインで動作）　<a href="note.html">← 学習ノートへ</a>　<a href="../ee-architecture/3d.html">← E/Eアーキテクチャ3D構造へ</a></div>
+<div class="tabs" id="tabs"></div>
+<canvas id="cv"></canvas>
+<div class="bar">
+<button id="play" style="font:inherit;padding:4px 12px">一時停止</button>
+<label>動きの速さ <input id="spd" type="range" min="0.1" max="3" step="0.1" value="1"></label>
+<span class="lg">色：<span style="background:rgb(66,128,214)"></span>正常な通信<span style="background:rgb(220,60,50)"></span>攻撃・不正なデータ<span style="background:rgb(250,212,70)"></span>検知・警報<span style="background:rgb(150,156,166)"></span>遮断・破棄</span>
+</div>
+<div class="ctl" id="ctl"></div>
+<div class="grid">
+<div class="panel" id="desc"></div>
+<div class="panel" id="info"></div>
+</div>
+<div class="panel" id="parts" style="margin-top:16px"></div>
+</div>
+<script>
+// ---------- 数学 ----------
+const PI=Math.PI,cos=Math.cos,sin=Math.sin;
+const I3=[[1,0,0],[0,1,0],[0,0,1]];
+function mm(A,B){const C=[[0,0,0],[0,0,0],[0,0,0]];for(let i=0;i<3;i++)for(let j=0;j<3;j++)for(let k=0;k<3;k++)C[i][j]+=A[i][k]*B[k][j];return C}
+function mv(A,v){return[A[0][0]*v[0]+A[0][1]*v[1]+A[0][2]*v[2],A[1][0]*v[0]+A[1][1]*v[1]+A[1][2]*v[2],A[2][0]*v[0]+A[2][1]*v[1]+A[2][2]*v[2]]}
+function Rx(a){const c=cos(a),s=sin(a);return[[1,0,0],[0,c,-s],[0,s,c]]}
+function Ry(a){const c=cos(a),s=sin(a);return[[c,0,s],[0,1,0],[-s,0,c]]}
+const Q1=[[0,1,0],[0,0,1],[1,0,0]];
+const O=[0,0,0],G=9.81,DEG=PI/180,KM=3.6,S=10;   // 1 m = 10 単位
+const add=(a,b)=>[a[0]+b[0],a[1]+b[1],a[2]+b[2]],sub=(a,b)=>[a[0]-b[0],a[1]-b[1],a[2]-b[2]],scl=(a,k)=>[a[0]*k,a[1]*k,a[2]*k],nrm=a=>Math.hypot(a[0],a[1],a[2]);
+// ---------- 色 ----------
+const ORANGE=[232,128,48],BLUE=[66,128,214],STEEL=[160,168,182],DARK=[85,88,96],GOLD=[250,212,70],GREEN=[70,190,110],TIRE=[50,50,56],PURPLE=[150,110,200],REDC=[220,60,50],CYAN=[60,190,200];
+const ASPH=[92,96,104],GRASS=[112,140,98],LINEW=[236,236,236],WHITE=[236,237,241],GRAYC=[150,156,166];
+const lerpC=(a,b,t)=>{t=Math.max(0,Math.min(1,t));return a.map((x,i)=>x+(b[i]-x)*t)};
+// ---------- 形状生成 ----------
+function lathe(prof,n,c,stripes){const F=[];for(let i=0;i<n;i++){const a0=2*PI*i/n,a1=2*PI*(i+1)/n,d=(stripes&&Math.floor(i*stripes/n)%2)?0.72:1;
+ for(let j=0;j<prof.length-1;j++){const[r0,z0]=prof[j],[r1,z1]=prof[j+1];
+  F.push({v:[[r0*cos(a0),r0*sin(a0),z0],[r0*cos(a1),r0*sin(a1),z0],[r1*cos(a1),r1*sin(a1),z1],[r1*cos(a0),r1*sin(a0),z1]],c,d})}}return F}
+const cyl=(r,z0,z1,n,c,st)=>lathe([[0,z0],[r,z0],[r,z1],[0,z1]],n,c,st);
+function tr(F,t){return F.map(f=>({...f,v:f.v.map(p=>[p[0]+t[0],p[1]+t[1],p[2]+t[2]])}))}
+function xf(F,R,T){return F.map(f=>({...f,v:f.v.map(p=>{const q=mv(R,p);return[q[0]+T[0],q[1]+T[1],q[2]+T[2]]})}))}
+const sc=(F,k)=>F.map(f=>({...f,v:f.v.map(p=>[p[0]*k,p[1]*k,p[2]*k])}));
+function box(x0,x1,y0,y1,z0,z1,c){const p=(i,j,k)=>[[x0,x1][i],[y0,y1][j],[z0,z1][k]];
+ return[[p(0,0,0),p(1,0,0),p(1,1,0),p(0,1,0)],[p(0,0,1),p(1,0,1),p(1,1,1),p(0,1,1)],[p(0,0,0),p(1,0,0),p(1,0,1),p(0,0,1)],[p(0,1,0),p(1,1,0),p(1,1,1),p(0,1,1)],[p(0,0,0),p(0,1,0),p(0,1,1),p(0,0,1)],[p(1,0,0),p(1,1,0),p(1,1,1),p(1,0,1)]].map(v=>({v,c}))}
+function orientY(u){const ax=[u[2],0,-u[0]],s=Math.hypot(...ax),c=u[1];if(s<1e-6)return c<0?Rx(PI):I3;
+ const k=ax.map(x=>x/s),a=Math.atan2(s,c),C=cos(a),S_=sin(a),V=1-C;
+ return[[C+k[0]*k[0]*V,k[0]*k[1]*V-k[2]*S_,k[0]*k[2]*V+k[1]*S_],[k[1]*k[0]*V+k[2]*S_,C+k[1]*k[1]*V,k[1]*k[2]*V-k[0]*S_],[k[2]*k[0]*V-k[1]*S_,k[2]*k[1]*V+k[0]*S_,C+k[2]*k[2]*V]]}
+function rod(P,Q,r,c,n){const d=sub(Q,P),len=nrm(d);if(len<0.05)return[];return xf(xf(cyl(r,0,len,n||8,c),Q1,O),orientY(scl(d,1/len)),P)}
+function arrow(P,d,w){const len=nrm(d);if(len<0.5)return[];const hd=Math.min(len*0.45,w*3.2),M=orientY(scl(d,1/len));
+ return xf(xf(cyl(w/2,0,len-hd,8),Q1,O).concat(xf(lathe([[0,len-hd],[w*1.6,len-hd],[0,len]],10),Q1,O)),M,P)}
+function polyRods(pts,r,c,n){let F=[];for(let i=0;i<pts.length-1;i++)F=F.concat(rod(pts[i],pts[i+1],r,c,n||6));return F}
+// 路面の四角形（メートルで指定）・扇形・扇形の帯
+const quad=(x0,x1,z0,z1,c,y)=>{y=y||0;return{v:[[x0*S,y,z0*S],[x1*S,y,z0*S],[x1*S,y,z1*S],[x0*S,y,z1*S]],c}};
+function fanM(x,z,a,h,r,y){const n=Math.max(3,Math.ceil(h/4)),F=[];for(let i=0;i<n;i++){const a0=(a-h+2*h*i/n)*DEG,a1=(a-h+2*h*(i+1)/n)*DEG;
+ F.push({v:[[x*S,y,z*S],[(x+r*cos(a0))*S,y,(z+r*sin(a0))*S],[(x+r*cos(a1))*S,y,(z+r*sin(a1))*S]]})}return F}
+function ringM(x,z,a,h,r0,r1,y){const n=Math.max(3,Math.ceil(h/4)),F=[],P=(r,b)=>[(x+r*cos(b))*S,y,(z+r*sin(b))*S];
+ for(let i=0;i<n;i++){const a0=(a-h+2*h*i/n)*DEG,a1=(a-h+2*h*(i+1)/n)*DEG;F.push({v:[P(r0,a0),P(r0,a1),P(r1,a1),P(r1,a0)]})}return F}
+const smooth=(t,a,b)=>{const u=Math.max(0,Math.min(1,(t-a)/(b-a)));return u*u*(3-2*u)};
+
+// ---------- 描画エンジン（ペインタ法：トランスミッション3D構造と共通） ----------
+const cv=document.getElementById('cv'),ctx=cv.getContext('2d');
+const cam={yaw:0.5,pitch:0.4,dist:100};let RC=I3,W=0,H=0,FL=1,cur=null;
+const LT=(()=>{const v=[-0.4,0.6,0.7],n=Math.hypot(...v);return v.map(x=>x/n)})();
+function project(p){const q=mv(RC,[p[0]-cur.target[0],p[1]-cur.target[1],p[2]-cur.target[2]]);const d=cam.dist-q[2];return d<5?null:[W/2+FL*q[0]/d,H/2-FL*q[1]/d]}
+function render(){
+ const dpr=window.devicePixelRatio||1,cw=cv.clientWidth,ch=cv.clientHeight;
+ if(cv.width!==Math.round(cw*dpr)||cv.height!==Math.round(ch*dpr)){cv.width=Math.round(cw*dpr);cv.height=Math.round(ch*dpr)}
+ ctx.setTransform(dpr,0,0,dpr,0,0);W=cw;H=ch;FL=Math.min(W,H)*1.25;ctx.clearRect(0,0,W,H);
+ RC=mm(Rx(cam.pitch),Ry(cam.yaw));const tg=cur.target,list=[];
+ for(const pt of cur.parts){if(pt.hide)continue;
+  let R=I3,T=O,faces=pt.mesh;if(pt.dyn)faces=pt.dyn();else if(pt.M){const M=pt.M();R=M.R;T=M.T}
+  const RR=mm(RC,R),TT=mv(RC,[T[0]-tg[0],T[1]-tg[1],T[2]-tg[2]]),al=pt.alpha||1;
+  for(const f of faces){const n=f.v.length,q=new Array(n);let z=0,bad=false;
+   for(let i=0;i<n;i++){const p=f.v[i],a=mv(RR,p);a[0]+=TT[0];a[1]+=TT[1];a[2]=cam.dist-(a[2]+TT[2]);if(a[2]<5){bad=true;break}q[i]=a;z+=a[2]}
+   if(bad)continue;
+   let nx=0,ny=0,nz=0;for(let i=0;i<n;i++){const a=q[i],b=q[(i+1)%n];nx+=(a[1]-b[1])*(-a[2]-b[2]);ny+=(-a[2]+b[2])*(a[0]+b[0]);nz+=(a[0]-b[0])*(a[1]+b[1])}
+   const ln=Math.hypot(nx,ny,nz);if(ln<1e-9)continue;
+   const k=(0.3+0.7*Math.abs((nx*LT[0]+ny*LT[1]+nz*LT[2])/ln))*(f.d||1),c=f.c||pt.col;
+   list.push({p:q.map(a=>[W/2+FL*a[0]/a[2],H/2-FL*a[1]/a[2]]),z:z/n,s:`rgb(${c[0]*k|0},${c[1]*k|0},${c[2]*k|0})`,al,L:pt.bg||0})}}
+ list.sort((a,b)=>a.L!==b.L?b.L-a.L:b.z-a.z);ctx.lineJoin='round';ctx.lineWidth=0.6;
+ for(const f of list){ctx.beginPath();ctx.moveTo(f.p[0][0],f.p[0][1]);for(let i=1;i<f.p.length;i++)ctx.lineTo(f.p[i][0],f.p[i][1]);ctx.closePath();
+  ctx.globalAlpha=f.al;ctx.fillStyle=f.s;ctx.fill();if(f.al===1){ctx.strokeStyle=f.s;ctx.stroke()}}
+ ctx.globalAlpha=1;ctx.font='13px "Yu Gothic UI",sans-serif';
+ for(const lb of (cur.labels?cur.labels():[])){const s=project(lb.p);if(!s)continue;const w=ctx.measureText(lb.t).width+10;
+  ctx.fillStyle=lb.warn?'rgba(200,50,40,.85)':'rgba(20,24,30,.72)';ctx.fillRect(s[0]-w/2,s[1]-11,w,20);ctx.fillStyle='#fff';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(lb.t,s[0],s[1])}
+ if(cur.hud)cur.hud(ctx,W,H);
+}
+let drag=null;cv.addEventListener('pointerdown',e=>{drag=[e.clientX,e.clientY];cv.setPointerCapture(e.pointerId);cv.style.cursor='grabbing'});
+cv.addEventListener('pointermove',e=>{if(!drag)return;cam.yaw+=(e.clientX-drag[0])*0.008;cam.pitch=Math.max(-1.5,Math.min(1.5,cam.pitch+(e.clientY-drag[1])*0.008));drag=[e.clientX,e.clientY]});
+cv.addEventListener('pointerup',()=>{drag=null;cv.style.cursor='grab'});
+cv.addEventListener('wheel',e=>{e.preventDefault();cam.dist=Math.max(30,Math.min(9000,cam.dist*(e.deltaY>0?1.1:1/1.1)))},{passive:false});
+const f1=x=>x.toFixed(1),f2=x=>x.toFixed(2),f3=x=>x.toFixed(3),f0=x=>x.toFixed(0),$=id=>document.getElementById(id);
+function hudBox(c,x,y,w,h){c.fillStyle='rgba(20,24,30,.8)';c.fillRect(x,y,w,h);c.font='12px "Yu Gothic UI",sans-serif';c.textBaseline='middle'}
+function hudBar(c,x,y,w,label,val,min,max,col,txt){c.fillStyle='rgba(255,255,255,.8)';c.textAlign='left';c.fillText(label,x,y);
+ const bx=x+96,bw=w-170,z=bx+bw*(Math.max(0,-min))/(max-min);c.fillStyle='rgba(255,255,255,.15)';c.fillRect(bx,y-6,bw,12);c.fillStyle=col;const vx=bx+bw*(Math.max(min,Math.min(max,val))-min)/(max-min);c.fillRect(Math.min(z,vx),y-6,Math.abs(vx-z),12);
+ c.fillStyle='#fff';c.textAlign='right';c.fillText(txt,x+w-6,y)}
+// 折れ線（hist の各点から値を取り出して描く）
+function hudLine(c,data,X,Y,f,col,dash){c.strokeStyle=col;c.lineWidth=1.8;c.setLineDash(dash?[4,3]:[]);c.beginPath();let on=false;
+ data.forEach(d=>{const v=f(d);if(v==null||isNaN(v)){on=false;return}const xx=X(d.t),yy=Y(v);if(xx==null){on=false;return}on?c.lineTo(xx,yy):c.moveTo(xx,yy);on=true});c.stroke();c.setLineDash([])}
+const btns=(key,list,curv)=>list.map(([v,n])=>`<button data-${key}="${v}" class="${String(v)===String(curv)?'on':''}">${n}</button>`).join('');
+
+
+// ---------- 共通 ----------
+function mkPath(pts){const L=[0];for(let i=1;i<pts.length;i++)L.push(L[i-1]+nrm(sub(pts[i],pts[i-1])));return{pts,L,len:L[L.length-1]}}
+function at(P,u){u=Math.max(0,Math.min(1,u));const d=u*P.len;let i=1;while(i<P.L.length-1&&P.L[i]<d)i++;const f=(d-P.L[i-1])/((P.L[i]-P.L[i-1])||1);return add(P.pts[i-1],scl(sub(P.pts[i],P.pts[i-1]),f))}
+const uAt=(P,i)=>P.L[i]/P.len;
+const cube=(p,s,c)=>box(p[0]-s,p[0]+s,p[1]-s,p[1]+s,p[2]-s,p[2]+s,c);
+function wire(P,pts,r,c,al){P.push({mesh:polyRods(pts,r,c,6),col:c,alpha:al||0.35})}
+const ATK=REDC,NORM=BLUE,ALR=GOLD,OFF=[150,156,166];
+
+// ================= モデル1：車載ネットワークと多層防御 =================
+// 外部の入口 → TCU / IVI → セントラルゲートウェイ → シャシーの CAN → ブレーキ ECU
+const ND={cloud:[-60,22,-30],tcu:[-36,4,-24],ivi:[-36,4,0],obd:[-36,4,26],cgw:[0,4,0],eng:[34,4,-28],brk:[34,4,-4],eps:[34,4,14],body:[0,4,32],adas:[0,4,-34]};
+const ENT={remote:'遠隔（携帯回線 → TCU）',bt:'近距離（Bluetooth → インフォテインメント）',obd:'物理（OBD ポートに機器を差す）'};
+const ROUTE={remote:[[-60,22,-30],[-36,9,-24],[-36,5,-24],[-18,5,-24],[-18,5,-3],[0,5,-3],[18,5,-3],[18,5,-4],[34,5,-4]],
+ bt:[[-62,6,4],[-36,5,0],[-18,5,0],[0,5,0],[18,5,0],[18,5,-4],[34,5,-4]],
+ obd:[[-58,6,26],[-36,5,26],[-18,5,26],[-18,5,3],[0,5,3],[18,5,3],[18,5,-4],[34,5,-4]]};
+const RP={};for(const k in ROUTE)RP[k]=mkPath(ROUTE[k]);
+const netM={name:'① 車載ネットワークと多層防御',live:true,st:{e:'remote',L1:1,L2:1,L3:1,ids:1},cam:{yaw:0.35,pitch:0.85,dist:150},target:[-6,0,0],
+ reset(){Object.assign(this.st,{u:0,res:null,hold:0,ph:0})},
+ // どこで止まるか：[u の位置, 層の名前]
+ plan(){const s=this.st,P=RP[s.e],r=ROUTE[s.e],idx=p=>r.findIndex(q=>q[0]===p[0]&&q[2]===p[2]);
+  const uB=s.e==='obd'?null:uAt(P,s.e==='remote'?1:1),uG=uAt(P,r.findIndex(q=>q[0]===0)),uR=1;
+  const L=[];if(s.e!=='obd'&&s.L1)L.push([uB,'① 外部との境界（認証・ファイアウォール）']);if(s.L2)L.push([uG,s.e==='obd'?'② ゲートウェイ（セキュア診断の認証）':'② ゲートウェイ（メッセージのフィルタリング）']);if(s.L3)L.push([uR*0.97,'③ SecOC（MAC が合わず破棄）']);
+  return{stop:L.length?L[0][0]:1,by:L.length?L[0][1]:null,uG}},
+ step(dt){const s=this.st;s.ph+=dt*0.25;if(s.hold>0){s.hold-=dt;if(s.hold<=0)this.reset();return}
+  const p=this.plan();s.u+=dt*0.12;if(s.u>=p.stop){s.u=p.stop;s.res=p.by?'blk':'hit';s.by=p.by;s.hold=3}s.alarm=s.ids&&s.u>=p.uG-0.02},
+ build(){const me=this,P=[],s=this.st;
+  P.push({mesh:box(-46,46,-2,0,-42,42,[60,64,72]),col:DARK,alpha:0.35,bg:1});
+  // バス
+  wire(P,[[-36,3,-24],[-18,3,-24],[-18,3,26],[-36,3,26]],0.5,[120,170,230],0.6);wire(P,[[-18,3,0],[-36,3,0]],0.5,[120,170,230],0.6);wire(P,[[-18,3,0],[0,3,0]],0.6,[120,170,230],0.6);
+  wire(P,[[0,3,0],[18,3,0],[18,3,-28],[34,3,-28]],0.5,[120,170,230],0.6);wire(P,[[18,3,-4],[34,3,-4]],0.5,[120,170,230],0.6);wire(P,[[18,3,0],[18,3,14],[34,3,14]],0.5,[120,170,230],0.6);
+  wire(P,[[0,3,0],[0,3,32]],0.5,[120,170,230],0.6);wire(P,[[0,3,0],[0,3,-34]],0.5,[120,170,230],0.6);
+  const ecu=(k,c,w)=>{const p=ND[k];P.push({dyn:()=>box(p[0]-w,p[0]+w,0,8,p[2]-4,p[2]+4,c()),col:WHITE})};
+  ecu('tcu',()=>me.st.L1&&me.st.e==='remote'&&me.st.res==='blk'&&me.st.u<0.2?OFF:[110,150,200],5);ecu('ivi',()=>[110,150,200],5);
+  P.push({mesh:box(-40,-32,0,4,22,30,[90,90,100]),col:DARK});
+  ecu('cgw',()=>me.st.alarm?ALR:[150,110,200],6);ecu('eng',()=>[110,170,120],5);ecu('brk',()=>me.st.res==='hit'?ATK:[110,170,120],5);ecu('eps',()=>[110,170,120],5);ecu('body',()=>[200,180,120],5);ecu('adas',()=>[110,170,120],5);
+  P.push({mesh:box(-66,-54,18,26,-34,-26,[220,220,230]),col:WHITE});
+  // 境界の壁（①）
+  P.push({dyn:()=>me.st.L1?box(-43,-42,0,10,-30,6,[250,150,60]):[],col:ORANGE,alpha:0.35});
+  // 正常な通信
+  P.push({dyn:()=>{const F=[],ph=me.st.ph;[[[0,5,0],[18,5,0],[18,5,-4],[34,5,-4]],[[34,5,-28],[18,5,-28],[18,5,0],[0,5,0]],[[34,5,14],[18,5,14],[18,5,0]]].forEach((r,i)=>{const pp=mkPath(r);for(let k=0;k<3;k++)F.push(...cube(at(pp,(k/3+ph+i*0.2)%1),0.8,NORM))});return F},col:WHITE});
+  // 攻撃
+  P.push({dyn:()=>{const s=me.st,p=at(RP[s.e],s.u);return cube(p,1.6,s.res==='blk'?OFF:ATK)},col:WHITE});
+  this.parts=P;this.reset()},
+ update(dt,w){let r=dt*w;while(r>1e-6){const h=Math.min(0.02,r);this.step(h);r-=h}},
+ ctrl(){const s=this.st;return`<div class="row"><span>攻撃の入口：</span>${btns('ne',Object.entries(ENT),s.e)}</div>
+  <div class="row"><span>防御：</span><label><input type="checkbox" id="n1" ${s.L1?'checked':''}> ① 外部との境界</label><label><input type="checkbox" id="n2" ${s.L2?'checked':''}> ② ゲートウェイ</label><label><input type="checkbox" id="n3" ${s.L3?'checked':''}> ③ SecOC</label><label><input type="checkbox" id="n4" ${s.ids?'checked':''}> IDS（検知）</label></div>`},
+ bind(){const s=this.st,re=()=>{this.reset();$('ctl').innerHTML=this.ctrl();this.bind();updInfo()};document.querySelectorAll('[data-ne]').forEach(b=>b.onclick=()=>{s.e=b.dataset.ne;re()});
+  [['n1','L1'],['n2','L2'],['n3','L3'],['n4','ids']].forEach(([i,k])=>$(i).onchange=e=>{s[k]=e.target.checked?1:0;this.reset();updInfo()})},
+ desc:`<h3>見どころ</h3>車載ネットワークを上から見ています。左が外部とつながる ECU（<b>TCU</b>：携帯回線の通信機、<b>IVI</b>：インフォテインメント）と <b>OBD ポート</b>、中央の紫が<b>セントラルゲートウェイ</b>、右がシャシー（ブレーキ・EPS）とパワートレイン、手前がボデー、奥が ADAS です。青い粒はふだんの通信です。
+ 赤い粒は、入口から<b>ブレーキ ECU に偽の指令を届けよう</b>とする攻撃です。防御の層を外したり付けたりして、<b>どこで止まるか</b>を確かめてください。すべて外すとブレーキ ECU まで届きます（赤）。
+ OBD ポートは車の中の物理的な入口なので、① の境界の防御は効きません。<b>IDS</b> は止めはしませんが、ゲートウェイを通る不審な通信に気づいて記録・報告します（黄色）。1 つの層だけに頼らず、何重にも守るのが<b>多層防御</b>です。`,
+ info(){const s=this.st,p=this.plan();return`<h3>${ENT[s.e]}</h3><table><tr><td>結果</td><td class="${s.res==='hit'?'warn':''}">${s.res==='blk'?'遮断：'+s.by:s.res==='hit'?'ブレーキ ECU に偽の指令が届いた':'進行中…（止める層：'+(p.by||'なし')+'）'}</td></tr><tr><td>IDS</td><td>${s.ids?(s.alarm?'不審な通信を検知 → VSOC へ報告':'見張り中'):'なし'}</td></tr></table>
+  <div class="eq" style="font-size:.9em;white-space:normal">最初に効いた層で止まる、として単純化しています。実際には各層が破られる可能性もあるので、層を重ねるほど安全になります。</div>`},
+ labels(){const s=this.st;return[{p:[-60,30,-30],t:'メーカーのサーバー・携帯回線'},{p:[-36,12,-24],t:'TCU'},{p:[-36,12,0],t:'IVI'},{p:[-36,8,26],t:'OBD ポート'},{p:[0,12,0],t:s.alarm?'ゲートウェイ（IDS 警報）':'セントラルゲートウェイ',warn:s.alarm},{p:[34,12,-28],t:'エンジン'},{p:[34,12,-4],t:s.res==='hit'?'ブレーキ ECU（乗っ取られた）':'ブレーキ ECU',warn:s.res==='hit'},{p:[34,12,14],t:'EPS'},{p:[0,12,32],t:'ボデー'},{p:[0,12,-34],t:'ADAS'}]},
+ hud(c,W,H){const s=this.st,w=Math.min(300,W-20),h=94,x=W-w-10,y=H-h-10;hudBox(c,x,y,w,h);c.textAlign='left';
+  [['① 境界',s.e==='obd'?'—（物理の入口には効かない）':s.L1?'あり':'なし'],['② ゲートウェイ',s.L2?'あり':'なし'],['③ SecOC',s.L3?'あり':'なし'],['IDS',s.ids?'あり':'なし']].forEach(([a,b],i)=>{c.fillStyle='rgba(255,255,255,.8)';c.fillText(a,x+10,y+16+i*20);c.fillStyle=b==='あり'?'rgb(120,220,140)':'rgb(255,140,120)';c.fillText(b,x+120,y+16+i*20)})}};
+
+// ================= モデル2：SecOC となりすまし =================
+const BUSZ=0,SX=-40,RX=40,AX=-5;
+const AT={spoof:'なりすまし（偽のメッセージを作る）',replay:'リプレイ（昔の本物を送り直す）'};
+const secM={name:'② SecOC となりすましの検出',live:true,st:{sec:1,a:'spoof',cnt:{ok:0,rej:0,acc:0}},cam:{yaw:0.3,pitch:0.45,dist:120},target:[0,4,0],
+ reset(){Object.assign(this.st,{t:0,fr:[],fv:100,next:0.3,nextA:2.2,log:[],flash:0,fcol:null})},
+ send(atk){const s=this.st;if(atk){const old=s.a==='replay'?s.fv-5:Math.floor(Math.random()*256);s.fr.push({x:AX,atk:true,fv:old,mac:s.a==='replay'?'本物':'でたらめ'})}else{s.fv++;s.fr.push({x:SX,atk:false,fv:s.fv,mac:'正しい'})}},
+ check(f){const s=this.st;let ok,why;if(!s.sec){ok=true;why=f.atk?'SecOC なし：本物と区別できず受理':'受理'}
+  else if(!f.atk){ok=true;why='MAC ✓・フレッシュネス ✓ → 受理';s.last=f.fv}
+  else if(s.a==='spoof'){ok=false;why='MAC ✗（鍵がないので正しい MAC を作れない）→ 破棄'}
+  else{ok=false;why=`MAC ✓ だがフレッシュネス ✗（${f.fv} は最新の ${s.last||s.fv} より古い）→ 破棄`}
+  if(f.atk)ok?s.cnt.acc++:s.cnt.rej++;else s.cnt.ok++;s.flash=0.8;s.fcol=ok?(f.atk?ATK:GREEN):OFF;
+  s.log.unshift((f.atk?'攻撃者':'送信 ECU')+`（FV ${f.fv}）：`+why);s.log=s.log.slice(0,5)},
+ step(dt){const s=this.st;s.t+=dt;s.flash=Math.max(0,s.flash-dt);
+  if(s.t>=s.next){this.send(false);s.next+=1.6}if(s.t>=s.nextA){this.send(true);s.nextA+=4.3}
+  s.fr.forEach(f=>{f.x+=dt*22;if(!f.done&&f.x>=RX-6){f.done=true;this.check(f)}});s.fr=s.fr.filter(f=>f.x<RX)},
+ build(){const me=this,P=[];
+  P.push({mesh:rod([-55,2,BUSZ],[55,2,BUSZ],0.7,[200,180,90],10),col:GOLD});P.push({mesh:rod([-55,2,BUSZ+2.5],[55,2,BUSZ+2.5],0.7,[90,140,220],10),col:BLUE});
+  P.push({mesh:box(SX-8,SX+8,8,20,-6,6,[110,170,120]),col:GREEN});wire(P,[[SX,8,0],[SX,2,0]],0.5,[200,205,215],0.6);
+  P.push({dyn:()=>box(RX-8,RX+8,8,20,-6,6,me.st.flash>0?me.st.fcol:[110,150,200]),col:WHITE});wire(P,[[RX,8,0],[RX,2,0]],0.5,[200,205,215],0.6);
+  P.push({mesh:box(AX-5,AX+5,-14,-6,8,16,[200,60,50]),col:REDC});wire(P,[[AX,-6,12],[AX,2,12],[AX,2,BUSZ+2.5]],0.4,[200,60,50],0.7);
+  P.push({mesh:box(RX-3,RX+3,20,23,-3,3,GOLD),col:GOLD});P.push({mesh:box(SX-3,SX+3,20,23,-3,3,GOLD),col:GOLD});
+  // フレーム：データ（青）＋ FV（紫）＋ MAC（金）
+  P.push({dyn:()=>{const s=me.st,F=[];s.fr.forEach(f=>{const x=f.x,y=f.atk&&f.x<AX+4?2+(AX+4-f.x)*0:5,c=f.atk?ATK:NORM;
+   F.push(...box(x-6,x,y,y+3.5,-1.8,1.8,c));if(s.sec){F.push(...box(x,x+1.6,y,y+3.5,-1.8,1.8,[150,110,200]));F.push(...box(x+1.6,x+4.6,y,y+3.5,-1.8,1.8,f.atk&&s.a==='spoof'?[120,120,120]:GOLD))}});return F},col:WHITE});
+  this.parts=P;this.reset()},
+ update(dt,w){let r=dt*w;while(r>1e-6){const h=Math.min(0.02,r);this.step(h);r-=h}},
+ ctrl(){const s=this.st;return`<div class="row"><span>SecOC：</span>${btns('ss',[[1,'あり'],[0,'なし']],s.sec)}<span>攻撃：</span>${btns('sa',Object.entries(AT),s.a)}<button id="sgo">今すぐ偽物を送る</button><button id="scl">回数をリセット</button></div>`},
+ bind(){const s=this.st,re=()=>{$('ctl').innerHTML=this.ctrl();this.bind();updInfo()};document.querySelectorAll('[data-ss]').forEach(b=>b.onclick=()=>{s.sec=+b.dataset.ss;re()});document.querySelectorAll('[data-sa]').forEach(b=>b.onclick=()=>{s.a=b.dataset.sa;re()});
+  $('sgo').onclick=()=>this.send(true);$('scl').onclick=()=>{s.cnt={ok:0,rej:0,acc:0};updInfo()}},
+ desc:`<h3>見どころ</h3>CAN の 2 本の線（金と青）に、左の<b>送信 ECU</b>（例：ADAS からのブレーキ要求）、右の<b>受信 ECU</b>（ブレーキ）、下の<b>攻撃者の機器</b>（赤）がつながっています。メッセージは左から右へ流れ、青がデータ、<b>紫がフレッシュネス値</b>（FV、毎回 1 ずつ増える番号）、<b>金が MAC</b> です。各 ECU の上の金色の板は、HSM に守られた<b>共通の鍵</b>です。
+ <b>SecOC なし</b>では、攻撃者の偽物（赤）も受理されてしまいます（受信 ECU が赤く光る）。<b>SecOC あり</b>では、なりすましは鍵がないので正しい MAC を作れず（灰色の MAC）、<b>破棄</b>されます（灰色に光る）。<b>リプレイ</b>は昔の本物をそのまま送り直すので MAC は正しいのですが、FV が古いので破棄されます。`,
+ info(){const s=this.st,c=s.cnt;return`<h3>SecOC ${s.sec?'あり':'なし'}・${AT[s.a]}</h3><table><tr><td>本物を受理</td><td>${c.ok} 回</td></tr><tr><td>偽物を破棄</td><td>${c.rej} 回</td></tr><tr><td>偽物を受理（攻撃成功）</td><td class="${c.acc?'warn':''}">${c.acc} 回</td></tr></table>
+  <div class="eq" style="font-size:.85em;white-space:normal">${s.log.length?s.log.map(x=>'・'+x).join('<br>'):'メッセージを待っています…'}</div>`},
+ labels(){const s=this.st;return[{p:[SX,26,0],t:'送信 ECU（鍵あり）'},{p:[RX,26,0],t:s.flash>0&&s.fcol===ATK?'偽物を受理！':s.flash>0&&s.fcol===OFF?'破棄':'受信 ECU（鍵あり）',warn:s.flash>0&&s.fcol===ATK},{p:[AX,-18,12],t:'攻撃者の機器（鍵なし）'},{p:[48,6,4],t:'CAN バス'}]},
+ hud(c,W,H){const s=this.st,w=Math.min(300,W-20),h=54,x=W-w-10,y=H-h-10;hudBox(c,x,y,w,h);c.textAlign='left';c.fillStyle='rgba(255,255,255,.85)';c.fillText('最新のフレッシュネス値（受信側）',x+10,y+16);c.fillStyle='#fff';c.textAlign='right';c.fillText(String(s.last||'—'),x+w-10,y+16);
+  c.textAlign='left';c.fillStyle='rgba(255,255,255,.85)';c.fillText('偽物の受理',x+10,y+38);c.fillStyle=s.cnt.acc?'rgb(255,140,120)':'rgb(120,220,140)';c.textAlign='right';c.fillText(s.cnt.acc+' 回',x+w-10,y+38)}};
+
+// ================= モデル3：セキュアブートと OTA =================
+const SC={ok:'正常な更新',bad:'改ざんされた更新（署名が合わない）',old:'古いバージョンへの更新（ダウングレード）',pwr:'書き込み中に電源が切れる'};
+const OP=mkPath([[-58,24,0],[-40,16,0],[-26,8,0],[-14,8,0],[4,8,0],[14,8,6]]);
+const otaM={name:'③ セキュアブートと OTA',live:true,st:{sc:'ok'},cam:{yaw:0.4,pitch:0.55,dist:140},target:[-8,6,0],
+ reset(){Object.assign(this.st,{t:0,ph:'dl',u:0,prog:0,act:'A',ver:{A:'1.2',B:'—'},boot:0,res:null,msg:'サーバーから更新パッケージ（署名付き）をダウンロード中'})},
+ step(dt){const s=this.st;s.t+=dt;
+  if(s.ph==='dl'){s.u+=dt*0.25;if(s.u>=1){s.u=1;s.ph='ver';s.tt=0;s.msg='HSM で署名とバージョンを確認中…'}}
+  else if(s.ph==='ver'){s.tt+=dt;if(s.tt>1.2){if(s.sc==='bad'){s.ph='end';s.res='rej';s.msg='署名が合わない → 更新を拒否（今のソフト A のまま動き続ける）'}else if(s.sc==='old'){s.ph='end';s.res='rej';s.msg='バージョン 1.0 は今の 1.2 より古い → 拒否（ダウングレード攻撃を防ぐ）'}else{s.ph='wr';s.prog=0;s.msg='使っていない側（B 面）に書き込み中'}}}
+  else if(s.ph==='wr'){s.prog+=dt*0.4;if(s.sc==='pwr'&&s.prog>=0.55){s.ph='boot';s.pl=true;s.boot=0;s.ver.B='（不完全）';s.msg='電源が切れた！ 再起動して、正しいことが確かめられる A 面から起動する（ロールバック）'}else if(s.prog>=1){s.prog=1;s.ver.B='1.3';s.ph='boot';s.boot=0;s.act='B';s.msg='書き込み完了 → B 面に切り替えて再起動。起動のたびに署名を確認する'}}
+  else if(s.ph==='boot'){s.boot+=dt*0.8;if(s.pl&&s.boot>0.3&&s.act==='B')s.act='A';if(s.boot>=3){s.ph='end';s.res=s.pl?'rb':'ok';if(!s.pl)s.msg='更新に成功：ROM → ブートローダー → アプリ（1.3）の順に確かめて起動';if(s.pl)s.act='A'}}
+  else if(s.ph==='end'){s.tt=(s.tt||0)+dt;if(s.tt>4.5)this.reset()}},
+ build(){const me=this,P=[];
+  P.push({mesh:box(-66,-50,18,32,-8,8,[220,220,230]),col:WHITE});
+  P.push({mesh:box(-32,-20,0,10,-6,6,[110,150,200]),col:BLUE});
+  P.push({mesh:box(-12,46,-2,0,-20,20,[60,64,72]),col:DARK,alpha:0.5});
+  P.push({dyn:()=>box(-8,4,0,8,-5,5,me.st.ph==='ver'?ALR:me.st.res==='rej'?ATK:[230,190,70]),col:GOLD});
+  // A/B 面
+  P.push({dyn:()=>box(12,30,0,6,-16,-4,me.st.act==='A'?[110,170,120]:[100,104,112]),col:WHITE});
+  P.push({dyn:()=>{const s=me.st,p=s.ver.B==='1.3'?1:s.ph==='wr'||s.pl?s.prog:0,F=box(12,30,0,6,4,16,[90,94,102]);if(p>0)F.push(...box(12,12+18*p,6,6.6,4,16,s.pl?ATK:[110,170,120]));if(s.act==='B')F.push(...box(12,30,6.6,7.2,4,16,GREEN));return F},col:WHITE});
+  // 起動の連鎖：ROM → ブートローダー → アプリ
+  [[-12,0],[0,1],[12,2]].forEach(([z,i])=>P.push({dyn:()=>{const s=me.st,on=s.ph==='boot'&&s.boot>i||s.ph==='end'&&s.res!=='rej'||s.ph==='dl'||s.ph==='ver'||s.ph==='wr';return box(36,42,0,10,z-2.5,z+2.5,on?(i===0?[150,110,200]:GREEN):[90,94,102])},col:WHITE}));
+  wire(P,[[-50,24,0],[-32,8,0]],0.4,[200,205,215],0.4);wire(P,[[-20,5,0],[-8,5,0]],0.4,[200,205,215],0.4);wire(P,[[4,4,0],[12,4,-10]],0.4,[200,205,215],0.4);wire(P,[[4,4,0],[12,4,10]],0.4,[200,205,215],0.4);
+  P.push({dyn:()=>{const s=me.st;if(s.ph!=='dl'&&s.ph!=='ver')return[];const p=at(OP,s.u),c=s.sc==='bad'?ATK:s.sc==='old'?ORANGE:GOLD;return box(p[0]-3,p[0]+3,p[1]-2,p[1]+2,p[2]-3,p[2]+3,c)},col:WHITE});
+  this.parts=P;this.reset()},
+ update(dt,w){let r=dt*w;while(r>1e-6){const h=Math.min(0.02,r);this.step(h);r-=h}},
+ ctrl(){const s=this.st;return`<div class="row"><span>場面：</span>${btns('os',Object.entries(SC),s.sc)}<button id="or">最初から</button></div>`},
+ bind(){const re=()=>{this.reset();$('ctl').innerHTML=this.ctrl();this.bind();updInfo()};document.querySelectorAll('[data-os]').forEach(b=>b.onclick=()=>{this.st.sc=b.dataset.os;re()});$('or').onclick=re},
+ desc:`<h3>見どころ</h3>左上の<b>メーカーのサーバー</b>から、携帯回線と <b>TCU</b> を通って、更新パッケージ（金色の箱、メーカーの<b>電子署名</b>付き）が ECU に届きます。ECU の中では、<b>HSM</b>（金色の箱）が署名とバージョンを確かめ、問題がなければ、今使っていない <b>B 面</b>のメモリに書き込みます。書き込みが終わったら B 面に切り替えて再起動し、<b>ROM（紫）→ ブートローダー → アプリ</b>の順に署名を確かめながら起動します（<b>セキュアブート</b>の信頼の連鎖）。
+ <b>改ざんされた更新</b>（赤い箱）は署名が合わないので拒否されます。<b>古いバージョン</b>（オレンジ）は、昔の脆弱性を復活させる攻撃になりうるので拒否します。<b>書き込み中に電源が切れても</b>、A 面が残っているので、元のソフトで起動できます（ロールバック）。`,
+ info(){const s=this.st;return`<h3>${SC[s.sc]}</h3><div class="eq" style="font-size:.9em;white-space:normal">${s.msg}</div><table><tr><td>A 面</td><td>${s.ver.A}${s.act==='A'?'（起動中）':''}</td></tr><tr><td>B 面</td><td>${s.ver.B}${s.act==='B'?'（起動中）':''}</td></tr><tr><td>結果</td><td class="${s.res==='rej'?'warn':''}">${{ok:'更新成功（1.3）',rej:'拒否',rb:'元のソフトで起動（ロールバック）'}[s.res]||'進行中'}</td></tr></table>`},
+ labels(){const s=this.st;return[{p:[-58,36,0],t:'メーカーのサーバー'},{p:[-26,14,0],t:'TCU'},{p:[-2,12,0],t:s.ph==='ver'?'HSM：署名を確認中':s.res==='rej'?'HSM：拒否':'HSM（鍵）',warn:s.res==='rej'},{p:[21,10,-10],t:'A 面 '+s.ver.A},{p:[21,11,10],t:'B 面 '+s.ver.B},{p:[39,14,-12],t:'① ROM'},{p:[39,14,0],t:'② ブートローダー'},{p:[39,14,12],t:'③ アプリ'}]},
+ hud(c,W,H){const s=this.st,w=Math.min(300,W-20),h=74,x=W-w-10,y=H-h-10;hudBox(c,x,y,w,h);
+  hudBar(c,x+10,y+16,w-10,'ダウンロード',s.ph==='dl'?s.u*100:100,0,100,'rgb(250,212,70)',s.ph==='dl'?(s.u*100|0)+' %':'完了');
+  hudBar(c,x+10,y+36,w-10,'B 面に書き込み',s.prog*100,0,100,s.pl?'rgb(220,60,50)':'rgb(110,190,130)',(s.prog*100|0)+' %');
+  hudBar(c,x+10,y+56,w-10,'起動の確認',s.ph==='boot'?s.boot/3*100:s.ph==='end'&&s.res!=='rej'?100:0,0,100,'rgb(150,110,200)',s.ph==='boot'?['ROM','ブートローダー','アプリ'][Math.min(2,Math.floor(s.boot))]:'—')}};
+
+// ---------- 部品の説明 ----------
+const PARTS=[
+ [['TCU','左奥の青い箱','携帯回線でメーカーのサーバーとつながる通信機。','遠隔攻撃の入口になりうるので、認証・暗号化・ファイアウォールで守る（①）。'],
+  ['IVI（インフォテインメント）','左中央の青い箱','ナビ・オーディオ・スマホ連携。Bluetooth や USB がある。','アプリやブラウザを動かすので弱点が生まれやすい。安全に関わる ECU と分ける。'],
+  ['OBD ポート','左手前の灰色の箱','診断機をつなぐ差し込み口。','車の中の物理的な入口。診断はセキュア診断（認証）で守る。'],
+  ['セントラルゲートウェイ','中央の紫の箱','ドメインの間をつなぎ、決められたメッセージだけを通す（②）。','IDS を置いて、不審な通信を見張ることが多い（警報時は黄色）。'],
+  ['ブレーキ ECU など','右の緑の箱','安全に関わる制御をする。','SecOC で、受け取ったメッセージが本物かを確かめる（③）。'],
+  ['境界の壁','左端のオレンジの板','①の外部との境界の防御を表す。','OBD のような物理の入口には効かない。']],
+ [['CAN バス','金と青の 2 本の線','すべての ECU が同じ線を共有する。','送り手を確かめる仕組みがないので、誰でもどの ID でも送れる。'],
+  ['送信 ECU・受信 ECU','緑と青の箱','同じ鍵を持ち、MAC を計算・確認する。','鍵は HSM（上の金色の板）に守られている。'],
+  ['攻撃者の機器','下の赤い箱','CAN に不正につながれた機器。鍵を持っていない。','偽のメッセージや、録音した昔のメッセージを送る。'],
+  ['フレーム','流れる箱','青：データ、紫：フレッシュネス値（FV）、金：MAC。','灰色の MAC は、鍵なしで作ったでたらめな値。']],
+ [['メーカーのサーバー','左上の白い箱','更新のソフトを作り、秘密鍵で署名して配る。','秘密鍵はメーカーの中で厳重に守る。'],
+  ['HSM','ECU の中の金色の箱','公開鍵で署名を確かめ、バージョンを確認する。','鍵が書き換えられないように、守られた領域に置く。'],
+  ['A 面・B 面','2 枚の平たい箱','2 つのメモリ領域。使っていない側に書き込む。','失敗しても、もう一方で起動できる（ロールバック）。緑の線が起動する面。'],
+  ['ROM・ブートローダー・アプリ','右の 3 本の柱','起動の順番。前の段が次の段の署名を確かめてから実行する。','ROM は書き換えられないので、信頼の起点（紫）になる。']]];
+const MODELS=[netM,secM,otaM];
+function partsHTML(k){return'<h3>部品・記号の説明</h3><div style="overflow-x:auto"><table><tr><th>名称</th><th>図での色・位置</th><th>役割</th><th>ポイント</th></tr>'+PARTS[k].map(r=>`<tr><td><b>${r[0]}</b></td><td>${r[1]}</td><td>${r[2]}</td><td>${r[3]}</td></tr>`).join('')+'</table></div>'}
+// ---------- アプリ ----------
+const models=MODELS;let playing=true;
+function updInfo(){$('info').innerHTML=cur.info()}
+function setModel(k){cur=models[k];Object.assign(cam,cur.cam);cur.build();cur.update(0,0);
+ $('ctl').innerHTML=cur.ctrl();cur.bind();$('desc').innerHTML=cur.desc;$('parts').innerHTML=partsHTML(k);updInfo();
+ document.querySelectorAll('#tabs button').forEach((b,i)=>b.classList.toggle('on',i===k))}
+$('tabs').innerHTML=models.map((m,k)=>`<button>${m.name}</button>`).join('');
+document.querySelectorAll('#tabs button').forEach((b,k)=>b.onclick=()=>setModel(k));
+$('play').onclick=e=>{playing=!playing;e.target.textContent=playing?'一時停止':'再生'};
+let last=performance.now(),acc=0;
+function loop(now){const dt=Math.min(0.05,(now-last)/1000);last=now;
+ if(playing)cur.update(dt,+$('spd').value);render();
+ if(cur.live&&(acc+=dt)>0.25){acc=0;updInfo()}requestAnimationFrame(loop)}
+setModel(Math.min(models.length-1,+location.hash.slice(1)||0));requestAnimationFrame(loop);
+</script>
+</body>
+</html>
