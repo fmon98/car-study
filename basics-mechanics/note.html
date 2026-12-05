@@ -1,0 +1,346 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>力学学習ノート</title>
+<style>
+:root{--bg:#fbfaf7;--fg:#1f2328;--muted:#5b6470;--line:#d9d5cc;--acc:#1f5fa8;--acc2:#b8561d;--acc3:#2f7d4a;--acc4:#7a4fb0;--box:#f1eee7;--eq:#eef3fa;--grid:#e4e0d8;--band:rgba(184,86,29,.13)}
+@media (prefers-color-scheme:dark){:root{--bg:#17191c;--fg:#e6e6e3;--muted:#a3a9b1;--line:#3a3d42;--acc:#79aef0;--acc2:#f0a06b;--acc3:#6cc58a;--acc4:#b896e8;--box:#212328;--eq:#1d2633;--grid:#2c2f34;--band:rgba(240,160,107,.16)}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.8 "Yu Gothic UI","Meiryo",sans-serif}
+.wrap{max-width:920px;margin:0 auto;padding:24px 16px 80px}
+h1{font-size:1.9em;margin:.2em 0 .1em}
+h2{font-size:1.4em;margin:2.2em 0 .6em;padding-bottom:.2em;border-bottom:2px solid var(--acc)}
+h3{font-size:1.12em;margin:1.6em 0 .4em;color:var(--acc)}
+.lead{color:var(--muted)}
+nav{background:var(--box);border:1px solid var(--line);border-radius:8px;padding:12px 18px;margin:20px 0}
+nav ol{margin:0;padding-left:1.4em;columns:2}
+nav a,.lead a{color:var(--acc);text-decoration:none}
+.eq{background:var(--eq);border-left:4px solid var(--acc);padding:10px 16px;margin:12px 0;font-family:"Cambria Math","Cambria","Times New Roman",serif;font-size:1.12em;overflow-x:auto;white-space:nowrap}
+.eq .c{font-family:"Yu Gothic UI",sans-serif;font-size:.8em;color:var(--muted);margin-left:1.2em}
+.var{font-size:.92em;color:var(--muted);margin:-4px 0 12px 4px}
+.ex{background:var(--box);border:1px solid var(--line);border-left:4px solid var(--acc2);border-radius:6px;padding:10px 16px;margin:14px 0}
+.ex b.t{color:var(--acc2)}
+table{border-collapse:collapse;width:100%;margin:10px 0;font-size:.95em}
+th,td{border:1px solid var(--line);padding:6px 10px;text-align:left;vertical-align:top}
+th{background:var(--box)}
+.tbl{overflow-x:auto}
+figure{margin:16px 0;text-align:center}
+figure svg{max-width:100%;height:auto}
+figcaption{font-size:.9em;color:var(--muted)}
+svg text{fill:var(--fg);font-family:"Yu Gothic UI",sans-serif}
+.s{stroke:var(--fg);fill:none;stroke-width:2}
+.f1{fill:var(--acc);opacity:.25;stroke:var(--acc);stroke-width:2}
+.f2{fill:var(--acc2);opacity:.25;stroke:var(--acc2);stroke-width:2}
+.f3{fill:var(--acc3);opacity:.25;stroke:var(--acc3);stroke-width:2}
+.f4{fill:var(--acc4);opacity:.25;stroke:var(--acc4);stroke-width:2}
+.calc{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px;background:var(--box);padding:14px;border-radius:8px;border:1px solid var(--line)}
+.calc label{font-size:.9em;color:var(--muted);display:block}
+.calc input,.calc select{width:100%;padding:5px 8px;font-size:1em;border:1px solid var(--line);border-radius:4px;background:var(--bg);color:var(--fg)}
+.num td:nth-child(n+2){text-align:right;font-variant-numeric:tabular-nums}
+.note{font-size:.9em;color:var(--muted)}
+.chart{position:relative;background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:8px;margin:12px 0}
+.chart h4{margin:0 0 4px;font-size:.95em}
+.chart canvas{width:100%;display:block}
+.tip{position:absolute;pointer-events:none;background:var(--box);border:1px solid var(--line);border-radius:6px;padding:4px 8px;font-size:.82em;line-height:1.5;display:none;white-space:nowrap;box-shadow:0 2px 6px rgba(0,0,0,.15);z-index:2}
+.legend{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:.82em;color:var(--muted);margin-top:4px;align-items:center}
+.legend i{display:inline-block;width:20px;height:0;margin-right:4px;vertical-align:middle}
+.legend b.sw{display:inline-block;width:12px;height:12px;border-radius:2px;margin-right:4px;vertical-align:-1px}
+.kpi{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin:12px 0}
+.kpi div{background:var(--box);border:1px solid var(--line);border-radius:8px;padding:8px 12px}
+.kpi small{display:block;color:var(--muted);font-size:.82em}
+.kpi b{font-size:1.5em;font-variant-numeric:tabular-nums}
+.warn{color:#d0402c;font-weight:bold}
+.eq .c{display:block;margin:4px 0 0;white-space:normal}
+</style>
+</head>
+<body>
+<div class="wrap">
+<div style="font-size:.9em;margin:0 0 4px"><a href="../index.html" style="color:var(--acc);text-decoration:none">← トップ（目次）へ戻る</a></div>
+<h1>工学の基礎 A1：力学 学習ノート</h1>
+<p class="lead">クルマが走る・曲がる・止まる、そのすべては<b>力学</b>（力と運動の関係）で説明できます。このノートでは、単位の扱いから始めて、力の合成と分解、ニュートンの運動の法則、モーメントとつり合い、仕事・エネルギー・パワー、運動量、回転運動、摩擦、円運動までを、<b>クルマの例</b>と計算ツールで学びます。最後に、<b>エンジンの力・タイヤのグリップ・走行抵抗・回転部分の重さ</b>から、発進加速の時間を求めるシミュレーションがあります。ブラウザでそのまま開けます（オフライン可）。<br>
+<b>▶ <a href="3d.html">3Dビューア</a></b>（坂道の力の分解、回転体と慣性モーメント、カーブと遠心力を立体的に動かして見られます）<br>
+次に読む：<b><a href="../basics-vibration/note.html">A5 振動工学</a></b>／<b><a href="../control-intro/note.html">B1 制御とは</a></b>　応用：<b><a href="../vehicle-dynamics/note.html">タイヤと車両運動</a></b>・<b><a href="../driveline/note.html">ドライブライン</a></b></p>
+
+<nav><b>目次</b>
+<ol>
+<li><a href="#s1">物理量と単位</a></li>
+<li><a href="#s2">力とベクトル：合成と分解</a></li>
+<li><a href="#s3">ニュートンの運動の法則</a></li>
+<li><a href="#s4">力のモーメントとつり合い</a></li>
+<li><a href="#s5">仕事・エネルギー・パワー</a></li>
+<li><a href="#s6">運動量と力積</a></li>
+<li><a href="#s7">回転運動と慣性モーメント</a></li>
+<li><a href="#s8">摩擦と転がり抵抗</a></li>
+<li><a href="#s9">円運動と遠心力</a></li>
+<li><a href="#s10">計算ツール：発進加速のシミュレーション</a></li>
+</ol></nav>
+
+<!-- ================= 1 ================= -->
+<h2 id="s1">1. 物理量と単位</h2>
+<p>工学では、量を<b>数値 × 単位</b>で表します。世界共通の <b>SI 単位系</b>では、長さ m（メートル）、質量 kg（キログラム）、時間 s（秒）、電流 A（アンペア）、温度 K（ケルビン）などを基本にし、ほかの単位はその組み合わせで作ります。</p>
+<div class="tbl"><table>
+<tr><th>量</th><th>記号</th><th>SI 単位</th><th>基本単位での表し方</th><th>クルマでの目安</th></tr>
+<tr><td>速度</td><td>v</td><td>m/s</td><td>m·s<sup>−1</sup></td><td>100 km/h ＝ 27.8 m/s（km/h ÷ 3.6）</td></tr>
+<tr><td>加速度</td><td>a</td><td>m/s²</td><td>m·s<sup>−2</sup></td><td>重力加速度 g ＝ 9.81 m/s²。急ブレーキで約 1 g</td></tr>
+<tr><td>力</td><td>F</td><td>N（ニュートン）</td><td>kg·m·s<sup>−2</sup></td><td>1 kg の物の重さ ≈ 9.8 N</td></tr>
+<tr><td>トルク（力のモーメント）</td><td>T</td><td>N·m</td><td>kg·m²·s<sup>−2</sup></td><td>2.0 L エンジンで約 200 N·m</td></tr>
+<tr><td>仕事・エネルギー</td><td>W, E</td><td>J（ジュール）</td><td>kg·m²·s<sup>−2</sup></td><td>1 kWh ＝ 3.6 MJ</td></tr>
+<tr><td>パワー（仕事率）</td><td>P</td><td>W（ワット）</td><td>kg·m²·s<sup>−3</sup></td><td>1 PS ≈ 0.735 kW</td></tr>
+<tr><td>圧力</td><td>p</td><td>Pa（パスカル）</td><td>kg·m<sup>−1</sup>·s<sup>−2</sup></td><td>タイヤの空気圧 約 230 kPa</td></tr>
+</table></div>
+<p>式の両辺は、必ず<b>同じ単位（次元）</b>になります。計算の途中で単位を一緒に書いておくと、間違いにすぐ気づけます（<b>次元解析</b>）。例えば、パワー P ＝ F·v は N × m/s ＝ J/s ＝ W で、正しく単位がそろいます。</p>
+<div class="calc">
+<div><label>速度 [km/h]</label><input id="uV" type="number" value="100"></div>
+<div><label>トルク [N·m]</label><input id="uT" type="number" value="200"></div>
+<div><label>回転数 [rpm]</label><input id="uN" type="number" value="4000"></div>
+</div>
+<div class="kpi" id="uKpi"></div>
+
+<!-- ================= 2 ================= -->
+<h2 id="s2">2. 力とベクトル：合成と分解</h2>
+<p>力は、<b>大きさと向き</b>を持つ量（<b>ベクトル</b>）です。2 つの力を合わせるときは、矢印をつなぐ（平行四辺形を作る）ように足します。逆に、1 つの力を、都合のよい 2 つの向きに<b>分解</b>することもできます。</p>
+<p>坂道の車では、重さ mg を、<b>坂に沿った向き</b>（車を下へ引く力 mg·sinθ）と、<b>坂に垂直な向き</b>（路面を押す力 mg·cosθ）に分解します。</p>
+<div class="eq">F<sub>坂</sub> = m·g·sinθ 　，　N = m·g·cosθ 　，　勾配 [%] = 100·tanθ <span class="c">θ：坂の角度。勾配 10% は θ ≈ 5.7°</span></div>
+<div class="calc">
+<div><label>車の質量 [kg]</label><input id="sM" type="number" value="1500"></div>
+<div><label>勾配 [%]</label><input id="sG" type="number" value="30"></div>
+<div><label>タイヤと路面の摩擦係数 μ</label><input id="sU" type="number" step="0.05" value="0.8"></div>
+</div>
+<div class="kpi" id="sKpi"></div>
+<figure><svg viewBox="0 0 860 250" width="860" id="sSvg"></svg><figcaption>図1　坂道での重さの分解（矢印の長さは力の大きさに比例）</figcaption></figure>
+
+<!-- ================= 3 ================= -->
+<h2 id="s3">3. ニュートンの運動の法則</h2>
+<div class="tbl"><table>
+<tr><th>法則</th><th>内容</th><th>クルマの例</th></tr>
+<tr><td><b>第 1 法則（慣性の法則）</b></td><td>力が働かなければ（つり合っていれば）、止まっている物は止まったまま、動いている物は同じ速さでまっすぐ進み続ける</td><td>急ブレーキで体が前に投げ出される（体は進み続けようとする）</td></tr>
+<tr><td><b>第 2 法則（運動方程式）</b></td><td><b>F = m·a</b>。加速度は、かかる力の合計に比例し、質量に反比例する</td><td>同じ駆動力なら、重い車ほど加速が鈍い</td></tr>
+<tr><td><b>第 3 法則（作用・反作用）</b></td><td>A が B を押すと、B も A を同じ大きさで逆向きに押し返す</td><td>タイヤが路面を後ろへ蹴ると、路面がタイヤを前へ押す（これが駆動力）</td></tr>
+</table></div>
+<p>運動方程式を使うときは、まず<b>注目する物体を 1 つ決め</b>、それにかかる力をすべて矢印で描きます（<b>自由物体図</b>）。そして、向きごとに力を足し合わせ、F = m·a を立てます。</p>
+<div class="eq">m · dv/dt = F<sub>駆動</sub> − F<sub>空気</sub> − F<sub>転がり</sub> − F<sub>坂</sub> <span class="c">dv/dt：速度の変化の割合（加速度 a）。右辺が正なら加速、負なら減速</span></div>
+<div class="calc">
+<div><label>車の質量 [kg]</label><input id="nM" type="number" value="1500"></div>
+<div><label>駆動力 [N]</label><input id="nF" type="number" value="4500"></div>
+<div><label>走行抵抗の合計 [N]</label><input id="nR" type="number" value="300"></div>
+</div>
+<div class="kpi" id="nKpi"></div>
+
+<!-- ================= 4 ================= -->
+<h2 id="s4">4. 力のモーメントとつり合い</h2>
+<p>物を<b>回そうとする働き</b>を<b>力のモーメント</b>（トルク）と呼びます。大きさは、力 × <b>回転の中心から力の作用線までの距離</b>（腕の長さ）です。長いレンチほど小さい力でボルトを回せるのはこのためです。</p>
+<div class="eq">M = F · r 　，　つり合い：ΣF = 0 かつ ΣM = 0 <span class="c">止まっている（または等速の）物体では、力の合計もモーメントの合計も 0</span></div>
+<p>止まっている車の<b>前輪と後輪にかかる重さ</b>（軸重）は、重心の位置から、つり合いの式で求められます。後輪の接地点のまわりのモーメントを考えると、W<sub>前</sub> · L = m·g · b です。</p>
+<div class="calc">
+<div><label>車の質量 [kg]</label><input id="wM" type="number" value="1500"></div>
+<div><label>ホイールベース L [m]</label><input id="wL" type="number" step="0.05" value="2.7"></div>
+<div><label>前軸から重心まで a [m]</label><input id="wA" type="number" step="0.05" value="1.1"></div>
+<div><label>重心の高さ h [m]</label><input id="wH" type="number" step="0.05" value="0.55"></div>
+<div><label>加速度 [g]（加速は＋、ブレーキは−）</label><input id="wX" type="number" step="0.1" value="-0.8"></div>
+</div>
+<div class="kpi" id="wKpi"></div>
+<figure><svg viewBox="0 0 860 220" width="860" id="wSvg"></svg><figcaption>図2　軸重のつり合いと荷重移動（加速・減速すると、慣性力 m·a が重心にかかり、前後の荷重が移る）</figcaption></figure>
+<div class="eq">W<sub>前</sub> = m·g·b/L − m·a·h/L 　，　W<sub>後</sub> = m·g·a/L ＋ m·a·h/L <span class="c">b = L − a。ブレーキ（a &lt; 0）では前輪の荷重が増える（ノーズダイブ）</span></div>
+
+<!-- ================= 5 ================= -->
+<h2 id="s5">5. 仕事・エネルギー・パワー</h2>
+<p>力 F で物を距離 s だけ動かすと、<b>仕事</b> W = F·s をしたことになります。仕事をする能力が<b>エネルギー</b>で、単位は同じ J です。</p>
+<div class="tbl"><table>
+<tr><th>エネルギー</th><th>式</th><th>例（1500 kg の車）</th></tr>
+<tr><td>運動エネルギー</td><td>½ m v²</td><td>100 km/h で 579 kJ。速度が 2 倍なら 4 倍</td></tr>
+<tr><td>位置エネルギー</td><td>m g h</td><td>高さ 100 m 上ると 1.47 MJ</td></tr>
+<tr><td>回転の運動エネルギー</td><td>½ I ω²</td><td>タイヤ・エンジンなどの回転部分（7 章）</td></tr>
+</table></div>
+<p><b>エネルギー保存の法則</b>：エネルギーは形を変えるだけで、合計は変わりません。ブレーキは運動エネルギーを<b>熱</b>に変え、EV の回生ブレーキは<b>電気</b>に変えて取り戻します。</p>
+<p><b>パワー</b>（仕事率）は、1 秒あたりの仕事です。一定の速さで進むときは P = F·v、回転なら P = T·ω（ω：角速度 [rad/s]）です。</p>
+<div class="eq">P = F · v = T · ω 　，　ω = 2π · N / 60 <span class="c">N：回転数 [rpm]。200 N·m × 4000 rpm ＝ 200 × 419 ＝ 83.8 kW</span></div>
+<div class="calc">
+<div><label>車の質量 [kg]</label><input id="eM" type="number" value="1500"></div>
+<div><label>速度 [km/h]</label><input id="eV" type="number" value="100"></div>
+<div><label>ブレーキで止まるまでの時間 [s]</label><input id="eT" type="number" step="0.5" value="4"></div>
+<div><label>上る坂の勾配 [%]</label><input id="eG" type="number" value="6"></div>
+</div>
+<div class="kpi" id="eKpi"></div>
+
+<!-- ================= 6 ================= -->
+<h2 id="s6">6. 運動量と力積</h2>
+<p><b>運動量</b> p = m·v は「動きの勢い」です。力 F が時間 Δt だけ働くと、運動量はその<b>力積</b> F·Δt だけ変わります。</p>
+<div class="eq">F · Δt = m · Δv 　→　 F<sub>平均</sub> = m · Δv / Δt <span class="c">同じ速度の変化でも、時間を長くすれば力は小さくなる</span></div>
+<p>衝突のとき、車体の前部がつぶれながら（<b>クラッシャブルゾーン</b>）、シートベルトが少し伸びながら止めるのは、止まるまでの時間を長くして、人にかかる力を小さくするためです。</p>
+<div class="calc">
+<div><label>人の体重 [kg]</label><input id="pM" type="number" value="70"></div>
+<div><label>衝突の速度 [km/h]</label><input id="pV" type="number" value="50"></div>
+<div><label>止まるまでの時間 [ms]</label><input id="pT" type="number" value="100"></div>
+</div>
+<div class="kpi" id="pKpi"></div>
+
+<!-- ================= 7 ================= -->
+<h2 id="s7">7. 回転運動と慣性モーメント</h2>
+<p>回転する物体では、直線運動の量がそれぞれ回転の量に対応します。</p>
+<div class="tbl"><table>
+<tr><th>直線運動</th><th>回転運動</th><th>関係</th></tr>
+<tr><td>位置 x [m]</td><td>角度 θ [rad]</td><td>x = r·θ（タイヤの半径 r）</td></tr>
+<tr><td>速度 v [m/s]</td><td>角速度 ω [rad/s]</td><td>v = r·ω</td></tr>
+<tr><td>力 F [N]</td><td>トルク T [N·m]</td><td>T = F·r</td></tr>
+<tr><td>質量 m [kg]</td><td><b>慣性モーメント</b> I [kg·m²]</td><td>回しにくさ。質量が<b>中心から遠い</b>ほど大きい</td></tr>
+<tr><td>F = m·a</td><td>T = I·dω/dt</td><td>回転の運動方程式</td></tr>
+</table></div>
+<div class="eq">円板：I = ½ m r² 　，　輪（質量が外周に集中）：I = m r² 　，　等価質量：m<sub>eq</sub> = m ＋ Σ I<sub>i</sub> · (ギヤ比<sub>i</sub>)² / r<sup>2</sup> <span class="c">車を加速すると回転部分も加速されるので、車は実際より重いように振る舞う。ギヤ比が大きい低速ギヤほど影響が大きい</span></div>
+<div class="calc">
+<div><label>車の質量 [kg]</label><input id="iM" type="number" value="1500"></div>
+<div><label>タイヤの半径 [m]</label><input id="iR" type="number" step="0.01" value="0.31"></div>
+<div><label>車輪 4 本の慣性モーメント [kg·m²]</label><input id="iW" type="number" step="0.1" value="4.0"></div>
+<div><label>エンジン（フライホイール込み）[kg·m²]</label><input id="iE" type="number" step="0.01" value="0.15"></div>
+<div><label>終減速比</label><input id="iF" type="number" step="0.1" value="4.1"></div>
+</div>
+<div class="kpi" id="iKpi"></div>
+<div class="tbl"><table class="num" id="iTbl"></table></div>
+
+<!-- ================= 8 ================= -->
+<h2 id="s8">8. 摩擦と転がり抵抗</h2>
+<p>接している 2 つの面の間には、滑りを妨げる<b>摩擦力</b>が働きます。摩擦力の最大値は、面を押しつける力（垂直抗力 N）に比例します。</p>
+<div class="eq">F<sub>最大</sub> = μ<sub>s</sub> · N（静止摩擦）　，　F = μ<sub>k</sub> · N（動摩擦、滑っているとき）　，　ふつう μ<sub>k</sub> &lt; μ<sub>s</sub> <span class="c">タイヤと乾いた舗装路で μ ≈ 0.8〜1.0、雨で 0.5〜0.7、雪で 0.2〜0.3、氷で 0.1 前後</span></div>
+<p>タイヤが滑り出すと摩擦が小さくなるので、急ブレーキでタイヤをロックさせない（ABS）ほうが早く止まれます。止まるまでの距離は、エネルギーの式 ½mv² = μ·m·g·s から <b>s = v² / (2μg)</b> です（質量によらない）。</p>
+<p><b>転がり抵抗</b>は、タイヤが転がるときに、ゴムが変形して熱を出すことによる抵抗です。F<sub>転</sub> = C<sub>r</sub> · m·g で、乗用車のタイヤで C<sub>r</sub> ≈ 0.008〜0.012 です。</p>
+<div class="calc">
+<div><label>速度 [km/h]</label><input id="bV" type="number" value="100"></div>
+<div><label>空走時間（反応して踏むまで）[s]</label><input id="bR" type="number" step="0.1" value="0.8"></div>
+</div>
+<div class="chart"><h4>路面と、止まるまでの距離 [m]（空走距離＋制動距離）</h4><canvas id="cB" height="230"></canvas><div class="tip"></div></div>
+
+<!-- ================= 9 ================= -->
+<h2 id="s9">9. 円運動と遠心力</h2>
+<p>半径 R の円を速度 v で回る物体には、円の中心へ向かう<b>向心加速度</b> v²/R が必要です。車では、これをタイヤの横向きの摩擦力が出しています。車に乗っている人からは、外へ押される<b>遠心力</b> m·v²/R（見かけの力）として感じます。</p>
+<div class="eq">m · v² / R ≦ μ · m · g 　→　 v<sub>限界</sub> = √(μ · g · R) <span class="c">限界の速度は質量によらない。半径が 4 倍になると、限界の速度は 2 倍</span></div>
+<div class="calc">
+<div><label>カーブの半径 R [m]</label><input id="cR" type="number" value="100"></div>
+<div><label>摩擦係数 μ</label><input id="cU" type="number" step="0.05" value="0.8"></div>
+<div><label>今の速度 [km/h]</label><input id="cV" type="number" value="80"></div>
+</div>
+<div class="kpi" id="cKpi"></div>
+<div class="chart"><h4>カーブの半径と、曲がれる限界の速度 [km/h]</h4><canvas id="cC" height="230"></canvas><div class="tip"></div>
+<div class="legend"><span><i style="border-top:2.5px solid var(--acc)"></i>今の μ</span><span><i style="border-top:2px dashed var(--acc2)"></i>雨（μ = 0.5）</span><span><i style="border-top:2px dashed var(--acc4)"></i>雪（μ = 0.25）</span></div></div>
+
+<!-- ================= 10 ================= -->
+<h2 id="s10">10. 計算ツール：発進加速のシミュレーション</h2>
+<p>ここまでの内容を全部使って、止まった状態から 100 km/h までの加速を計算します。各時刻で、駆動力（エンジンのパワーの限界と、タイヤのグリップの限界の小さい方）と走行抵抗から加速度を求め、少しずつ速度を積み上げます（<b>数値積分</b>）。</p>
+<div class="eq">駆動力 = min( η · P / v 　，　μ · W<sub>駆動輪</sub> ) 　，　m<sub>eq</sub> · dv/dt = 駆動力 − ½ρ C<sub>d</sub> A v² − C<sub>r</sub> m g <span class="c">低速では、パワーの式の駆動力が非常に大きくなるので、タイヤのグリップで決まる。駆動輪の荷重は、加速による荷重移動（4 章）も考える</span></div>
+<div class="calc">
+<div><label>車の質量 [kg]</label><input id="aM" type="number" value="1500"></div>
+<div><label>最高出力 [kW]</label><input id="aP" type="number" value="110"></div>
+<div><label>駆動方式</label><select id="aD"><option value="ff">前輪駆動（FF）</option><option value="fr">後輪駆動（FR）</option><option value="awd" selected>四輪駆動（AWD）</option></select></div>
+<div><label>路面の μ</label><input id="aU" type="number" step="0.05" value="0.9"></div>
+<div><label>回転部分の重さ（等価質量の増分）[%]</label><input id="aI" type="number" value="8"></div>
+<div><label>C<sub>d</sub> · A [m²]</label><input id="aC" type="number" step="0.05" value="0.65"></div>
+</div>
+<div class="kpi" id="aKpi"></div>
+<div class="chart"><h4>速度 [km/h] と加速度 [g]</h4><canvas id="cA" height="300"></canvas><div class="tip"></div>
+<div class="legend"><span><i style="border-top:2.5px solid var(--acc)"></i>速度（左の目盛り）</span><span><i style="border-top:2px dashed var(--acc)"></i>回転部分を無視した場合</span><span><i style="border-top:2.5px solid var(--acc2)"></i>加速度（右の目盛り）</span><span><b class="sw" style="background:var(--acc3);opacity:.3"></b>グリップで決まる区間</span></div></div>
+<p class="note">モデル：駆動系の効率 η = 0.9、重心 a = 1.1 m（前軸から）、L = 2.7 m、h = 0.55 m、C<sub>r</sub> = 0.010、ρ = 1.2 kg/m³。変速の時間やエンジンの回転数による出力の変化は無視し、常に最高出力を出せるとした（実際の加速はこれより遅い）。</p>
+</div>
+
+<script>
+const $=id=>document.getElementById(id);
+const dark=matchMedia('(prefers-color-scheme: dark)');
+const css=n=>getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+const G=9.81;
+function prep(cv){const dpr=window.devicePixelRatio||1,w=cv.clientWidth,h=+cv.getAttribute('height');cv.width=w*dpr;cv.height=h*dpr;cv.style.height=h+'px';const c=cv.getContext('2d');c.setTransform(dpr,0,0,dpr,0,0);c.clearRect(0,0,w,h);c.font='12px "Yu Gothic UI",sans-serif';return {c,w,h};}
+const ticks=(lo,hi,n)=>{const st=Math.pow(10,Math.floor(Math.log10((hi-lo)/n)));const s=[1,2,2.5,5,10].map(m=>m*st).find(s=>(hi-lo)/s<=n)||st*10;const a=[];for(let x=Math.ceil(lo/s)*s;x<=hi+1e-9;x+=s)a.push(+x.toFixed(6));return a;};
+function frame(c,box,xr,yr,xl,yl,noGrid){
+  const {l,t,r,b}=box,X=x=>l+(x-xr[0])/(xr[1]-xr[0])*(r-l),Y=y=>b-(y-yr[0])/(yr[1]-yr[0])*(b-t);
+  c.strokeStyle=css('--grid');c.lineWidth=1;c.fillStyle=css('--muted');c.textAlign='right';c.textBaseline='middle';
+  ticks(yr[0],yr[1],5).forEach(y=>{if(!noGrid){c.beginPath();c.moveTo(l,Y(y));c.lineTo(r,Y(y));c.stroke();}c.fillText(y,l-5,Y(y));});
+  c.textAlign='center';c.textBaseline='top';ticks(xr[0],xr[1],7).forEach(x=>c.fillText(x,X(x),b+5));
+  c.strokeStyle=css('--muted');c.beginPath();c.moveTo(l,b);c.lineTo(r,b);c.stroke();
+  c.fillText(xl,(l+r)/2,b+20);c.save();c.translate(12,(t+b)/2);c.rotate(-Math.PI/2);c.fillText(yl,0,-6);c.restore();
+  return {X,Y};
+}
+function tip(cv,html,x,y){const t=cv.parentNode.querySelector('.tip');if(!html){t.style.display='none';return;}t.innerHTML=html;t.style.display='block';const pw=cv.parentNode.clientWidth;t.style.left=Math.max(4,Math.min(x+14,pw-t.offsetWidth-4))+'px';t.style.top=(y+10)+'px';}
+function line(c,pts,X,Y,col,w,dash){c.strokeStyle=col;c.lineWidth=w;c.lineJoin='round';c.setLineDash(dash||[]);c.beginPath();pts.forEach(([x,y],k)=>k?c.lineTo(X(x),Y(y)):c.moveTo(X(x),Y(y)));c.stroke();c.setLineDash([]);}
+function dot(c,x,y,col){c.fillStyle=col;c.strokeStyle=css('--bg');c.lineWidth=2;c.beginPath();c.arc(x,y,5,0,7);c.fill();c.stroke();}
+const num=id=>parseFloat($(id).value);
+function hover(cv,box,pick,draw){const c=cv.getContext('2d'),snap=c.getImageData(0,0,cv.width,cv.height);
+  cv.onmousemove=e=>{const rc=cv.getBoundingClientRect(),mx=e.clientX-rc.left,my=e.clientY-rc.top;if(mx<box.l||mx>box.r){c.putImageData(snap,0,0);tip(cv);return;}
+    c.putImageData(snap,0,0);const h=draw(c,pick(mx,my),mx,my);tip(cv,h,mx,my);};
+  cv.onmouseleave=()=>{c.putImageData(snap,0,0);tip(cv);};}
+const rpm=w=>w*60/(2*Math.PI);
+const GG=9.81,ok=x=>Number.isFinite(x);
+
+// 1章
+function unitRun(){const v=num('uV'),T=num('uT'),N=num('uN');if(![v,T,N].every(ok))return;const w=2*Math.PI*N/60,P=T*w;
+ $('uKpi').innerHTML=`<div><small>${v} km/h は</small><b>${(v/3.6).toFixed(2)} m/s</b><small>1 秒に ${(v/3.6).toFixed(1)} m 進む</small></div><div><small>${N} rpm は</small><b>${w.toFixed(1)} rad/s</b><small>ω = 2πN/60</small></div><div><small>${T} N·m × ${N} rpm のパワー</small><b>${(P/1000).toFixed(1)} kW</b><small>${(P/735.5).toFixed(0)} PS</small></div>`}
+// 2章
+function slopeRun(){const m=num('sM'),g=num('sG'),u=num('sU');if(![m,g,u].every(ok))return;const th=Math.atan(g/100),W=m*GG,Fs=W*Math.sin(th),N=W*Math.cos(th),lim=Math.atan(u)*180/Math.PI;
+ $('sKpi').innerHTML=`<div><small>坂の角度</small><b>${(th*180/Math.PI).toFixed(2)}°</b></div><div><small>坂に沿って下へ引く力</small><b>${(Fs/1000).toFixed(2)} kN</b><small>重さの ${(Math.sin(th)*100).toFixed(1)}%</small></div><div><small>路面を押す力（垂直抗力）</small><b>${(N/1000).toFixed(2)} kN</b><small>重さの ${(Math.cos(th)*100).toFixed(1)}%</small></div><div><small>ブレーキで止まっていられるか</small><b class="${Fs>u*N?'warn':''}">${Fs>u*N?'滑り落ちる':'止まれる'}</b><small>限界の角度 ${lim.toFixed(1)}°（勾配 ${(u*100).toFixed(0)}%）</small></div>`;
+ const a=th,ca=Math.cos(a),sa=Math.sin(a),cx=430,cy=105,L=400,k=105;
+ const mk=(id,col)=>`<marker id="${id}" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0,0 L10,5 L0,10 z" style="fill:${col}"/></marker>`;
+ let svg=`<defs>${mk('mr','#d0402c')}${mk('mb','var(--acc)')}${mk('mg','var(--acc3)')}</defs>`;
+ svg+=`<path d="M${cx-L*ca},${cy+L*sa} L${cx+L*ca},${cy-L*sa} L${cx+L*ca},235 L${cx-L*ca},235 z" class="f4"/>`;
+ svg+=`<g transform="translate(${cx},${cy}) rotate(${-a*180/Math.PI})"><rect x="-70" y="-52" width="140" height="44" rx="10" class="f1"/><circle cx="-42" cy="-9" r="11" style="fill:var(--fg)"/><circle cx="42" cy="-9" r="11" style="fill:var(--fg)"/></g>`;
+ const gx=cx-30*sa,gy=cy-30*ca,arr=(x2,y2,col,m)=>`<path d="M${gx},${gy} L${x2},${y2}" style="stroke:${col};stroke-width:3.5" marker-end="url(#${m})"/>`;
+ const dx=gx-k*sa*ca,dy=gy+k*sa*sa,px=gx+k*ca*sa,py=gy+k*ca*ca;
+ svg+=`<path d="M${dx},${dy} L${gx},${gy+k} L${px},${py}" style="stroke:var(--muted);stroke-dasharray:4 3;fill:none"/>`;
+ svg+=arr(gx,gy+k,'#d0402c','mr')+arr(dx,dy,'var(--acc)','mb')+arr(px,py,'var(--acc3)','mg');
+ svg+=`<text x="${gx+8}" y="${gy+k+16}" font-size="13" font-weight="bold" style="fill:#d0402c">重さ mg = ${(W/1000).toFixed(1)} kN</text>`;
+ svg+=`<text x="${dx-8}" y="${dy+4}" text-anchor="end" font-size="13" font-weight="bold" style="fill:var(--acc)">坂に沿う mg·sinθ = ${(Fs/1000).toFixed(2)} kN</text>`;
+ svg+=`<text x="${px+10}" y="${py}" font-size="13" font-weight="bold" style="fill:var(--acc3)">垂直 mg·cosθ = ${(N/1000).toFixed(2)} kN</text>`;
+ svg+=`<text x="${cx+L*ca-10}" y="228" text-anchor="end" font-size="13">θ = ${(a*180/Math.PI).toFixed(1)}°（勾配 ${g}%）</text>`;$('sSvg').innerHTML=svg}
+// 3章
+function newtonRun(){const m=num('nM'),F=num('nF'),R=num('nR');if(![m,F,R].every(ok)||m<=0)return;const a=(F-R)/m;
+ $('nKpi').innerHTML=`<div><small>加速度 a = (F − R) / m</small><b>${a.toFixed(2)} m/s²</b><small>${(a/GG).toFixed(2)} g</small></div><div><small>この加速度が続くと 0 → 100 km/h</small><b>${a>0?(27.78/a).toFixed(1)+' 秒':'加速しない'}</b></div><div><small>1 秒後の速度</small><b>${(a*3.6).toFixed(1)} km/h</b></div><div><small>5 秒間に進む距離</small><b>${(0.5*a*25).toFixed(1)} m</b><small>s = ½ a t²</small></div>`}
+// 4章
+function wRun(){const m=num('wM'),L=num('wL'),a=num('wA'),h=num('wH'),x=num('wX');if(![m,L,a,h,x].every(ok)||L<=0)return;const b=L-a,W=m*GG,ax=x*GG,Wf=W*b/L-m*ax*h/L,Wr=W*a/L+m*ax*h/L,Wf0=W*b/L;
+ $('wKpi').innerHTML=`<div><small>止まっているとき 前：後</small><b>${(b/L*100).toFixed(0)} : ${(a/L*100).toFixed(0)}</b><small>前 ${(Wf0/GG).toFixed(0)} kg・後 ${((W-Wf0)/GG).toFixed(0)} kg</small></div><div><small>${x<0?'ブレーキ':'加速'}中の前輪の荷重</small><b>${(Wf/GG).toFixed(0)} kg</b><small>${Wf>Wf0?'+':''}${((Wf-Wf0)/GG).toFixed(0)} kg</small></div><div><small>後輪の荷重</small><b class="${Wr<0.1*W?'warn':''}">${(Wr/GG).toFixed(0)} kg</b><small>${Wr<=0?'後輪が浮く':''}</small></div><div><small>荷重移動の量</small><b>${Math.abs(m*ax*h/L/GG).toFixed(0)} kg</b><small>m·a·h/L</small></div>`;
+ const X0=200,X1=X0+L*180,Y=170,cgx=X0+a*180,cgy=Y-h*180-30,sc=110/W;let s=`<defs><marker id="m3" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="context-stroke"/></marker></defs>`;
+ s+=`<rect x="${X0-50}" y="${Y-110}" width="${L*180+100}" height="70" rx="16" class="f1"/><circle cx="${X0}" cy="${Y-28}" r="28" style="fill:var(--fg)"/><circle cx="${X1}" cy="${Y-28}" r="28" style="fill:var(--fg)"/><path d="M40,${Y} H820" style="stroke:var(--muted);stroke-width:2"/>`;
+ s+=`<circle cx="${cgx}" cy="${cgy+30}" r="7" style="fill:#d0402c"/><text x="${cgx+10}" y="${cgy+20}" font-size="12">重心</text>`;
+ const up=(x,F,t)=>`<path d="M${x},${Y+50} L${x},${Y+50-Math.max(4,F*sc*0.8)}" style="stroke:var(--acc3);stroke-width:4" marker-end="url(#m3)"/><text x="${x}" y="${Y+46}" text-anchor="middle" font-size="12" dy="0">${t}</text>`;
+ s+=`<text x="${X0}" y="${Y+30}" text-anchor="middle" font-size="12" font-weight="bold">前 ${(Wf/GG).toFixed(0)} kg</text><text x="${X1}" y="${Y+30}" text-anchor="middle" font-size="12" font-weight="bold">後 ${(Wr/GG).toFixed(0)} kg</text>`;
+ s+=`<path d="M${cgx},${cgy+30} L${cgx},${cgy+30+W*sc*0.5}" style="stroke:#d0402c;stroke-width:3" marker-end="url(#m3)"/>`;
+ if(Math.abs(x)>0.01){const d=x<0?1:-1;s+=`<path d="M${cgx},${cgy+30} L${cgx+d*Math.abs(m*ax)*sc*0.8},${cgy+30}" style="stroke:var(--acc2);stroke-width:3" marker-end="url(#m3)"/><text x="${cgx+d*Math.abs(m*ax)*sc*0.8+(d>0?6:-6)}" y="${cgy+26}" text-anchor="${d>0?'start':'end'}" font-size="12" style="fill:var(--acc2)">慣性力 m·a</text>`}
+ s+=`<text x="${X0}" y="${Y+52}" text-anchor="middle" font-size="11" style="fill:var(--muted)">← 前</text>`;$('wSvg').innerHTML=s}
+// 5章
+function energyRun(){const m=num('eM'),v=num('eV')/3.6,t=num('eT'),g=num('eG');if(![m,v,t,g].every(ok))return;const E=0.5*m*v*v,th=Math.atan(g/100),Ph=m*GG*Math.sin(th)*v;
+ $('eKpi').innerHTML=`<div><small>運動エネルギー ½mv²</small><b>${(E/1000).toFixed(0)} kJ</b><small>${(E/3.6e6*1000).toFixed(0)} Wh（スマホの電池 約 ${(E/3.6e6*1000/15).toFixed(0)} 個分）</small></div><div><small>ブレーキの平均パワー</small><b>${(E/t/1000).toFixed(0)} kW</b><small>${t} 秒で熱に変える</small></div><div><small>同じエネルギーで上れる高さ</small><b>${(E/(m*GG)).toFixed(1)} m</b><small>h = v²/(2g)</small></div><div><small>${g}% の坂を ${(v*3.6).toFixed(0)} km/h で上るパワー</small><b>${(Ph/1000).toFixed(1)} kW</b><small>坂の分だけ（抵抗は除く）</small></div>`}
+// 6章
+function impRun(){const m=num('pM'),v=num('pV')/3.6,t=num('pT')/1000;if(![m,v,t].every(ok)||t<=0)return;const F=m*v/t;
+ $('pKpi').innerHTML=`<div><small>運動量 mv</small><b>${(m*v).toFixed(0)} kg·m/s</b></div><div><small>平均の力</small><b class="${F/(m*GG)>30?'warn':''}">${(F/1000).toFixed(1)} kN</b><small>体重の ${(F/(m*GG)).toFixed(0)} 倍</small></div><div><small>平均の減速度</small><b>${(v/t/GG).toFixed(0)} g</b></div><div><small>止まる時間が 2 倍なら</small><b>${(F/2000).toFixed(1)} kN</b><small>力は半分</small></div>`}
+// 7章
+function inRun(){const m=num('iM'),r=num('iR'),Iw=num('iW'),Ie=num('iE'),f=num('iF');if(![m,r,Iw,Ie,f].every(ok)||r<=0)return;const G=[3.5,2.0,1.4,1.0,0.8,0.65],eq=g=>(Iw+Ie*(g*f)**2)/r/r;
+ $('iKpi').innerHTML=`<div><small>車輪だけの等価質量の増分</small><b>${(Iw/r/r).toFixed(0)} kg</b><small>車の ${(Iw/r/r/m*100).toFixed(1)}%</small></div><div><small>1 速（ギヤ比 3.5）での合計の増分</small><b>${eq(3.5).toFixed(0)} kg</b><small>車の ${(eq(3.5)/m*100).toFixed(0)}%</small></div>`;
+ $('iTbl').innerHTML='<tr><th>ギヤ</th>'+G.map((g,i)=>`<td>${i+1} 速（${g}）</td>`).join('')+'</tr><tr><th>等価質量 [kg]</th>'+G.map(g=>`<td>${(m+eq(g)).toFixed(0)}</td>`).join('')+'</tr><tr><th>増分 [%]</th>'+G.map(g=>`<td>${(eq(g)/m*100).toFixed(1)}</td>`).join('')+'</tr>'}
+// 8章
+function brakeRun(){const v=num('bV')/3.6,tr=num('bR');if(![v,tr].every(ok))return;const R=[['乾いた舗装',0.9],['ぬれた舗装',0.6],['圧雪',0.3],['凍結',0.1]];
+ const cv=$('cB'),{c,w,h}=prep(cv),box={l:90,t:10,r:w-20,b:h-36},mx=Math.max(...R.map(([,u])=>v*tr+v*v/(2*u*GG))),{X}=frame(c,box,[0,mx*1.1],[0,1],'距離 [m]','',true),bh=(box.b-box.t)/R.length;
+ c.clearRect(0,box.t-8,box.l-1,box.b-box.t+14);R.forEach(([n,u],i)=>{const y=box.t+i*bh+6,a=v*tr,b=v*v/(2*u*GG);c.fillStyle=css('--acc4');c.fillRect(X(0),y,X(a)-X(0),bh-12);c.fillStyle=css('--acc');c.fillRect(X(a),y,X(a+b)-X(a),bh-12);
+  c.fillStyle=css('--fg');c.textAlign='right';c.textBaseline='middle';c.fillText(`${n}（μ ${u}）`,box.l-6,y+(bh-12)/2);c.textAlign='left';c.fillText(`${(a+b).toFixed(0)} m（空走 ${a.toFixed(0)}＋制動 ${b.toFixed(0)}）`,X(a+b)+6,y+(bh-12)/2)})}
+// 9章
+function curveRun(){const R=num('cR'),u=num('cU'),v=num('cV')/3.6;if(![R,u,v].every(ok)||R<=0)return;const vl=Math.sqrt(u*GG*R),ay=v*v/R;
+ $('cKpi').innerHTML=`<div><small>限界の速度</small><b>${(vl*3.6).toFixed(0)} km/h</b></div><div><small>今の横加速度 v²/R</small><b class="${ay>u*GG?'warn':''}">${(ay/GG).toFixed(2)} g</b><small>${ay>u*GG?'曲がり切れない（外へ滑る）':'余裕 '+((1-ay/(u*GG))*100).toFixed(0)+'%'}</small></div><div><small>遠心力（1500 kg の車）</small><b>${(1500*ay/1000).toFixed(1)} kN</b></div>`;
+ const cv=$('cC'),{c,w,h}=prep(cv),box={l:46,t:12,r:w-12,b:h-38},{X,Y}=frame(c,box,[0,500],[0,250],'カーブの半径 [m]','限界の速度 [km/h]');
+ const S=uu=>{const a=[];for(let r=2;r<=500;r+=4)a.push([r,Math.min(250,Math.sqrt(uu*GG*r)*3.6)]);return a};line(c,S(0.25),X,Y,css('--acc4'),2,[6,4]);line(c,S(0.5),X,Y,css('--acc2'),2,[6,4]);line(c,S(u),X,Y,css('--acc'),2.5);if(R<=500)dot(c,X(R),Y(Math.min(250,vl*3.6)),css('--acc'));
+ hover(cv,box,mx=>Math.max(2,(mx-box.l)/(box.r-box.l)*500),(c,r)=>{const q=Math.sqrt(u*GG*r)*3.6;dot(c,X(r),Y(Math.min(250,q)),css('--acc'));return `<b>R = ${r.toFixed(0)} m</b><br>μ ${u}：${q.toFixed(0)} km/h<br>雨：${(Math.sqrt(0.5*GG*r)*3.6).toFixed(0)} km/h<br>雪：${(Math.sqrt(0.25*GG*r)*3.6).toFixed(0)} km/h`;})}
+// 10章
+function accSim(o,rot){const m=o.m,meq=m*(1+(rot?o.I/100:0)),P=o.P*1000*0.9,L=2.7,a0=1.1,h=0.55,log=[];let v=0.01,x=0,t=0,t100=null,x100=null,grip=0;
+ for(let k=0;t<20;k++){const Fa=0.5*1.2*o.C*v*v,Fr=0.010*m*GG;let ax=0;let F=P/v;for(let it=0;it<3;it++){const Wf=m*GG*(L-a0)/L-m*ax*h/L,Wr=m*GG-Wf,Wd=o.d==='ff'?Wf:o.d==='fr'?Wr:m*GG,Fg=o.u*Wd;F=Math.min(P/v,Fg);ax=(F-Fa-Fr)/meq;if(P/v>Fg&&it===2)grip=t}
+  const dt=0.01;if(k%5===0)log.push({t,v:v*3.6,a:ax/GG});v+=ax*dt;x+=v*dt;t+=dt;if(t100===null&&v>=27.78){t100=t;x100=x}}return{log,t100,x100,grip}}
+function accRun(){const o={m:num('aM'),P:num('aP'),d:$('aD').value,u:num('aU'),I:num('aI'),C:num('aC')};if(!Object.values(o).every(x=>x!=null&&(typeof x==='string'||ok(x))))return;
+ const A=accSim(o,true),B=accSim(o,false);
+ $('aKpi').innerHTML=`<div><small>0 → 100 km/h</small><b>${A.t100?A.t100.toFixed(1)+' 秒':'届かない'}</b><small>${A.x100?A.x100.toFixed(0)+' m 走る':''}</small></div><div><small>回転部分を無視すると</small><b>${B.t100?B.t100.toFixed(1)+' 秒':'—'}</b><small>${A.t100&&B.t100?'差 '+(A.t100-B.t100).toFixed(1)+' 秒':''}</small></div><div><small>グリップで決まる区間</small><b>${A.grip>0?'〜 '+A.grip.toFixed(1)+' 秒':'なし'}</b><small>この間はパワーを使い切れない</small></div><div><small>パワーウェイトレシオ</small><b>${(o.m/o.P).toFixed(1)} kg/kW</b></div>`;
+ const cv=$('cA'),{c,w,h}=prep(cv),box={l:46,t:12,r:w-50,b:h-38},{X,Y}=frame(c,box,[0,20],[0,200],'時間 [s]','速度 [km/h]'),Y2=g=>box.b-g/1.2*(box.b-box.t);
+ if(A.grip>0){c.fillStyle=css('--acc3');c.globalAlpha=0.15;c.fillRect(X(0),box.t,X(A.grip)-X(0),box.b-box.t);c.globalAlpha=1}
+ c.fillStyle=css('--muted');c.textAlign='left';c.textBaseline='middle';[0,0.3,0.6,0.9,1.2].forEach(g=>c.fillText(g+' g',box.r+6,Y2(g)));
+ line(c,[[0,100],[20,100]],X,Y,css('--grid'),1.5,[3,3]);line(c,B.log.map(q=>[q.t,Math.min(200,q.v)]),X,Y,css('--acc'),2,[6,4]);line(c,A.log.map(q=>[q.t,Math.min(200,q.v)]),X,Y,css('--acc'),2.5);line(c,A.log.map(q=>[q.t,0]),X,q=>Y2(0),css('--grid'),0);
+ c.strokeStyle=css('--acc2');c.lineWidth=2.5;c.beginPath();A.log.forEach((q,i)=>{const xx=X(q.t),yy=Y2(Math.max(0,Math.min(1.2,q.a)));i?c.lineTo(xx,yy):c.moveTo(xx,yy)});c.stroke();
+ hover(cv,box,mx=>Math.max(0,Math.min(20,(mx-box.l)/(box.r-box.l)*20)),(c,t)=>{const q=A.log[Math.min(A.log.length-1,Math.round(t/0.05))];dot(c,X(q.t),Y(Math.min(200,q.v)),css('--acc'));return `<b>${q.t.toFixed(1)} 秒</b><br>${q.v.toFixed(0)} km/h<br>加速度 ${q.a.toFixed(2)} g`;})}
+
+let tmr=null;const later=f=>{clearTimeout(tmr);tmr=setTimeout(f,120)};
+function all(){unitRun();slopeRun();newtonRun();wRun();energyRun();impRun();inRun();brakeRun();curveRun();accRun();}
+document.querySelectorAll('input,select').forEach(e=>e.addEventListener('input',()=>later(all)));
+addEventListener('resize',()=>later(all));dark.addEventListener('change',all);
+all();
+</script>
+</body>
+</html>

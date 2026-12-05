@@ -1,0 +1,268 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>制御とは3Dビューア</title>
+<style>
+:root{--bg:#fbfaf7;--fg:#1f2328;--muted:#5b6470;--line:#d9d5cc;--acc:#1f5fa8;--acc2:#b8561d;--box:#f1eee7;--eq:#eef3fa;--cv:#e9edf2}
+@media (prefers-color-scheme:dark){:root{--bg:#17191c;--fg:#e6e6e3;--muted:#a3a9b1;--line:#3a3d42;--acc:#79aef0;--acc2:#f0a06b;--box:#212328;--eq:#1d2633;--cv:#101418}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:15px/1.7 "Yu Gothic UI","Meiryo",sans-serif}
+.wrap{max-width:1100px;margin:0 auto;padding:16px 16px 60px}
+h1{font-size:1.6em;margin:.2em 0}
+a{color:var(--acc)}
+.tabs{display:flex;flex-wrap:wrap;gap:6px;margin:12px 0}
+.tabs button,.ctl button{font:inherit;padding:6px 14px;border:1px solid var(--line);border-radius:6px;background:var(--box);color:var(--fg);cursor:pointer}
+.tabs button.on,.ctl button.on{background:var(--acc);color:#fff;border-color:var(--acc)}
+#cv{width:100%;height:62vh;min-height:360px;display:block;border-radius:10px;background:var(--cv);touch-action:none;cursor:grab}
+.bar{display:flex;flex-wrap:wrap;gap:14px;align-items:center;margin:10px 0;font-size:.92em;color:var(--muted)}
+.ctl{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;margin:8px 0}
+.ctl input[type=range]{width:200px}
+.row{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;width:100%}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+@media (max-width:800px){.grid{grid-template-columns:1fr}}
+.panel{background:var(--box);border:1px solid var(--line);border-radius:8px;padding:10px 16px}
+.panel h3{margin:.3em 0;color:var(--acc);font-size:1.05em}
+.eq{background:var(--eq);border-left:4px solid var(--acc);padding:6px 12px;margin:8px 0;font-family:"Cambria Math","Cambria","Times New Roman",serif;font-size:1.06em;overflow-x:auto;white-space:nowrap}
+table{border-collapse:collapse;width:100%;font-size:.92em}
+th,td{border:1px solid var(--line);padding:4px 8px;text-align:left}
+.warn{color:#d0402c;font-weight:bold}
+.lg span{display:inline-block;width:12px;height:12px;border-radius:2px;margin:0 4px 0 10px;vertical-align:-1px}
+</style>
+</head>
+<body>
+<div class="wrap">
+<div style="font-size:.9em;margin:0 0 4px"><a href="../index.html" style="color:var(--acc);text-decoration:none">← トップ（目次）へ戻る</a></div>
+<h1>制御工学 B1：制御とは 3Dビューア</h1>
+<div class="bar">ドラッグで回転／ホイールで拡大縮小（外部ライブラリなし・オフラインで動作）　<a href="note.html">← 学習ノートへ</a>　<a href="../adas/3d.html">← ADAS 3D構造へ</a></div>
+<div class="tabs" id="tabs"></div>
+<canvas id="cv"></canvas>
+<div class="bar">
+<button id="play" style="font:inherit;padding:4px 12px">一時停止</button>
+<label>動きの速さ <input id="spd" type="range" min="0.1" max="2" step="0.1" value="1"></label>
+<span class="lg">色：<span style="background:rgb(70,190,110)"></span>操作（駆動力・ハンドル・ヒーター）<span style="background:rgb(220,60,50)"></span>外乱・行き過ぎ<span style="background:rgb(60,200,220)"></span>風</span>
+</div>
+<div class="ctl" id="ctl"></div>
+<div class="grid">
+<div class="panel" id="desc"></div>
+<div class="panel" id="info"></div>
+</div>
+<div class="panel" id="parts" style="margin-top:16px"></div>
+</div>
+<script>
+// ---------- 数学 ----------
+const PI=Math.PI,cos=Math.cos,sin=Math.sin;
+const I3=[[1,0,0],[0,1,0],[0,0,1]];
+function mm(A,B){const C=[[0,0,0],[0,0,0],[0,0,0]];for(let i=0;i<3;i++)for(let j=0;j<3;j++)for(let k=0;k<3;k++)C[i][j]+=A[i][k]*B[k][j];return C}
+function mv(A,v){return[A[0][0]*v[0]+A[0][1]*v[1]+A[0][2]*v[2],A[1][0]*v[0]+A[1][1]*v[1]+A[1][2]*v[2],A[2][0]*v[0]+A[2][1]*v[1]+A[2][2]*v[2]]}
+function Rx(a){const c=cos(a),s=sin(a);return[[1,0,0],[0,c,-s],[0,s,c]]}
+function Ry(a){const c=cos(a),s=sin(a);return[[c,0,s],[0,1,0],[-s,0,c]]}
+const Q1=[[0,1,0],[0,0,1],[1,0,0]];
+const O=[0,0,0],G=9.81,DEG=PI/180,KM=3.6,S=10;   // 1 m = 10 単位
+const add=(a,b)=>[a[0]+b[0],a[1]+b[1],a[2]+b[2]],sub=(a,b)=>[a[0]-b[0],a[1]-b[1],a[2]-b[2]],scl=(a,k)=>[a[0]*k,a[1]*k,a[2]*k],nrm=a=>Math.hypot(a[0],a[1],a[2]);
+// ---------- 色 ----------
+const ORANGE=[232,128,48],BLUE=[66,128,214],STEEL=[160,168,182],DARK=[85,88,96],GOLD=[250,212,70],GREEN=[70,190,110],TIRE=[50,50,56],PURPLE=[150,110,200],REDC=[220,60,50],CYAN=[60,190,200];
+const ASPH=[92,96,104],GRASS=[112,140,98],LINEW=[236,236,236],WHITE=[236,237,241],GRAYC=[150,156,166];
+const lerpC=(a,b,t)=>{t=Math.max(0,Math.min(1,t));return a.map((x,i)=>x+(b[i]-x)*t)};
+// ---------- 形状生成 ----------
+function lathe(prof,n,c,stripes){const F=[];for(let i=0;i<n;i++){const a0=2*PI*i/n,a1=2*PI*(i+1)/n,d=(stripes&&Math.floor(i*stripes/n)%2)?0.72:1;
+ for(let j=0;j<prof.length-1;j++){const[r0,z0]=prof[j],[r1,z1]=prof[j+1];
+  F.push({v:[[r0*cos(a0),r0*sin(a0),z0],[r0*cos(a1),r0*sin(a1),z0],[r1*cos(a1),r1*sin(a1),z1],[r1*cos(a0),r1*sin(a0),z1]],c,d})}}return F}
+const cyl=(r,z0,z1,n,c,st)=>lathe([[0,z0],[r,z0],[r,z1],[0,z1]],n,c,st);
+function tr(F,t){return F.map(f=>({...f,v:f.v.map(p=>[p[0]+t[0],p[1]+t[1],p[2]+t[2]])}))}
+function xf(F,R,T){return F.map(f=>({...f,v:f.v.map(p=>{const q=mv(R,p);return[q[0]+T[0],q[1]+T[1],q[2]+T[2]]})}))}
+const sc=(F,k)=>F.map(f=>({...f,v:f.v.map(p=>[p[0]*k,p[1]*k,p[2]*k])}));
+function box(x0,x1,y0,y1,z0,z1,c){const p=(i,j,k)=>[[x0,x1][i],[y0,y1][j],[z0,z1][k]];
+ return[[p(0,0,0),p(1,0,0),p(1,1,0),p(0,1,0)],[p(0,0,1),p(1,0,1),p(1,1,1),p(0,1,1)],[p(0,0,0),p(1,0,0),p(1,0,1),p(0,0,1)],[p(0,1,0),p(1,1,0),p(1,1,1),p(0,1,1)],[p(0,0,0),p(0,1,0),p(0,1,1),p(0,0,1)],[p(1,0,0),p(1,1,0),p(1,1,1),p(1,0,1)]].map(v=>({v,c}))}
+function orientY(u){const ax=[u[2],0,-u[0]],s=Math.hypot(...ax),c=u[1];if(s<1e-6)return c<0?Rx(PI):I3;
+ const k=ax.map(x=>x/s),a=Math.atan2(s,c),C=cos(a),S_=sin(a),V=1-C;
+ return[[C+k[0]*k[0]*V,k[0]*k[1]*V-k[2]*S_,k[0]*k[2]*V+k[1]*S_],[k[1]*k[0]*V+k[2]*S_,C+k[1]*k[1]*V,k[1]*k[2]*V-k[0]*S_],[k[2]*k[0]*V-k[1]*S_,k[2]*k[1]*V+k[0]*S_,C+k[2]*k[2]*V]]}
+function rod(P,Q,r,c,n){const d=sub(Q,P),len=nrm(d);if(len<0.05)return[];return xf(xf(cyl(r,0,len,n||8,c),Q1,O),orientY(scl(d,1/len)),P)}
+function arrow(P,d,w){const len=nrm(d);if(len<0.5)return[];const hd=Math.min(len*0.45,w*3.2),M=orientY(scl(d,1/len));
+ return xf(xf(cyl(w/2,0,len-hd,8),Q1,O).concat(xf(lathe([[0,len-hd],[w*1.6,len-hd],[0,len]],10),Q1,O)),M,P)}
+function polyRods(pts,r,c,n){let F=[];for(let i=0;i<pts.length-1;i++)F=F.concat(rod(pts[i],pts[i+1],r,c,n||6));return F}
+// 路面の四角形（メートルで指定）・扇形・扇形の帯
+const quad=(x0,x1,z0,z1,c,y)=>{y=y||0;return{v:[[x0*S,y,z0*S],[x1*S,y,z0*S],[x1*S,y,z1*S],[x0*S,y,z1*S]],c}};
+function fanM(x,z,a,h,r,y){const n=Math.max(3,Math.ceil(h/4)),F=[];for(let i=0;i<n;i++){const a0=(a-h+2*h*i/n)*DEG,a1=(a-h+2*h*(i+1)/n)*DEG;
+ F.push({v:[[x*S,y,z*S],[(x+r*cos(a0))*S,y,(z+r*sin(a0))*S],[(x+r*cos(a1))*S,y,(z+r*sin(a1))*S]]})}return F}
+function ringM(x,z,a,h,r0,r1,y){const n=Math.max(3,Math.ceil(h/4)),F=[],P=(r,b)=>[(x+r*cos(b))*S,y,(z+r*sin(b))*S];
+ for(let i=0;i<n;i++){const a0=(a-h+2*h*i/n)*DEG,a1=(a-h+2*h*(i+1)/n)*DEG;F.push({v:[P(r0,a0),P(r0,a1),P(r1,a1),P(r1,a0)]})}return F}
+const smooth=(t,a,b)=>{const u=Math.max(0,Math.min(1,(t-a)/(b-a)));return u*u*(3-2*u)};
+
+// ---------- 描画エンジン（ペインタ法：トランスミッション3D構造と共通） ----------
+const cv=document.getElementById('cv'),ctx=cv.getContext('2d');
+const cam={yaw:0.5,pitch:0.4,dist:100};let RC=I3,W=0,H=0,FL=1,cur=null;
+const LT=(()=>{const v=[-0.4,0.6,0.7],n=Math.hypot(...v);return v.map(x=>x/n)})();
+function project(p){const q=mv(RC,[p[0]-cur.target[0],p[1]-cur.target[1],p[2]-cur.target[2]]);const d=cam.dist-q[2];return d<5?null:[W/2+FL*q[0]/d,H/2-FL*q[1]/d]}
+function render(){
+ const dpr=window.devicePixelRatio||1,cw=cv.clientWidth,ch=cv.clientHeight;
+ if(cv.width!==Math.round(cw*dpr)||cv.height!==Math.round(ch*dpr)){cv.width=Math.round(cw*dpr);cv.height=Math.round(ch*dpr)}
+ ctx.setTransform(dpr,0,0,dpr,0,0);W=cw;H=ch;FL=Math.min(W,H)*1.25;ctx.clearRect(0,0,W,H);
+ RC=mm(Rx(cam.pitch),Ry(cam.yaw));const tg=cur.target,list=[];
+ for(const pt of cur.parts){if(pt.hide)continue;
+  let R=I3,T=O,faces=pt.mesh;if(pt.dyn)faces=pt.dyn();else if(pt.M){const M=pt.M();R=M.R;T=M.T}
+  const RR=mm(RC,R),TT=mv(RC,[T[0]-tg[0],T[1]-tg[1],T[2]-tg[2]]),al=pt.alpha||1;
+  for(const f of faces){const n=f.v.length,q=new Array(n);let z=0,bad=false;
+   for(let i=0;i<n;i++){const p=f.v[i],a=mv(RR,p);a[0]+=TT[0];a[1]+=TT[1];a[2]=cam.dist-(a[2]+TT[2]);if(a[2]<5){bad=true;break}q[i]=a;z+=a[2]}
+   if(bad)continue;
+   let nx=0,ny=0,nz=0;for(let i=0;i<n;i++){const a=q[i],b=q[(i+1)%n];nx+=(a[1]-b[1])*(-a[2]-b[2]);ny+=(-a[2]+b[2])*(a[0]+b[0]);nz+=(a[0]-b[0])*(a[1]+b[1])}
+   const ln=Math.hypot(nx,ny,nz);if(ln<1e-9)continue;
+   const k=(0.3+0.7*Math.abs((nx*LT[0]+ny*LT[1]+nz*LT[2])/ln))*(f.d||1),c=f.c||pt.col;
+   list.push({p:q.map(a=>[W/2+FL*a[0]/a[2],H/2-FL*a[1]/a[2]]),z:z/n,s:`rgb(${c[0]*k|0},${c[1]*k|0},${c[2]*k|0})`,al,L:pt.bg||0})}}
+ list.sort((a,b)=>a.L!==b.L?b.L-a.L:b.z-a.z);ctx.lineJoin='round';ctx.lineWidth=0.6;
+ for(const f of list){ctx.beginPath();ctx.moveTo(f.p[0][0],f.p[0][1]);for(let i=1;i<f.p.length;i++)ctx.lineTo(f.p[i][0],f.p[i][1]);ctx.closePath();
+  ctx.globalAlpha=f.al;ctx.fillStyle=f.s;ctx.fill();if(f.al===1){ctx.strokeStyle=f.s;ctx.stroke()}}
+ ctx.globalAlpha=1;ctx.font='13px "Yu Gothic UI",sans-serif';
+ for(const lb of (cur.labels?cur.labels():[])){const s=project(lb.p);if(!s)continue;const w=ctx.measureText(lb.t).width+10;
+  ctx.fillStyle=lb.warn?'rgba(200,50,40,.85)':'rgba(20,24,30,.72)';ctx.fillRect(s[0]-w/2,s[1]-11,w,20);ctx.fillStyle='#fff';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(lb.t,s[0],s[1])}
+ if(cur.hud)cur.hud(ctx,W,H);
+}
+let drag=null;cv.addEventListener('pointerdown',e=>{drag=[e.clientX,e.clientY];cv.setPointerCapture(e.pointerId);cv.style.cursor='grabbing'});
+cv.addEventListener('pointermove',e=>{if(!drag)return;cam.yaw+=(e.clientX-drag[0])*0.008;cam.pitch=Math.max(-1.5,Math.min(1.5,cam.pitch+(e.clientY-drag[1])*0.008));drag=[e.clientX,e.clientY]});
+cv.addEventListener('pointerup',()=>{drag=null;cv.style.cursor='grab'});
+cv.addEventListener('wheel',e=>{e.preventDefault();cam.dist=Math.max(30,Math.min(9000,cam.dist*(e.deltaY>0?1.1:1/1.1)))},{passive:false});
+const f1=x=>x.toFixed(1),f2=x=>x.toFixed(2),f3=x=>x.toFixed(3),f0=x=>x.toFixed(0),$=id=>document.getElementById(id);
+function hudBox(c,x,y,w,h){c.fillStyle='rgba(20,24,30,.8)';c.fillRect(x,y,w,h);c.font='12px "Yu Gothic UI",sans-serif';c.textBaseline='middle'}
+function hudBar(c,x,y,w,label,val,min,max,col,txt){c.fillStyle='rgba(255,255,255,.8)';c.textAlign='left';c.fillText(label,x,y);
+ const bx=x+96,bw=w-170,z=bx+bw*(Math.max(0,-min))/(max-min);c.fillStyle='rgba(255,255,255,.15)';c.fillRect(bx,y-6,bw,12);c.fillStyle=col;const vx=bx+bw*(Math.max(min,Math.min(max,val))-min)/(max-min);c.fillRect(Math.min(z,vx),y-6,Math.abs(vx-z),12);
+ c.fillStyle='#fff';c.textAlign='right';c.fillText(txt,x+w-6,y)}
+// 折れ線（hist の各点から値を取り出して描く）
+function hudLine(c,data,X,Y,f,col,dash){c.strokeStyle=col;c.lineWidth=1.8;c.setLineDash(dash?[4,3]:[]);c.beginPath();let on=false;
+ data.forEach(d=>{const v=f(d);if(v==null||isNaN(v)){on=false;return}const xx=X(d.t),yy=Y(v);if(xx==null){on=false;return}on?c.lineTo(xx,yy):c.moveTo(xx,yy);on=true});c.stroke();c.setLineDash([])}
+const btns=(key,list,curv)=>list.map(([v,n])=>`<button data-${key}="${v}" class="${String(v)===String(curv)?'on':''}">${n}</button>`).join('');
+
+
+// ---------- 共通 ----------
+function Rz(a){const c=cos(a),s=sin(a);return[[c,-s,0],[s,c,0],[0,0,1]]}
+const ticks=(lo,hi,n)=>{const st=Math.pow(10,Math.floor(Math.log10((hi-lo)/n)));const s=[1,2,2.5,5,10].map(m=>m*st).find(s=>(hi-lo)/s<=n)||st*10;const a=[];for(let x=Math.ceil(lo/s)*s;x<=hi+1e-9;x+=s)a.push(+x.toFixed(6));return a;};
+function hudGraph(c,x,y,w,h,title,data,t0,t1,lo,hi,series,refs){hudBox(c,x,y,w,h);c.fillStyle='rgba(255,255,255,.85)';c.textAlign='left';c.fillText(title,x+8,y+11);
+ const X=t=>x+34+(t-t0)/(t1-t0)*(w-44),Y=v=>y+h-14-(v-lo)/(hi-lo)*(h-32);c.strokeStyle='rgba(255,255,255,.2)';c.lineWidth=1;
+ ticks(lo,hi,3).forEach(v=>{c.beginPath();c.moveTo(x+34,Y(v));c.lineTo(x+w-10,Y(v));c.stroke();c.fillStyle='rgba(255,255,255,.6)';c.textAlign='right';c.fillText(v,x+31,Y(v))});
+ (refs||[]).forEach(([v,col])=>{c.strokeStyle=col;c.setLineDash([4,3]);c.beginPath();c.moveTo(x+34,Y(v));c.lineTo(x+w-10,Y(v));c.stroke();c.setLineDash([])});
+ series.forEach(([f,col,dash])=>hudLine(c,data,t=>t>=t0&&t<=t1?X(t):null,v=>Y(Math.max(lo,Math.min(hi,v))),f,col,dash))}
+function carMesh(col){const F=box(-22,22,3,13,-9,9,col).concat(box(-10,10,13,18,-8,8,[150,190,235]));[-14,14].forEach(x=>[-9.5,9.5].forEach(z=>F.push(...tr(cyl(3.3,-1.2,1.2,12,TIRE),[x,3.3,z]))));return F}
+const col=(F,c)=>F.map(q=>({...q,c}));
+const GV=9.81;
+
+// ================= モデル1：クルーズコントロール =================
+// 道：1200 m ごとに 平地 300 m → 上り 300 m → 平地 300 m → 下り 300 m。高さは 3 倍に強調して表示
+const CCM={off:'なし（アクセル一定）',p:'P 制御',pi:'PI 制御'};
+const ccM={name:'① クルーズコントロールと坂道',live:true,st:{mode:'pi',g:5,m:1500},cam:{yaw:0.1,pitch:0.12,dist:230},target:[0,12,0],
+ vr:100/3.6,
+ grade(x){const u=((x%1200)+1200)%1200;return u>=300&&u<600?this.st.g:u>=900?-this.st.g:0},
+ hgt(x){const g=this.st.g/100,n=Math.floor(x/1200),u=x-n*1200;let h=0;if(u>300)h+=g*Math.min(300,u-300);if(u>900)h-=g*(u-900);return h},
+ F0(){return 0.5*1.2*0.65*this.vr*this.vr+0.01*this.st.m*GV},
+ reset(){Object.assign(this.st,{t:0,s:0,v:this.vr,F:this.F0(),I:0,hist:[],emax:0})},
+ step(dt){const s=this.st,th=Math.atan(this.grade(s.s)/100),e=(this.vr-s.v)*3.6;let Fc=this.F0();
+  if(s.mode!=='off'){Fc+=400*e+(s.mode==='pi'?s.I:0)}const sat=Fc>5000||Fc<-6000;Fc=Math.max(-6000,Math.min(5000,Fc));if(s.mode==='pi'&&!(sat&&Math.sign(e)===Math.sign(Fc-this.F0())))s.I+=60*e*dt;
+  s.F+=(Fc-s.F)*dt/0.3;s.Fg=s.m*GV*Math.sin(th);const a=(s.F-0.5*1.2*0.65*s.v*s.v-0.01*s.m*GV-s.Fg)/s.m;s.v=Math.max(1,s.v+a*dt);s.s+=s.v*dt;s.t+=dt;if(s.t>5)s.emax=Math.max(s.emax,Math.abs(e));
+  if(!s.hk||s.t>=s.hk){s.hist.push({t:s.t,v:s.v*3.6,g:this.grade(s.s)});s.hk=s.t+0.1;if(s.hist.length>500)s.hist.shift()}},
+ build(){const me=this,P=[],K=3;
+  for(let x=-600;x<600;x+=100)for(let z=-600;z<600;z+=100)P.push({mesh:box(x,x+100,-40,-39,z,z+100,[112,140,98]),col:GRASS,bg:2});
+  P.push({dyn:()=>{const s=me.st,h0=me.hgt(s.s),F=[],st=4;const x0=Math.floor((s.s-50)/st)*st;
+   for(let x=x0;x<s.s+90;x+=st){const a=(x-s.s)*10,b=(x+st-s.s)*10,ya=(me.hgt(x)-h0)*10*K,yb=(me.hgt(x+st)-h0)*10*K;
+    F.push({v:[[a,ya,-40],[b,yb,-40],[b,yb,40],[a,ya,40]],c:ASPH});F.push({v:[[a,ya-8,40],[b,yb-8,40],[b,yb,40],[a,ya,40]],c:[90,92,98]});
+    if(Math.round(x/st)%3===0)F.push({v:[[a,ya+0.2,-1],[b,yb+0.2,-1],[b,yb+0.2,1],[a,ya+0.2,1]],c:LINEW});
+    if(Math.round(x)%20===0)F.push(...box(a-1,a+1,ya,ya+14,44,46,[230,230,235]))}return F},col:ASPH,bg:1});
+  P.push({dyn:()=>xf(carMesh(BLUE),Rz(Math.atan(K*me.grade(me.st.s)/100)),[0,0,0]),col:BLUE});
+  P.push({dyn:()=>{const s=me.st,th=Math.atan(K*me.grade(s.s)/100),d=[cos(th),sin(th),0],k=0.014,A=[];
+   A.push(...col(arrow([0,9,13],scl(d,s.F*k),1.3),s.F>=0?GREEN:ORANGE));if(Math.abs(s.Fg)>50)A.push(...col(arrow([0,24,13],scl(d,-s.Fg*k),1.3),REDC));return A},col:WHITE});
+  this.parts=P;this.reset()},
+ update(dt,w){let r=dt*w;while(r>1e-6){const h=Math.min(0.01,r);this.step(h);r-=h}},
+ ctrl(){const s=this.st;return`<div class="row"><span>制御：</span>${btns('cm',Object.entries(CCM),s.mode)}<button id="cr">最初から</button></div><div class="row"><span>坂の勾配：</span>${btns('cg',[[0,'0%'],[3,'3%'],[5,'5%'],[8,'8%']],s.g)}<span>車の質量：</span>${btns('cw',[[1500,'1500 kg'],[2500,'2500 kg（荷物満載）']],s.m)}</div>`},
+ bind(){const s=this.st,re=()=>{this.reset();$('ctl').innerHTML=this.ctrl();this.bind();updInfo()};document.querySelectorAll('[data-cm]').forEach(b=>b.onclick=()=>{s.mode=b.dataset.cm;re()});document.querySelectorAll('[data-cg]').forEach(b=>b.onclick=()=>{s.g=+b.dataset.cg;re()});document.querySelectorAll('[data-cw]').forEach(b=>b.onclick=()=>{s.m=+b.dataset.cw;re()});$('cr').onclick=re},
+ desc:`<h3>見どころ</h3>100 km/h に設定したクルーズコントロールで、平地 → 上り坂 → 平地 → 下り坂 をくり返す道を走ります（坂の高さは 3 倍に強調）。<b>緑の矢印</b>が制御が出す駆動力（オレンジは減速の力）、<b>赤の矢印</b>が坂で車を引き戻す力（外乱）です。
+ <b>なし</b>（平地の力を出し続ける開ループ）では、上り坂で大きく減速し、下り坂で加速してしまいます。<b>P 制御</b>は、ずれに比例して駆動力を増やすので、ずれは小さくなりますが、坂の上では<b>少し遅いまま</b>（定常偏差）です。<b>PI 制御</b>は、ずれを積み上げて駆動力を増やし続けるので、しばらくすると<b>ぴったり 100 km/h に戻ります</b>。荷物満載（重い）にすると、坂の外乱が大きくなります。`,
+ info(){const s=this.st,g=this.grade(s.s);return`<h3>${CCM[s.mode]}・勾配 ${s.g}%・${s.m} kg</h3><table><tr><td>今の道</td><td>${g>0?'上り坂':g<0?'下り坂':'平地'}（${g}%）</td></tr><tr><td>車速</td><td class="${Math.abs(s.v*3.6-100)>3?'warn':''}">${(s.v*3.6).toFixed(1)} km/h（ずれ ${(100-s.v*3.6).toFixed(1)}）</td></tr><tr><td>駆動力</td><td>${(s.F/1000).toFixed(2)} kN</td></tr><tr><td>坂の力（外乱）</td><td>${(s.Fg/1000).toFixed(2)} kN</td></tr><tr><td>これまでのずれの最大</td><td>${s.emax.toFixed(1)} km/h</td></tr></table>
+  <div class="eq" style="font-size:.9em;white-space:normal">P の定常偏差 ≈ m·g·sinθ / K<sub>p</sub> = ${(s.m*GV*Math.sin(Math.atan(s.g/100))/400).toFixed(1)} km/h（K<sub>p</sub> = 400 N/(km/h)）</div>`},
+ labels(){const s=this.st;return[{p:[0,34,0],t:`${(s.v*3.6).toFixed(1)} km/h`,warn:Math.abs(s.v*3.6-100)>3},{p:[s.F*0.014+8,9,14],t:"駆動力"}].concat(Math.abs(s.Fg)>50?[{p:[-s.Fg*0.014-8,24,14],t:"坂の力"}]:[])},
+ hud(c,W,H){const s=this.st,w=Math.min(360,W-20),h=130,x=W-w-10,y=H-h-10,t1=Math.max(40,s.t);hudGraph(c,x,y,w,h,'車速 [km/h]（点線：目標 100）',s.hist,t1-40,t1,85,115,[[d=>d.v,'rgb(120,190,255)']],[[100,'rgba(255,255,255,.6)']])}};
+
+// ================= モデル2：車線維持と横風 =================
+const LKM={off:'なし（ハンドル固定）',p:'位置だけ見る（P）',pd:'位置と動きを見る（PD）'};
+const lkM={name:'② 横風の中でまっすぐ走る',live:true,st:{mode:'pd',w:1},cam:{yaw:PI/2,pitch:0.45,dist:300},target:[50,0,0],
+ V:100/3.6,L:2.7,
+ reset(){Object.assign(this.st,{t:0,s:0,z:0,psi:0,d:0,hist:[],out:false,tout:0,zmax:0})},
+ wind(){const s=this.st,ph=s.t%10;return ph>=3&&ph<7?s.w:0},
+ step(dt){const s=this.st,vw=this.wind(),zd=this.V*s.psi+vw;let dc=0;if(s.mode==='p')dc=-0.012*s.z;else if(s.mode==='pd')dc=-0.012*s.z-0.009*zd;dc=Math.max(-0.05,Math.min(0.05,dc));
+  s.d+=(dc-s.d)*dt/0.15;s.psi+=this.V/this.L*s.d*dt;s.z+=zd*dt;s.s+=this.V*dt;s.t+=dt;s.vw=vw;if(s.t>2)s.zmax=Math.max(s.zmax,Math.abs(s.z));
+  if(Math.abs(s.z)>2.6&&!s.out)s.out=true;if(s.out){s.tout+=dt;if(s.tout>2)this.reset()}
+  if(!s.hk||s.t>=s.hk){s.hist.push({t:s.t,z:s.z,w:vw});s.hk=s.t+0.05;if(s.hist.length>500)s.hist.shift()}},
+ build(){const me=this,P=[];
+  for(let x=-400;x<1200;x+=100)for(let z=-400;z<400;z+=100)P.push({mesh:box(x,x+100,-2,-1,z,z+100,[112,140,98]),col:GRASS,bg:2});
+  P.push({dyn:()=>{const s=me.st,F=[],off=(s.s*10)%120;for(let x=-400;x<1100;x+=100){F.push({v:[[x,0,-45],[x+100,0,-45],[x+100,0,45],[x,0,45]],c:ASPH})}
+   for(let x=-400-off;x<1100;x+=120){[-17.5,17.5].forEach(z=>F.push({v:[[x,0.2,z-0.8],[x+60,0.2,z-0.8],[x+60,0.2,z+0.8],[x,0.2,z+0.8]],c:LINEW}))}
+   [-44,44].forEach(z=>F.push({v:[[-400,0.2,z-0.8],[1100,0.2,z-0.8],[1100,0.2,z+0.8],[-400,0.2,z+0.8]],c:LINEW}));return F},col:ASPH,bg:1});
+  P.push({dyn:()=>{const s=me.st;return xf(carMesh(s.out?REDC:Math.abs(s.z)>0.9?ORANGE:BLUE),Ry(-3*s.psi),[0,0,s.z*10])},col:BLUE});
+  P.push({dyn:()=>{const s=me.st,A=[];if(s.vw)for(let x=-40;x<=200;x+=60)A.push(...col(arrow([x,8,-90],[0,0,25*s.vw],1.0),CYAN));
+   if(Math.abs(s.d)>0.002)A.push(...col(arrow([30,20,s.z*10],[0,0,s.d*600],1.2),GREEN));return A},col:WHITE});
+  this.parts=P;this.reset()},
+ update(dt,w){let r=dt*w;while(r>1e-6){const h=Math.min(0.005,r);this.step(h);r-=h}},
+ ctrl(){const s=this.st;return`<div class="row"><span>ハンドルの制御：</span>${btns('lm',Object.entries(LKM),s.mode)}<button id="lr">最初から</button></div><div class="row"><span>横風（3〜7 秒、10 秒ごと）：</span>${btns('lw',[[0,'なし'],[0.5,'弱い'],[1,'強い']],s.w)}</div>`},
+ bind(){const s=this.st,re=()=>{this.reset();$('ctl').innerHTML=this.ctrl();this.bind();updInfo()};document.querySelectorAll('[data-lm]').forEach(b=>b.onclick=()=>{s.mode=b.dataset.lm;re()});document.querySelectorAll('[data-lw]').forEach(b=>b.onclick=()=>{s.w=+b.dataset.lw;re()});$('lr').onclick=re},
+ desc:`<h3>見どころ</h3>100 km/h で走る車に、10 秒ごとに 4 秒間、<b>横風（水色の矢印）</b>が吹きます。制御は、カメラで測った<b>車線の中心からのずれ</b>を見て、ハンドル（<b>緑の矢印</b>）を切ります（車の向きは 3 倍に強調）。
+ <b>なし</b>では、風に流されて車線を外れます。<b>位置だけ見る（P）</b>では、戻ろうとはしますが、中心を<b>行き過ぎて左右に揺れ続け</b>、だんだん大きくなります。ハンドルを切ってから車の位置が変わるまでに<b>遅れ</b>（ハンドル → 向き → 位置）があるからです。<b>位置と動き（近づく速さ）を見る（PD）</b>と、戻る速さに応じて早めにハンドルを戻すので、行き過ぎずに収まります。<b>フィードバックは、遅れがあると振動・不安定になる</b>ことと、その直し方の一例です（B5 安定性・B6 PID で詳しく学ぶ）。`,
+ info(){const s=this.st;return`<h3>${LKM[s.mode]}・横風 ${s.w?s.w+' m/s 相当':'なし'}</h3><table><tr><td>車線の中心からのずれ</td><td class="${Math.abs(s.z)>0.9?'warn':''}">${s.z.toFixed(2)} m</td></tr><tr><td>ハンドル（タイヤの角度）</td><td>${(s.d*180/PI).toFixed(2)}°</td></tr><tr><td>今の風</td><td>${s.vw?'吹いている':'止んでいる'}</td></tr><tr><td>これまでのずれの最大</td><td>${s.zmax.toFixed(2)} m</td></tr><tr><td>状態</td><td class="${s.out?'warn':''}">${s.out?'車線を外れた！':Math.abs(s.z)>0.9?'タイヤが線を踏んでいる':'車線内'}</td></tr></table>`},
+ labels(){const s=this.st;return[{p:[0,24,s.z*10],t:s.out?'車線を外れた！':`ずれ ${s.z.toFixed(2)} m`,warn:s.out||Math.abs(s.z)>0.9}].concat(s.vw?[{p:[80,14,-95],t:'横風'}]:[])},
+ hud(c,W,H){const s=this.st,w=Math.min(360,W-20),h=130,x=W-w-10,y=H-h-10,t1=Math.max(20,s.t);hudGraph(c,x,y,w,h,'車線の中心からのずれ [m]（点線：線を踏む）',s.hist,t1-20,t1,-2.5,2.5,[[d=>d.w,'rgba(60,200,220,.8)',1],[d=>d.z,'rgb(120,190,255)']],[[0.9,'rgba(255,200,80,.7)'],[-0.9,'rgba(255,200,80,.7)']])}};
+
+// ================= モデル3：オン・オフ制御の暖房 =================
+const ooM={name:'③ オン・オフ制御で部屋を暖める',live:true,st:{T:25,H:1,D:20},cam:{yaw:-0.6,pitch:0.35,dist:160},target:[0,14,0],
+ reset(){Object.assign(this.st,{t:0,Tr:18,on:false,buf:[],n:0,hist:[]})},
+ sens(){const s=this.st,k=Math.round(s.D/0.5);return s.buf.length?s.buf[Math.max(0,s.buf.length-1-k)]:s.Tr},
+ step(dt){const s=this.st;s.buf.push(s.Tr);if(s.buf.length>400)s.buf.shift();const Ts=this.sens();if(!s.on&&Ts<s.T-s.H/2){s.on=true;s.n++}else if(s.on&&Ts>s.T+s.H/2)s.on=false;
+  s.Tr+=dt*((10-s.Tr)/600+(s.on?30/600:0));s.t+=dt;if(!s.hk||s.t>=s.hk){s.hist.push({t:s.t/60,T:s.Tr,S:Ts,on:s.on?1:0});s.hk=s.t+5;if(s.hist.length>500)s.hist.shift()}},
+ tc(T){const u=Math.max(0,Math.min(1,(T-15)/15));return[60+u*180,120-u*40,230-u*190]},
+ build(){const me=this,P=[];
+  P.push({mesh:box(-40,40,-2,0,-30,30,[190,170,140]),col:WHITE});
+  P.push({mesh:box(-40,40,0,32,-31,-30,[225,225,230]).concat(box(-41,-40,0,32,-30,30,[215,215,222])),col:WHITE,alpha:0.5});
+  P.push({mesh:box(-12,12,10,24,-29.9,-29.5,[150,200,240]),col:CYAN});
+  P.push({dyn:()=>box(-38,-32,0,14,-12,12,me.st.on?REDC:[80,84,92]),col:REDC});
+  P.push({dyn:()=>{if(!me.st.on)return[];const F=[];for(let i=0;i<4;i++){const ph=(me.st.t*0.05+i*0.25)%1;F.push(...col(rod([-35,15+ph*14,-6+i*4],[-33,18+ph*14,-6+i*4],0.5,ORANGE),ORANGE))}return F},col:ORANGE});
+  P.push({dyn:()=>{const F=me.tc(me.st.Tr);return box(-28,38,0.05,0.4,-28,28,F)},col:WHITE,alpha:0.6,bg:0});
+  P.push({mesh:box(35,37,4,30,-0.8,0.8,[240,240,245]),col:WHITE});
+  P.push({dyn:()=>{const s=me.st,hh=4+Math.max(0,Math.min(1,(me.sens()-15)/15))*26;return box(34.5,37.5,4,hh,-1.3,1.3,s.on?REDC:me.tc(me.sens()))},col:REDC});
+  this.parts=P;this.reset()},
+ update(dt,w){let r=dt*w*30;while(r>1e-6){const h=Math.min(0.5,r);this.step(h);r-=h}},
+ ctrl(){const s=this.st;return`<div class="row"><span>目標温度：</span>${btns('ot',[[22,'22 °C'],[25,'25 °C']],s.T)}<span>ヒステリシスの幅：</span>${btns('oh',[[0.2,'0.2 °C'],[1,'1 °C'],[3,'3 °C']],s.H)}</div><div class="row"><span>センサーの遅れ：</span>${btns('od',[[0,'なし'],[20,'20 秒'],[60,'60 秒']],s.D)}<button id="or">最初から</button></div>`},
+ bind(){const s=this.st,re=()=>{this.reset();$('ctl').innerHTML=this.ctrl();this.bind();updInfo()};[['ot','T'],['oh','H'],['od','D']].forEach(([k,p])=>document.querySelectorAll(`[data-${k}]`).forEach(b=>b.onclick=()=>{s[p]=+b.dataset[k];re()}));$('or').onclick=re},
+ desc:`<h3>見どころ</h3>外気 10 °C の寒い部屋を、ヒーター（左の箱、オンで赤く光る）で暖めます。右の<b>温度計（センサー）</b>の値が「目標 − 幅/2」より下がるとオン、「目標 ＋ 幅/2」より上がるとオフにする<b>オン・オフ制御</b>です（時間は 30 倍速）。床の色は今の室温（青：寒い → 赤：暖かい）です。
+ ヒステリシスの幅を <b>0.2 °C</b> にすると温度は安定しますが、オン・オフの回数が増えます。<b>3 °C</b> にすると回数は減りますが、温度の揺れが大きくなります。<b>センサーの遅れ</b>を 60 秒にすると、ヒーターを切るのが遅れ、幅以上に温度が行き過ぎます。`,
+ info(){const s=this.st,rec=s.hist.filter(q=>q.t>15),mn=rec.length?Math.min(...rec.map(q=>q.T)):NaN,mx=rec.length?Math.max(...rec.map(q=>q.T)):NaN;return`<h3>目標 ${s.T} °C・幅 ${s.H} °C・センサーの遅れ ${s.D} 秒</h3><table><tr><td>経過時間</td><td>${(s.t/60).toFixed(1)} 分</td></tr><tr><td>実際の室温</td><td>${s.Tr.toFixed(2)} °C</td></tr><tr><td>センサーの値</td><td>${this.sens().toFixed(2)} °C</td></tr><tr><td>ヒーター</td><td class="${s.on?'warn':''}">${s.on?'オン':'オフ'}（これまで ${s.n} 回オン）</td></tr><tr><td>温度の揺れ（15 分以降）</td><td>${rec.length?(mx-mn).toFixed(2)+' °C（'+mn.toFixed(1)+'〜'+mx.toFixed(1)+'）':'15 分たつと表示'}</td></tr></table>`},
+ labels(){const s=this.st;return[{p:[-35,22,0],t:s.on?'ヒーター オン':'ヒーター オフ',warn:s.on},{p:[36,34,0],t:'温度計 '+this.sens().toFixed(1)+' °C'},{p:[0,28,-30],t:'窓（外は 10 °C）'}]},
+ hud(c,W,H){const s=this.st,w=Math.min(360,W-20),h=130,x=W-w-10,y=H-h-10,t1=Math.max(30,s.t/60),T=s.T;hudGraph(c,x,y,w,h,'室温 [°C]（白：実際、橙：ヒーター オン）',s.hist,t1-30,t1,T-4,T+3,[[d=>T-4+d.on*0.6,'rgb(240,160,80)'],[d=>d.T,'rgba(255,255,255,.9)']],[[T-s.H/2,'rgba(120,190,255,.7)'],[T+s.H/2,'rgba(120,190,255,.7)']])}};
+
+// ---------- 部品の説明 ----------
+const PARTS=[
+ [['制御器','（ECU の中）','目標 100 km/h と、車輪速センサーで測った車速の差（偏差）から、駆動力を決める。','なし／P／PI を切り替えられる。'],
+  ['緑の矢印','車の横','制御が出している駆動力。オレンジのときは減速の力（エンジンブレーキ・回生・ブレーキ）。','エンジンの応答の遅れ 0.3 秒を入れている。上限 5 kN。'],
+  ['赤の矢印','車の横（上）','坂で車を引き戻す（下りでは押す）力 m·g·sinθ。制御にとっての外乱。','1500 kg・5% の坂で約 0.73 kN。'],
+  ['道','灰色の帯','1200 m ごとに 平地 → 上り → 平地 → 下り。','坂の高さは 3 倍に強調して表示。']],
+ [['カメラ（センサー）','（車の前）','車線の白線を見て、車線の中心からのずれを測る。','実際の車線維持支援（LKA）と同じ考え方。'],
+  ['緑の矢印','車の前','制御が切っているハンドルの向きと大きさ。','ハンドルの動きには 0.15 秒の遅れを入れている。'],
+  ['水色の矢印','道の横','横風。車を横へ流す外乱。','10 秒ごとに 4 秒吹く。'],
+  ['車の色','','青：車線内、オレンジ：線を踏んでいる、赤：車線を外れた。','']],
+ [['ヒーター','左の箱','オンかオフかの 2 通りだけ。オンで赤く光り、熱（オレンジ）が出る。','操作量が 2 つしかない最も簡単な制御。'],
+  ['温度計','右の柱','センサー。棒の高さと色が、センサーの値（遅れあり）。','遅れがあると、切るのが遅れて行き過ぎる。'],
+  ['窓','奥の壁','ここから熱が逃げる（外気 10 °C）。','ヒーターを切ると、だんだん冷える。'],
+  ['床の色','','今の実際の室温（青：寒い → 赤：暖かい）。','']]];
+const MODELS=[ccM,lkM,ooM];
+function partsHTML(k){return'<h3>部品・記号の説明</h3><div style="overflow-x:auto"><table><tr><th>名称</th><th>図での色・位置</th><th>役割</th><th>ポイント</th></tr>'+PARTS[k].map(r=>`<tr><td><b>${r[0]}</b></td><td>${r[1]}</td><td>${r[2]}</td><td>${r[3]}</td></tr>`).join('')+'</table></div>'}
+// ---------- アプリ ----------
+const models=MODELS;let playing=true;
+function updInfo(){$('info').innerHTML=cur.info()}
+function setModel(k){cur=models[k];Object.assign(cam,cur.cam);cur.build();cur.update(0,0);
+ $('ctl').innerHTML=cur.ctrl();cur.bind();$('desc').innerHTML=cur.desc;$('parts').innerHTML=partsHTML(k);updInfo();
+ document.querySelectorAll('#tabs button').forEach((b,i)=>b.classList.toggle('on',i===k))}
+$('tabs').innerHTML=models.map((m,k)=>`<button>${m.name}</button>`).join('');
+document.querySelectorAll('#tabs button').forEach((b,k)=>b.onclick=()=>setModel(k));
+$('play').onclick=e=>{playing=!playing;e.target.textContent=playing?'一時停止':'再生'};
+let last=performance.now(),acc=0;
+function loop(now){const dt=Math.min(0.05,(now-last)/1000);last=now;
+ if(playing)cur.update(dt,+$('spd').value);render();
+ if(cur.live&&(acc+=dt)>0.25){acc=0;updInfo()}requestAnimationFrame(loop)}
+setModel(Math.min(models.length-1,+location.hash.slice(1)||0));requestAnimationFrame(loop);
+</script>
+</body>
+</html>

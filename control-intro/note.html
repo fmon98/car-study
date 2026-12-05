@@ -1,0 +1,343 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>制御とは学習ノート</title>
+<style>
+:root{--bg:#fbfaf7;--fg:#1f2328;--muted:#5b6470;--line:#d9d5cc;--acc:#1f5fa8;--acc2:#b8561d;--acc3:#2f7d4a;--acc4:#7a4fb0;--box:#f1eee7;--eq:#eef3fa;--grid:#e4e0d8;--band:rgba(184,86,29,.13)}
+@media (prefers-color-scheme:dark){:root{--bg:#17191c;--fg:#e6e6e3;--muted:#a3a9b1;--line:#3a3d42;--acc:#79aef0;--acc2:#f0a06b;--acc3:#6cc58a;--acc4:#b896e8;--box:#212328;--eq:#1d2633;--grid:#2c2f34;--band:rgba(240,160,107,.16)}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.8 "Yu Gothic UI","Meiryo",sans-serif}
+.wrap{max-width:920px;margin:0 auto;padding:24px 16px 80px}
+h1{font-size:1.9em;margin:.2em 0 .1em}
+h2{font-size:1.4em;margin:2.2em 0 .6em;padding-bottom:.2em;border-bottom:2px solid var(--acc)}
+h3{font-size:1.12em;margin:1.6em 0 .4em;color:var(--acc)}
+.lead{color:var(--muted)}
+nav{background:var(--box);border:1px solid var(--line);border-radius:8px;padding:12px 18px;margin:20px 0}
+nav ol{margin:0;padding-left:1.4em;columns:2}
+nav a,.lead a{color:var(--acc);text-decoration:none}
+.eq{background:var(--eq);border-left:4px solid var(--acc);padding:10px 16px;margin:12px 0;font-family:"Cambria Math","Cambria","Times New Roman",serif;font-size:1.12em;overflow-x:auto;white-space:nowrap}
+.eq .c{font-family:"Yu Gothic UI",sans-serif;font-size:.8em;color:var(--muted);margin-left:1.2em}
+.var{font-size:.92em;color:var(--muted);margin:-4px 0 12px 4px}
+.ex{background:var(--box);border:1px solid var(--line);border-left:4px solid var(--acc2);border-radius:6px;padding:10px 16px;margin:14px 0}
+.ex b.t{color:var(--acc2)}
+table{border-collapse:collapse;width:100%;margin:10px 0;font-size:.95em}
+th,td{border:1px solid var(--line);padding:6px 10px;text-align:left;vertical-align:top}
+th{background:var(--box)}
+.tbl{overflow-x:auto}
+figure{margin:16px 0;text-align:center}
+figure svg{max-width:100%;height:auto}
+figcaption{font-size:.9em;color:var(--muted)}
+svg text{fill:var(--fg);font-family:"Yu Gothic UI",sans-serif}
+.s{stroke:var(--fg);fill:none;stroke-width:2}
+.f1{fill:var(--acc);opacity:.25;stroke:var(--acc);stroke-width:2}
+.f2{fill:var(--acc2);opacity:.25;stroke:var(--acc2);stroke-width:2}
+.f3{fill:var(--acc3);opacity:.25;stroke:var(--acc3);stroke-width:2}
+.f4{fill:var(--acc4);opacity:.25;stroke:var(--acc4);stroke-width:2}
+.calc{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px;background:var(--box);padding:14px;border-radius:8px;border:1px solid var(--line)}
+.calc label{font-size:.9em;color:var(--muted);display:block}
+.calc input,.calc select{width:100%;padding:5px 8px;font-size:1em;border:1px solid var(--line);border-radius:4px;background:var(--bg);color:var(--fg)}
+.num td:nth-child(n+2){text-align:right;font-variant-numeric:tabular-nums}
+.note{font-size:.9em;color:var(--muted)}
+.chart{position:relative;background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:8px;margin:12px 0}
+.chart h4{margin:0 0 4px;font-size:.95em}
+.chart canvas{width:100%;display:block}
+.tip{position:absolute;pointer-events:none;background:var(--box);border:1px solid var(--line);border-radius:6px;padding:4px 8px;font-size:.82em;line-height:1.5;display:none;white-space:nowrap;box-shadow:0 2px 6px rgba(0,0,0,.15);z-index:2}
+.legend{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:.82em;color:var(--muted);margin-top:4px;align-items:center}
+.legend i{display:inline-block;width:20px;height:0;margin-right:4px;vertical-align:middle}
+.legend b.sw{display:inline-block;width:12px;height:12px;border-radius:2px;margin-right:4px;vertical-align:-1px}
+.kpi{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin:12px 0}
+.kpi div{background:var(--box);border:1px solid var(--line);border-radius:8px;padding:8px 12px}
+.kpi small{display:block;color:var(--muted);font-size:.82em}
+.kpi b{font-size:1.5em;font-variant-numeric:tabular-nums}
+.warn{color:#d0402c;font-weight:bold}
+.eq .c{display:block;margin:4px 0 0;white-space:normal}
+</style>
+</head>
+<body>
+<div class="wrap">
+<div style="font-size:.9em;margin:0 0 4px"><a href="../index.html" style="color:var(--acc);text-decoration:none">← トップ（目次）へ戻る</a></div>
+<h1>制御工学 B1：制御とは 学習ノート</h1>
+<p class="lead">今のクルマには 100 個近い ECU があり、エンジンの燃料・ブレーキの圧力・モーターの電流・エアコンの温度など、あらゆるものを<b>制御</b>しています。制御工学は、「思いどおりの状態にするには、どう操作すればよいか」を考える学問です。このノートでは、制御の考え方、フィードバックとフィードフォワード、ブロック線図、制御の良さの測り方、オン・オフ制御、比例制御とその限界までを、計算ツールとシミュレーションで学びます。最後に、<b>坂道のある道をクルーズコントロールで走るシミュレーション</b>があります。ブラウザでそのまま開けます（オフライン可）。<br>
+<b>▶ <a href="3d.html">3Dビューア</a></b>（クルーズコントロール、横風の中でまっすぐ走る、オン・オフ制御の温度調節を立体的に動かして見られます）<br>
+前に読む：<b><a href="../basics-mechanics/note.html">A1 力学</a></b>・<b><a href="../basics-vibration/note.html">A5 振動工学</a></b>　応用：<b><a href="../ee-architecture/note.html">E/E アーキテクチャ</a></b>（ECU と制御周期・MBD）・<b><a href="../adas/note.html">ADAS</a></b>（ACC・LKA）</p>
+
+<nav><b>目次</b>
+<ol>
+<li><a href="#s1">制御とは：目標に合わせる</a></li>
+<li><a href="#s2">開ループ制御とフィードバック制御</a></li>
+<li><a href="#s3">ブロック線図の読み方</a></li>
+<li><a href="#s4">制御の良さの測り方</a></li>
+<li><a href="#s5">オン・オフ制御</a></li>
+<li><a href="#s6">比例制御（P 制御）とその限界</a></li>
+<li><a href="#s7">フィードフォワード制御</a></li>
+<li><a href="#s8">外乱・雑音・モデルの誤差</a></li>
+<li><a href="#s9">制御系を作る流れと MBD</a></li>
+<li><a href="#s10">計算ツール：クルーズコントロールのシミュレーション</a></li>
+</ol></nav>
+
+<!-- ================= 1 ================= -->
+<h2 id="s1">1. 制御とは：目標に合わせる</h2>
+<p><b>制御</b>とは、ある対象を、<b>目標どおりの状態</b>にするために、操作を加えることです。人がアクセルで車速を保つのも、エアコンが室温を保つのも制御です。制御工学では、次の言葉を使います。</p>
+<div class="tbl"><table>
+<tr><th>用語</th><th>意味</th><th>クルーズコントロールの例</th></tr>
+<tr><td><b>制御対象</b>（プラント）</td><td>制御したいもの</td><td>車（パワートレインと車体）</td></tr>
+<tr><td><b>制御量</b>（出力）</td><td>合わせたい量</td><td>車速</td></tr>
+<tr><td><b>目標値</b>（指令値）</td><td>制御量の望ましい値</td><td>設定した 100 km/h</td></tr>
+<tr><td><b>操作量</b>（入力）</td><td>制御対象に加える操作</td><td>エンジンの駆動力（スロットルの開き）</td></tr>
+<tr><td><b>偏差</b>（誤差）</td><td>目標値 − 制御量</td><td>100 − 今の車速</td></tr>
+<tr><td><b>外乱</b></td><td>操作とは別に、制御量を乱すもの</td><td>坂道、向かい風、積み荷</td></tr>
+<tr><td><b>制御器</b>（コントローラー）</td><td>偏差などから操作量を決める部分</td><td>ECU の中の制御ソフトウェア</td></tr>
+</table></div>
+<div class="tbl"><table>
+<tr><th>クルマの制御の例</th><th>制御量</th><th>操作量</th><th>制御の周期の目安</th></tr>
+<tr><td>空燃比制御（エンジン）</td><td>空気と燃料の比（λ）</td><td>燃料の噴射量</td><td>燃焼ごと（数 ms〜数十 ms）</td></tr>
+<tr><td>アイドル回転数制御</td><td>エンジン回転数</td><td>スロットル・点火時期</td><td>10 ms</td></tr>
+<tr><td>モーターの電流制御（EV）</td><td>モーターの電流</td><td>インバーターの電圧（PWM）</td><td>0.1 ms</td></tr>
+<tr><td>ABS</td><td>タイヤのスリップ率</td><td>ブレーキの圧力</td><td>数 ms</td></tr>
+<tr><td>ACC（車間距離制御）</td><td>車間距離・車速</td><td>駆動力・ブレーキ</td><td>数十 ms</td></tr>
+<tr><td>エアコン</td><td>室温</td><td>風量・温度・コンプレッサー</td><td>数百 ms〜秒</td></tr>
+</table></div>
+
+<!-- ================= 2 ================= -->
+<h2 id="s2">2. 開ループ制御とフィードバック制御</h2>
+<figure><svg viewBox="0 0 860 260" width="860">
+<defs><marker id="a1" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" style="fill:var(--fg)"/></marker></defs>
+<text x="20" y="28" font-weight="bold">(a) 開ループ制御</text>
+<text x="20" y="72" font-size="13">目標値</text><path d="M70,68 H150" class="s" style="stroke:var(--fg)" marker-end="url(#a1)"/>
+<rect x="150" y="45" width="140" height="46" rx="6" class="f2"/><text x="220" y="74" text-anchor="middle">制御器</text><path d="M290,68 H390" class="s" style="stroke:var(--fg)" marker-end="url(#a1)"/><text x="340" y="60" text-anchor="middle" font-size="12">操作量</text>
+<rect x="390" y="45" width="160" height="46" rx="6" class="f1"/><text x="470" y="74" text-anchor="middle">制御対象</text><path d="M550,68 H650" class="s" style="stroke:var(--fg)" marker-end="url(#a1)"/><text x="660" y="72" font-size="13">制御量</text>
+<path d="M470,20 V45" class="s" style="stroke:var(--acc2)" marker-end="url(#a1)"/><text x="480" y="22" font-size="12" style="fill:var(--acc2)">外乱</text>
+<text x="20" y="140" font-weight="bold">(b) フィードバック制御</text>
+<text x="20" y="190" font-size="13">目標値</text><path d="M70,186 H120" class="s" style="stroke:var(--fg)" marker-end="url(#a1)"/>
+<circle cx="132" cy="186" r="12" style="fill:var(--box);stroke:var(--fg)"/><text x="132" y="191" text-anchor="middle" font-size="14">Σ</text><text x="112" y="178" font-size="12">+</text><text x="138" y="212" font-size="12">−</text>
+<path d="M144,186 H200" class="s" style="stroke:var(--fg)" marker-end="url(#a1)"/><text x="172" y="178" text-anchor="middle" font-size="12">偏差</text>
+<rect x="200" y="163" width="140" height="46" rx="6" class="f2"/><text x="270" y="192" text-anchor="middle">制御器</text><path d="M340,186 H420" class="s" style="stroke:var(--fg)" marker-end="url(#a1)"/><text x="380" y="178" text-anchor="middle" font-size="12">操作量</text>
+<rect x="420" y="163" width="160" height="46" rx="6" class="f1"/><text x="500" y="192" text-anchor="middle">制御対象</text><path d="M580,186 H700" class="s" style="stroke:var(--fg)" marker-end="url(#a1)"/><text x="710" y="190" font-size="13">制御量</text>
+<path d="M500,138 V163" class="s" style="stroke:var(--acc2)" marker-end="url(#a1)"/><text x="510" y="140" font-size="12" style="fill:var(--acc2)">外乱</text>
+<path d="M650,186 V240 H132 V200" class="s" style="stroke:var(--acc)" marker-end="url(#a1)"/><rect x="330" y="226" width="130" height="28" rx="6" class="f3"/><text x="395" y="245" text-anchor="middle" font-size="12">センサー</text>
+<text x="560" y="234" font-size="12" style="fill:var(--acc)">測った値を戻す（フィードバック）</text>
+</svg><figcaption>図1　開ループ制御とフィードバック制御</figcaption></figure>
+<div class="tbl"><table>
+<tr><th></th><th>開ループ制御</th><th>フィードバック制御</th></tr>
+<tr><td>しくみ</td><td>目標から、あらかじめ決めた操作をする（結果を見ない）</td><td>結果を<b>センサーで測り</b>、目標との差（偏差）を小さくするように操作する</td></tr>
+<tr><td>外乱・対象の変化</td><td>直せない</td><td><b>自動的に直せる</b></td></tr>
+<tr><td>弱点</td><td>正確なモデルが必要</td><td>センサーが必要。調整を誤ると振動したり<b>不安定</b>になる</td></tr>
+<tr><td>例</td><td>トースター（時間だけで焼く）、昔のキャブレター</td><td>エアコン、クルーズコントロール、空燃比の O2 センサー制御</td></tr>
+</table></div>
+<p>実際の制御は、両方を組み合わせることが多いです（7 章）。</p>
+
+<!-- ================= 3 ================= -->
+<h2 id="s3">3. ブロック線図の読み方</h2>
+<p>制御系は、信号の流れを矢印、処理をブロックで描いた<b>ブロック線図</b>で表します。ブロックの中には、入力を何倍にして出力するか（<b>伝達関数</b>、B2 で詳しく学ぶ）を書きます。ここでは、ブロックの中身を単純な「倍率」G と考えます。</p>
+<div class="tbl"><table>
+<tr><th>つなぎ方</th><th>全体の倍率</th></tr>
+<tr><td>直列（G₁ の出力を G₂ へ）</td><td>G₁ · G₂</td></tr>
+<tr><td>並列（同じ入力を G₁ と G₂ に入れて足す）</td><td>G₁ ＋ G₂</td></tr>
+<tr><td><b>フィードバック結合</b>（出力を H 倍して入力から引く）</td><td><b>G / (1 ＋ G·H)</b></td></tr>
+</table></div>
+<p>フィードバック結合の式は、フィードバック制御の性質をよく表しています。<b>G が十分大きければ、全体の倍率は 1/H に近づき、G が多少変わってもほとんど影響しません</b>。つまり、制御対象（G に含まれる）が変化しても、センサー（H）が正確なら、結果は安定します。これがフィードバックの最大の利点です。</p>
+<div class="eq">y / r = G / (1 ＋ G·H) ≈ 1/H（G·H ≫ 1 のとき）　，　偏差 e / r = 1 / (1 ＋ G·H) <span class="c">r：目標値、y：制御量、G·H：一巡伝達（ループゲイン）。ループゲインが大きいほど偏差は小さい</span></div>
+<div class="calc">
+<div><label>前向きの倍率 G（制御器 × 対象）</label><input id="bG" type="number" value="20"></div>
+<div><label>フィードバックの倍率 H</label><input id="bH" type="number" step="0.1" value="1"></div>
+<div><label>G の変化（対象が変わった）[%]</label><input id="bD" type="number" value="-50"></div>
+</div>
+<div class="kpi" id="bKpi"></div>
+<div class="chart"><h4>ループゲイン G·H と、全体の倍率・偏差</h4><canvas id="cBl" height="230"></canvas><div class="tip"></div>
+<div class="legend"><span><i style="border-top:2.5px solid var(--acc)"></i>全体の倍率 ÷ 理想の倍率 1/H</span><span><i style="border-top:2.5px solid var(--acc2)"></i>偏差 e/r</span></div></div>
+
+<!-- ================= 4 ================= -->
+<h2 id="s4">4. 制御の良さの測り方</h2>
+<p>目標値を急に変えたとき（<b>ステップ応答</b>）の制御量の動きで、制御の良さを測ります。</p>
+<div class="tbl"><table>
+<tr><th>観点</th><th>指標</th><th>意味</th></tr>
+<tr><td><b>速応性</b>（速さ）</td><td>立ち上がり時間 t<sub>r</sub>：10% → 90% にかかる時間</td><td>短いほど速い</td></tr>
+<tr><td><b>減衰性</b>（落ち着き）</td><td>オーバーシュート：目標を行き過ぎた量 [%]</td><td>小さいほど穏やか</td></tr>
+<tr><td></td><td>整定時間 t<sub>s</sub>：±2%（または 5%）の範囲に収まるまでの時間</td><td>短いほど早く落ち着く</td></tr>
+<tr><td><b>定常特性</b>（正確さ）</td><td>定常偏差：十分時間がたった後に残る偏差</td><td>0 が理想</td></tr>
+<tr><td><b>安定性</b></td><td>振動が大きくならず、収まるか</td><td>不安定だと制御にならない（最も大事）</td></tr>
+<tr><td><b>ロバスト性</b>（頑丈さ）</td><td>対象の変化や外乱に対して、性能が保たれるか</td><td>実車では、積み荷・温度・劣化で対象が変わる</td></tr>
+</table></div>
+<p>下のグラフは、2 次遅れ系（A5 振動工学の 1 自由度系と同じ形）のステップ応答です。減衰比 ζ を小さくすると速く立ち上がりますが、行き過ぎて揺れます。<b>速さと落ち着きは、ふつう両立しません</b>。</p>
+<div class="calc">
+<div><label>減衰比 ζ</label><input id="pZ" type="number" step="0.05" value="0.4"></div>
+<div><label>固有振動数 f<sub>n</sub> [Hz]</label><input id="pF" type="number" step="0.1" value="1"></div>
+<div><label>定常偏差 [%]</label><input id="pE" type="number" value="0"></div>
+</div>
+<div class="kpi" id="pKpi"></div>
+<div class="chart"><h4>ステップ応答と指標（目標値 = 1）</h4><canvas id="cPf" height="260"></canvas><div class="tip"></div></div>
+
+<!-- ================= 5 ================= -->
+<h2 id="s5">5. オン・オフ制御</h2>
+<p>最も簡単なフィードバック制御は、<b>オン・オフ制御</b>（2 位置制御）です。温度が目標より低ければヒーターをオン、高ければオフ、と操作を 2 つだけ切り替えます。そのままだと目標の付近で細かくオン・オフをくり返す（チャタリング）ので、<b>ヒステリシス</b>（オンにする温度とオフにする温度に差を付ける）を設けます。</p>
+<div class="calc">
+<div><label>目標温度 [°C]</label><input id="oT" type="number" value="25"></div>
+<div><label>ヒステリシスの幅 [°C]</label><input id="oH" type="number" step="0.1" value="1"></div>
+<div><label>センサーの遅れ [s]</label><input id="oD" type="number" step="1" value="20"></div>
+<div><label>ヒーターの強さ [°C/分]</label><input id="oP" type="number" step="0.1" value="3"></div>
+</div>
+<div class="kpi" id="oKpi"></div>
+<div class="chart"><h4>室温 [°C] とヒーターのオン・オフ</h4><canvas id="cO" height="260"></canvas><div class="tip"></div>
+<div class="legend"><span><i style="border-top:2.5px solid var(--acc)"></i>実際の室温</span><span><i style="border-top:2px dashed var(--acc3)"></i>センサーの値（遅れあり）</span><span><i style="border-top:1.5px dashed var(--muted)"></i>オン・オフの温度</span><span><b class="sw" style="background:var(--acc2);opacity:.3"></b>ヒーター オン</span></div></div>
+<p>ヒステリシスの幅を狭くすると温度の揺れは小さくなりますが、オン・オフの回数（部品の寿命）が増えます。<b>センサーの遅れ</b>があると、オフにした後も温度が上がり続け、幅以上に揺れます。遅れは制御の大敵です。クルマでは、冷却ファン、エアコンのコンプレッサー、昔のサーモスタット付きヒーターなどで使われます。</p>
+
+<!-- ================= 6 ================= -->
+<h2 id="s6">6. 比例制御（P 制御）とその限界</h2>
+<p>操作量を<b>偏差に比例</b>させるのが<b>比例制御</b>（P 制御、P：Proportional）です。偏差が大きいほど強く、小さいほど弱く操作するので、オン・オフ制御より滑らかに目標へ近づけます。</p>
+<div class="eq">u = K<sub>p</sub> · e 　，　e = r − y <span class="c">u：操作量、K<sub>p</sub>：比例ゲイン</span></div>
+<p>しかし、P 制御には<b>定常偏差</b>が残るという弱点があります。例えば、上り坂で車速を保つには、平地より大きな駆動力が必要です。P 制御では、駆動力を大きくするには<b>偏差が残っていなければなりません</b>（u = K<sub>p</sub>·e なので、e = 0 なら u = 0）。K<sub>p</sub> を大きくすると偏差は小さくなりますが、0 にはならず、大きくしすぎると振動的・不安定になります。</p>
+<div class="calc">
+<div><label>比例ゲイン K<sub>p</sub> [N/(km/h)]</label><input id="kP" type="number" value="400"></div>
+<div><label>坂の勾配 [%]</label><input id="kG" type="number" value="4"></div>
+<div><label>車の質量 [kg]</label><input id="kM" type="number" value="1500"></div>
+</div>
+<div class="kpi" id="kKpi"></div>
+<div class="chart"><h4>比例ゲインと定常偏差（100 km/h、今の勾配）</h4><canvas id="cK" height="220"></canvas><div class="tip"></div></div>
+<p class="note">定常偏差の式：平地で 100 km/h を保つのに必要な力 F₀ を基準（フィードフォワードとして加える）とし、坂の力 m·g·sinθ を P 制御だけで出すとすると、e = m·g·sinθ / K<sub>p</sub>。この弱点を解決するのが、偏差を積み上げる <b>I 制御</b>（積分制御、B6 PID 制御で学ぶ）。</p>
+
+<!-- ================= 7 ================= -->
+<h2 id="s7">7. フィードフォワード制御</h2>
+<p><b>フィードフォワード制御</b>は、外乱や目標の変化が<b>分かっているなら、結果を待たずに先回りして操作する</b>方法です。フィードバックは「ずれてから直す」ので必ず遅れますが、フィードフォワードは「ずれる前に打ち消す」ことができます。</p>
+<div class="tbl"><table>
+<tr><th>例</th><th>フィードフォワード（先回り）</th><th>フィードバック（後始末）</th></tr>
+<tr><td>クルーズコントロール</td><td>地図・勾配センサーで坂を知り、上る前に駆動力を増やす。目標車速から必要な駆動力を計算して出す</td><td>残った車速のずれを直す</td></tr>
+<tr><td>空燃比制御</td><td>吸い込んだ空気の量（エアフローメーター）から、必要な燃料を計算して噴く</td><td>O2 センサーで、ずれを直す</td></tr>
+<tr><td>アイドル回転数</td><td>エアコンのコンプレッサーが入る瞬間に、空気を増やしておく</td><td>回転数の落ち込みを直す</td></tr>
+</table></div>
+<p>フィードフォワードは、モデル（対象の性質）が正確でないと誤差が出るので、<b>フィードバックと組み合わせる</b>のが基本です。「大部分をフィードフォワードで、残りをフィードバックで」という<b>2 自由度制御</b>の考え方は、エンジン制御の多くで使われています。</p>
+
+<!-- ================= 8 ================= -->
+<h2 id="s8">8. 外乱・雑音・モデルの誤差</h2>
+<div class="tbl"><table>
+<tr><th>やっかいもの</th><th>どこから入るか</th><th>例</th><th>対策の考え方</th></tr>
+<tr><td><b>外乱</b></td><td>制御対象に</td><td>坂道、風、路面の段差、積み荷</td><td>フィードバックのゲインを上げる、外乱を測ってフィードフォワード、外乱オブザーバー（推定する）</td></tr>
+<tr><td><b>雑音</b>（ノイズ）</td><td>センサーに</td><td>車速センサーのばらつき、電気的なノイズ</td><td>フィルターで平滑化（ただし遅れが増える）、ゲインを上げすぎない</td></tr>
+<tr><td><b>遅れ・むだ時間</b></td><td>対象・センサー・通信・計算</td><td>エンジンの吸気の遅れ、排気が O2 センサーに届くまで、CAN の通信</td><td>ゲインを下げる、予測する（スミス予測器・モデル予測制御）</td></tr>
+<tr><td><b>モデルの誤差</b></td><td>設計に使ったモデルと実物の差</td><td>温度・劣化・個体差</td><td>ロバスト性の高い設計、適応制御、学習</td></tr>
+<tr><td><b>飽和</b></td><td>操作量に</td><td>エンジンの最大トルク、ブレーキの最大圧力</td><td>無理な目標を出さない、積分の止め（アンチワインドアップ）</td></tr>
+</table></div>
+<p>フィードバックのゲインを上げると、外乱には強くなりますが、雑音を拾いやすく、遅れがあると振動・不安定になります。この<b>トレードオフ（あちらを立てればこちらが立たず）</b>のバランスを取るのが、制御設計の中心です（B4 周波数応答・B5 安定性で詳しく学ぶ）。</p>
+
+<!-- ================= 9 ================= -->
+<h2 id="s9">9. 制御系を作る流れと MBD</h2>
+<div class="tbl"><table>
+<tr><th>段階</th><th>やること</th><th>このシリーズ</th></tr>
+<tr><td>1. 要求の明確化</td><td>何を、どのくらいの速さ・正確さで合わせたいか（仕様）</td><td>B1</td></tr>
+<tr><td>2. モデリング</td><td>対象の性質を数式（微分方程式・伝達関数）で表す</td><td>B2</td></tr>
+<tr><td>3. 解析</td><td>応答の速さ、安定性、周波数特性を調べる</td><td>B3・B4・B5</td></tr>
+<tr><td>4. 制御器の設計</td><td>PID、状態フィードバック、オブザーバーなど</td><td>B6・B7</td></tr>
+<tr><td>5. シミュレーション</td><td>モデルと制御器をつないで動かし、確かめる（<b>MIL</b>：Model in the Loop）</td><td>各ノートの計算ツール</td></tr>
+<tr><td>6. 実装</td><td>離散化してマイコンのプログラムにする（自動コード生成 → <b>SIL</b>・<b>PIL</b>）</td><td>B8</td></tr>
+<tr><td>7. 検証・適合</td><td>実物の ECU と模擬した車で試す（<b>HIL</b>）、実車で調整（適合・キャリブレーション）</td><td>B8</td></tr>
+</table></div>
+<p>このように、<b>モデルを中心にして</b>、設計からシミュレーション・コード生成・検証までを進める方法を <b>MBD</b>（モデルベース開発）と呼びます。実車を作る前に多くの確認ができるので、開発の期間とコストを大きく減らせます。</p>
+
+<!-- ================= 10 ================= -->
+<h2 id="s10">10. 計算ツール：クルーズコントロールのシミュレーション</h2>
+<p>100 km/h に設定したクルーズコントロールで、平地 → 上り坂 → 下り坂 → 平地 の道を走ります。制御の方式とゲインを変えて、車速がどれだけ目標からずれるかを比べます。</p>
+<div class="eq">m · dv/dt = F − ½ρ C<sub>d</sub> A v² − C<sub>r</sub> m g − m g sinθ 　，　F = F<sub>FF</sub> ＋ K<sub>p</sub>·e ＋ K<sub>i</sub>·∫e dt（−6 kN ≦ F ≦ 5 kN） <span class="c">F<sub>FF</sub>：平地で目標車速を保つ力（モデルから計算）、＋勾配の分（坂を先読みする場合）。駆動力の変化には 0.3 秒の遅れ（エンジンの応答）を入れる</span></div>
+<div class="calc">
+<div><label>制御の方式</label><select id="cM"><option value="p">P 制御（＋平地のフィードフォワード）</option><option value="pi" selected>PI 制御（＋平地のフィードフォワード）</option><option value="piff">PI 制御 ＋ 坂の先読み</option><option value="open">開ループ（平地の力を出すだけ）</option></select></div>
+<div><label>比例ゲイン K<sub>p</sub> [N/(km/h)]</label><input id="cP" type="number" value="400"></div>
+<div><label>積分ゲイン K<sub>i</sub> [N/(km/h·s)]</label><input id="cI" type="number" value="60"></div>
+<div><label>坂の勾配 [%]</label><input id="cG" type="number" value="5"></div>
+<div><label>車の質量 [kg]</label><input id="cMs" type="number" value="1500"></div>
+</div>
+<div class="kpi" id="cKpi"></div>
+<div class="chart"><h4>車速 [km/h] と道の高さ</h4><canvas id="cC" height="280"></canvas><div class="tip"></div>
+<div class="legend"><span><i style="border-top:2.5px solid var(--acc)"></i>車速</span><span><i style="border-top:2px dashed var(--muted)"></i>目標 100 km/h</span><span><b class="sw" style="background:var(--acc4);opacity:.5"></b>道の高さ（形だけ）</span></div></div>
+<div class="chart"><h4>駆動力 [kN]（フィードフォワード・P・I の内訳）</h4><canvas id="cC2" height="240"></canvas><div class="tip"></div>
+<div class="legend"><span><i style="border-top:2.5px solid var(--fg)"></i>合計（実際の駆動力）</span><span><i style="border-top:2px dashed var(--acc3)"></i>フィードフォワード</span><span><i style="border-top:2px solid var(--acc)"></i>P の分</span><span><i style="border-top:2px solid var(--acc2)"></i>I の分</span></div></div>
+<p class="note">モデル：C<sub>d</sub>A = 0.65 m²、C<sub>r</sub> = 0.010、ρ = 1.2。坂は 20〜50 秒が上り、70〜100 秒が下り（同じ勾配）。負の駆動力はエンジンブレーキ・回生・ブレーキ。PI 制御では、駆動力が上限に張り付いている間は積分を止める（アンチワインドアップ）。</p>
+</div>
+
+<script>
+const $=id=>document.getElementById(id);
+const dark=matchMedia('(prefers-color-scheme: dark)');
+const css=n=>getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+const G=9.81;
+function prep(cv){const dpr=window.devicePixelRatio||1,w=cv.clientWidth,h=+cv.getAttribute('height');cv.width=w*dpr;cv.height=h*dpr;cv.style.height=h+'px';const c=cv.getContext('2d');c.setTransform(dpr,0,0,dpr,0,0);c.clearRect(0,0,w,h);c.font='12px "Yu Gothic UI",sans-serif';return {c,w,h};}
+const ticks=(lo,hi,n)=>{const st=Math.pow(10,Math.floor(Math.log10((hi-lo)/n)));const s=[1,2,2.5,5,10].map(m=>m*st).find(s=>(hi-lo)/s<=n)||st*10;const a=[];for(let x=Math.ceil(lo/s)*s;x<=hi+1e-9;x+=s)a.push(+x.toFixed(6));return a;};
+function frame(c,box,xr,yr,xl,yl,noGrid){
+  const {l,t,r,b}=box,X=x=>l+(x-xr[0])/(xr[1]-xr[0])*(r-l),Y=y=>b-(y-yr[0])/(yr[1]-yr[0])*(b-t);
+  c.strokeStyle=css('--grid');c.lineWidth=1;c.fillStyle=css('--muted');c.textAlign='right';c.textBaseline='middle';
+  ticks(yr[0],yr[1],5).forEach(y=>{if(!noGrid){c.beginPath();c.moveTo(l,Y(y));c.lineTo(r,Y(y));c.stroke();}c.fillText(y,l-5,Y(y));});
+  c.textAlign='center';c.textBaseline='top';ticks(xr[0],xr[1],7).forEach(x=>c.fillText(x,X(x),b+5));
+  c.strokeStyle=css('--muted');c.beginPath();c.moveTo(l,b);c.lineTo(r,b);c.stroke();
+  c.fillText(xl,(l+r)/2,b+20);c.save();c.translate(12,(t+b)/2);c.rotate(-Math.PI/2);c.fillText(yl,0,-6);c.restore();
+  return {X,Y};
+}
+function tip(cv,html,x,y){const t=cv.parentNode.querySelector('.tip');if(!html){t.style.display='none';return;}t.innerHTML=html;t.style.display='block';const pw=cv.parentNode.clientWidth;t.style.left=Math.max(4,Math.min(x+14,pw-t.offsetWidth-4))+'px';t.style.top=(y+10)+'px';}
+function line(c,pts,X,Y,col,w,dash){c.strokeStyle=col;c.lineWidth=w;c.lineJoin='round';c.setLineDash(dash||[]);c.beginPath();pts.forEach(([x,y],k)=>k?c.lineTo(X(x),Y(y)):c.moveTo(X(x),Y(y)));c.stroke();c.setLineDash([]);}
+function dot(c,x,y,col){c.fillStyle=col;c.strokeStyle=css('--bg');c.lineWidth=2;c.beginPath();c.arc(x,y,5,0,7);c.fill();c.stroke();}
+const num=id=>parseFloat($(id).value);
+function hover(cv,box,pick,draw){const c=cv.getContext('2d'),snap=c.getImageData(0,0,cv.width,cv.height);
+  cv.onmousemove=e=>{const rc=cv.getBoundingClientRect(),mx=e.clientX-rc.left,my=e.clientY-rc.top;if(mx<box.l||mx>box.r){c.putImageData(snap,0,0);tip(cv);return;}
+    c.putImageData(snap,0,0);const h=draw(c,pick(mx,my),mx,my);tip(cv,h,mx,my);};
+  cv.onmouseleave=()=>{c.putImageData(snap,0,0);tip(cv);};}
+const rpm=w=>w*60/(2*Math.PI);
+const ok=x=>Number.isFinite(x),TAU=2*Math.PI,GG=9.81;
+// 3章
+function blkRun(){const G=num('bG'),H=num('bH'),d=num('bD');if(![G,H,d].every(ok))return;const T=g=>g/(1+g*H),G2=G*(1+d/100);
+ $('bKpi').innerHTML=`<div><small>全体の倍率 G/(1+GH)</small><b>${T(G).toFixed(3)}</b><small>理想 1/H = ${(1/H).toFixed(3)}</small></div><div><small>偏差 1/(1+GH)</small><b>${(1/(1+G*H)*100).toFixed(1)} %</b></div><div><small>G が ${d}% 変わると全体は</small><b>${T(G2).toFixed(3)}</b><small>${((T(G2)/T(G)-1)*100).toFixed(1)}% しか変わらない</small></div><div><small>フィードバックなしなら</small><b>${d}% 変わる</b><small>開ループの倍率 G そのまま</small></div>`;
+ const cv=$('cBl'),{c,w,h}=prep(cv),box={l:46,t:12,r:w-12,b:h-38},fl=-1,fh=3,X=g=>box.l+(Math.log10(g)-fl)/(fh-fl)*(box.r-box.l),Y=v=>box.b-v/1.1*(box.b-box.t);
+ c.strokeStyle=css('--grid');c.fillStyle=css('--muted');c.textAlign='right';c.textBaseline='middle';[0,0.25,0.5,0.75,1].forEach(v=>{c.beginPath();c.moveTo(box.l,Y(v));c.lineTo(box.r,Y(v));c.stroke();c.fillText(v,box.l-5,Y(v))});
+ c.textAlign='center';c.textBaseline='top';[0.1,1,10,100,1000].forEach(g=>{c.beginPath();c.moveTo(X(g),box.t);c.lineTo(X(g),box.b);c.stroke();c.fillText(g,X(g),box.b+5)});c.fillText('ループゲイン G·H',(box.l+box.r)/2,box.b+20);
+ const S=f=>{const a=[];for(let i=0;i<=300;i++){const gh=10**(fl+(fh-fl)*i/300);a.push([gh,f(gh)])}return a};line(c,S(gh=>gh/(1+gh)),X,Y,css('--acc'),2.5);line(c,S(gh=>1/(1+gh)),X,Y,css('--acc2'),2.5);
+ const gh=G*H;if(gh>0.1&&gh<1000){dot(c,X(gh),Y(gh/(1+gh)),css("--acc"))}
+ hover(cv,box,mx=>10**(fl+(mx-box.l)/(box.r-box.l)*(fh-fl)),(c,g)=>{dot(c,X(g),Y(1/(1+g)),css('--acc2'));return `<b>G·H = ${g.toPrecision(3)}</b><br>偏差 ${(1/(1+g)*100).toFixed(1)}%`})}
+// 4章
+function step2(t,z,wn){if(z<1){const wd=wn*Math.sqrt(1-z*z);return 1-Math.exp(-z*wn*t)*(Math.cos(wd*t)+z/Math.sqrt(1-z*z)*Math.sin(wd*t))}if(Math.abs(z-1)<1e-9)return 1-Math.exp(-wn*t)*(1+wn*t);const s=Math.sqrt(z*z-1),p1=wn*(z-s),p2=wn*(z+s);return 1-(p2*Math.exp(-p1*t)-p1*Math.exp(-p2*t))/(p2-p1)}
+function perfRun(){const z=num('pZ'),f=num('pF'),E=num('pE');if(![z,f,E].every(ok)||f<=0||z<0)return;const wn=TAU*f,K=1-E/100,T=Math.max(3,8/(Math.max(z,0.15)*wn)),y=t=>K*step2(t,z,wn);
+ let t10=null,t90=null,mx=0,tp=0,ts=0;for(let t=0;t<=T;t+=T/4000){const v=y(t);if(t10===null&&v>=0.1*K)t10=t;if(t90===null&&v>=0.9*K)t90=t;if(v>mx){mx=v;tp=t}if(Math.abs(v-K)>0.02*K)ts=t}
+ $('pKpi').innerHTML=`<div><small>立ち上がり時間（10 → 90%）</small><b>${t90!==null?(t90-t10).toFixed(2)+' s':'—'}</b></div><div><small>オーバーシュート</small><b class="${mx>K*1.2?'warn':''}">${(Math.max(0,mx/K-1)*100).toFixed(1)} %</b><small>${mx>K?tp.toFixed(2)+' s で最大':''}</small></div><div><small>整定時間（±2%）</small><b>${ts<T*0.98?ts.toFixed(2)+' s':'グラフの範囲外'}</b></div><div><small>定常偏差</small><b>${E} %</b></div>`;
+ const cv=$('cPf'),{c,w,h}=prep(cv),box={l:46,t:12,r:w-12,b:h-38},{X,Y}=frame(c,box,[0,T],[0,1.8],'時間 [s]','制御量');
+ c.fillStyle=css('--acc3');c.globalAlpha=0.12;c.fillRect(box.l,Y(K*1.02),box.r-box.l,Y(K*0.98)-Y(K*1.02));c.globalAlpha=1;line(c,[[0,1],[T,1]],X,Y,css('--muted'),1.5,[5,4]);
+ const pts=[];for(let i=0;i<=500;i++){const t=T*i/500;pts.push([t,Math.min(1.8,y(t))])}line(c,pts,X,Y,css('--acc'),2.5);
+ c.fillStyle=css('--muted');c.textAlign='left';c.textBaseline='bottom';if(t90!==null){line(c,[[t10,0],[t10,0.1*K]],X,Y,css('--acc2'),1,[2,2]);line(c,[[t90,0],[t90,0.9*K]],X,Y,css('--acc2'),1,[2,2]);c.fillText('t_r',X((t10+t90)/2),Y(0)-2)}
+ if(mx>K){dot(c,X(tp),Y(Math.min(1.8,mx)),css('--acc2'));c.fillText('オーバーシュート',X(tp)+8,Y(Math.min(1.8,mx))-4)}if(ts<T*0.98){line(c,[[ts,0],[ts,K]],X,Y,css('--acc3'),1.2,[4,3]);c.fillText('整定',X(ts)+4,Y(0.3))}
+ hover(cv,box,mx_=>Math.max(0,Math.min(T,(mx_-box.l)/(box.r-box.l)*T)),(c,t)=>{dot(c,X(t),Y(Math.min(1.8,y(t))),css('--acc'));return `<b>${t.toFixed(2)} s</b><br>${y(t).toFixed(3)}`})}
+// 5章
+function onoffSim(o){const Tout=10,tau=600,dt=0.5,dur=3600;let T=18,on=false,n=0,mn=99,mx=-99;const buf=[],log=[];const hk=o.P/60*tau;
+ for(let k=0,t=0;t<=dur;k++,t=k*dt){buf.push(T);const Ts=buf[Math.max(0,buf.length-1-Math.round(o.D/dt))];if(!on&&Ts<o.T-o.H/2){on=true;n++}else if(on&&Ts>o.T+o.H/2)on=false;
+  T+=dt*((Tout-T)/tau+(on?hk/tau:0));if(t>900){mn=Math.min(mn,T);mx=Math.max(mx,T)}if(k%10===0)log.push({t,T,Ts,on})}return{log,n,mn,mx,dur}}
+function onoffRun(){const o={T:num('oT'),H:num('oH'),D:num('oD'),P:num('oP')};if(!Object.values(o).every(ok))return;const A=onoffSim(o);
+ const Tmax=10+o.P/60*600;$('oKpi').innerHTML=`<div><small>温度の揺れ（15 分以降）</small><b>${(A.mx-A.mn).toFixed(2)} °C</b><small>${A.mn.toFixed(1)} 〜 ${A.mx.toFixed(1)} °C</small></div><div><small>ヒステリシスの幅</small><b>${o.H} °C</b><small>${A.mx-A.mn>o.H*1.3?'遅れで幅より大きく揺れる':'ほぼ幅のとおり'}</small></div><div><small>1 時間のオンの回数</small><b>${A.n} 回</b></div><div><small>ヒーターで届く最高温度</small><b class="${Tmax<o.T?'warn':''}">${Tmax.toFixed(1)} °C</b><small>${Tmax<o.T?'目標に届かない':''}</small></div>`;
+ const cv=$('cO'),{c,w,h}=prep(cv),box={l:46,t:12,r:w-12,b:h-38},lo=Math.floor(Math.min(17,o.T-o.H-2)),hi=Math.ceil(o.T+o.H+2),{X,Y}=frame(c,box,[0,60],[lo,hi],'時間 [分]','温度 [°C]');
+ c.fillStyle=css('--acc2');c.globalAlpha=0.18;let st=null;A.log.forEach((q,i)=>{if(q.on&&st===null)st=q.t;if((!q.on||i===A.log.length-1)&&st!==null){c.fillRect(X(st/60),box.t,X(q.t/60)-X(st/60),box.b-box.t);st=null}});c.globalAlpha=1;
+ [o.T-o.H/2,o.T+o.H/2].forEach(v=>line(c,[[0,v],[60,v]],X,Y,css('--muted'),1.2,[4,4]));line(c,A.log.map(q=>[q.t/60,q.Ts]),X,Y,css('--acc3'),1.8,[6,4]);line(c,A.log.map(q=>[q.t/60,q.T]),X,Y,css('--acc'),2.5);
+ hover(cv,box,mx_=>Math.max(0,Math.min(60,(mx_-box.l)/(box.r-box.l)*60)),(c,m)=>{const q=A.log[Math.min(A.log.length-1,Math.round(m*60/5))];dot(c,X(q.t/60),Y(q.T),css('--acc'));return `<b>${(q.t/60).toFixed(1)} 分</b><br>室温 ${q.T.toFixed(2)} °C<br>センサー ${q.Ts.toFixed(2)} °C<br>ヒーター ${q.on?'オン':'オフ'}`})}
+// 6章
+function pRun(){const Kp=num('kP'),g=num('kG'),m=num('kM');if(![Kp,g,m].every(ok)||Kp<=0)return;const Fs=m*GG*Math.sin(Math.atan(g/100)),e=Fs/Kp;
+ $('kKpi').innerHTML=`<div><small>坂で余分に必要な力</small><b>${(Fs/1000).toFixed(2)} kN</b></div><div><small>P 制御の定常偏差</small><b class="${e>3?'warn':''}">${e.toFixed(1)} km/h</b><small>${(100-e).toFixed(1)} km/h に落ち着く</small></div><div><small>偏差を 1 km/h にするには</small><b>K<sub>p</sub> = ${Fs.toFixed(0)}</b><small>上げすぎると振動・不安定</small></div>`;
+ const cv=$('cK'),{c,w,h}=prep(cv),box={l:46,t:12,r:w-12,b:h-38},{X,Y}=frame(c,box,[0,2000],[0,Math.max(5,Math.ceil(Fs/100*1.1))],'比例ゲイン K_p [N/(km/h)]','定常偏差 [km/h]');const pts=[];for(let k=50;k<=2000;k+=10)pts.push([k,Math.min(Fs/100*1.1,Fs/k)]);line(c,pts,X,Y,css('--acc'),2.5);if(Kp<=2000&&Kp>=50)dot(c,X(Kp),Y(e),css('--acc'));
+ hover(cv,box,mx=>Math.max(50,Math.min(2000,(mx-box.l)/(box.r-box.l)*2000)),(c,k)=>{dot(c,X(k),Y(Math.min(Fs/100*1.1,Fs/k)),css('--acc'));return `<b>K_p = ${k.toFixed(0)}</b><br>偏差 ${(Fs/k).toFixed(2)} km/h`})}
+// 10章
+function grade(t,g){return t>=20&&t<50?g:t>=70&&t<100?-g:0}
+function ccSim(o){const m=o.m,CdA=0.65,Cr=0.010,vr=100/3.6,dt=0.01,F0=0.5*1.2*CdA*vr*vr+Cr*m*GG;let v=vr,F=F0,I=0,h=0,emax=0,eabs=0,etl=0;const log=[];
+ for(let k=0,t=0;t<=130;k++,t=k*dt){const th=Math.atan(grade(t,o.g)/100),e=(vr-v)*3.6;let ff=F0;if(o.mode==='piff'){const th2=Math.atan(grade(t+0.5,o.g)/100);ff+=m*GG*Math.sin(th2)}
+  const P=o.mode==='open'?0:o.Kp*e,Iu=o.mode==='pi'||o.mode==='piff'?I:0;let Fc=ff+P+Iu;const sat=Fc>5000||Fc<-6000;Fc=Math.max(-6000,Math.min(5000,Fc));
+  if((o.mode==='pi'||o.mode==='piff')&&!(sat&&Math.sign(e)===Math.sign(Fc)))I+=o.Ki*e*dt;
+  F+=(Fc-F)*dt/0.3;const a=(F-0.5*1.2*CdA*v*v-Cr*m*GG-m*GG*Math.sin(th))/m;v=Math.max(0,v+a*dt);h+=v*Math.sin(th)*dt;
+  emax=Math.max(emax,Math.abs(e));eabs+=Math.abs(e)*dt;if(t>=40&&t<45)etl=e;if(k%20===0)log.push({t,v:v*3.6,F:F/1000,ff:ff/1000,P:P/1000,I:Iu/1000,h})}
+ return{log,emax,eabs,etl}}
+function ccRun(){const o={mode:$('cM').value,Kp:num('cP'),Ki:num('cI'),g:num('cG'),m:num('cMs')};if(![o.Kp,o.Ki,o.g,o.m].every(ok))return;const A=ccSim(o);
+ $('cKpi').innerHTML=`<div><small>車速のずれの最大</small><b class="${A.emax>5?'warn':''}">${A.emax.toFixed(1)} km/h</b></div><div><small>上り坂の途中（45 秒）のずれ</small><b>${A.etl.toFixed(2)} km/h</b><small>${Math.abs(A.etl)<0.3?'定常偏差なし':'定常偏差が残る'}</small></div><div><small>ずれの積分（小さいほど良い）</small><b>${A.eabs.toFixed(0)} km/h·s</b></div>`;
+ const vmin=Math.min(...A.log.map(q=>q.v)),vmax=Math.max(...A.log.map(q=>q.v)),lo=Math.floor(Math.min(90,vmin-2)),hi=Math.ceil(Math.max(110,vmax+2));
+ let cv=$('cC'),P=prep(cv),c=P.c,box={l:46,t:12,r:P.w-12,b:P.h-38},F=frame(c,box,[0,130],[lo,hi],'時間 [s]','車速 [km/h]');
+ const hm=Math.max(1,...A.log.map(q=>q.h));c.fillStyle=css('--acc4');c.globalAlpha=0.35;c.beginPath();c.moveTo(F.X(0),box.b);A.log.forEach(q=>c.lineTo(F.X(q.t),box.b-q.h/hm*(box.b-box.t)*0.3));c.lineTo(F.X(130),box.b);c.fill();c.globalAlpha=1;
+ line(c,[[0,100],[130,100]],F.X,F.Y,css('--muted'),1.5,[5,4]);line(c,A.log.map(q=>[q.t,q.v]),F.X,F.Y,css('--acc'),2.5);
+ hover(cv,box,mx=>Math.max(0,Math.min(130,(mx-box.l)/(box.r-box.l)*130)),(cc,t)=>{const q=A.log[Math.min(A.log.length-1,Math.round(t/0.2))];dot(cc,F.X(q.t),F.Y(q.v),css('--acc'));return `<b>${q.t.toFixed(1)} s</b>（勾配 ${grade(q.t,o.g)}%）<br>車速 ${q.v.toFixed(2)} km/h<br>駆動力 ${q.F.toFixed(2)} kN`});
+ cv=$('cC2');P=prep(cv);c=P.c;box={l:46,t:12,r:P.w-12,b:P.h-38};const fl=Math.min(-1,Math.floor(Math.min(...A.log.map(q=>Math.min(q.F,q.P,q.I))))),fh=Math.max(2,Math.ceil(Math.max(...A.log.map(q=>Math.max(q.F,q.ff,q.P,q.I)))));F=frame(c,box,[0,130],[fl,fh],'時間 [s]','駆動力 [kN]');
+ line(c,A.log.map(q=>[q.t,q.ff]),F.X,F.Y,css('--acc3'),1.8,[6,4]);line(c,A.log.map(q=>[q.t,q.P]),F.X,F.Y,css('--acc'),1.8);line(c,A.log.map(q=>[q.t,q.I]),F.X,F.Y,css('--acc2'),1.8);line(c,A.log.map(q=>[q.t,q.F]),F.X,F.Y,css('--fg'),2.5)}
+
+let tmr=null;const later=f=>{clearTimeout(tmr);tmr=setTimeout(f,120)};
+function all(){blkRun();perfRun();onoffRun();pRun();ccRun();}
+document.querySelectorAll('input,select').forEach(e=>e.addEventListener('input',()=>later(all)));
+addEventListener('resize',()=>later(all));dark.addEventListener('change',all);
+all();
+</script>
+</body>
+</html>

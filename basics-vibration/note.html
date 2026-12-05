@@ -1,0 +1,354 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>振動工学学習ノート</title>
+<style>
+:root{--bg:#fbfaf7;--fg:#1f2328;--muted:#5b6470;--line:#d9d5cc;--acc:#1f5fa8;--acc2:#b8561d;--acc3:#2f7d4a;--acc4:#7a4fb0;--box:#f1eee7;--eq:#eef3fa;--grid:#e4e0d8;--band:rgba(184,86,29,.13)}
+@media (prefers-color-scheme:dark){:root{--bg:#17191c;--fg:#e6e6e3;--muted:#a3a9b1;--line:#3a3d42;--acc:#79aef0;--acc2:#f0a06b;--acc3:#6cc58a;--acc4:#b896e8;--box:#212328;--eq:#1d2633;--grid:#2c2f34;--band:rgba(240,160,107,.16)}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.8 "Yu Gothic UI","Meiryo",sans-serif}
+.wrap{max-width:920px;margin:0 auto;padding:24px 16px 80px}
+h1{font-size:1.9em;margin:.2em 0 .1em}
+h2{font-size:1.4em;margin:2.2em 0 .6em;padding-bottom:.2em;border-bottom:2px solid var(--acc)}
+h3{font-size:1.12em;margin:1.6em 0 .4em;color:var(--acc)}
+.lead{color:var(--muted)}
+nav{background:var(--box);border:1px solid var(--line);border-radius:8px;padding:12px 18px;margin:20px 0}
+nav ol{margin:0;padding-left:1.4em;columns:2}
+nav a,.lead a{color:var(--acc);text-decoration:none}
+.eq{background:var(--eq);border-left:4px solid var(--acc);padding:10px 16px;margin:12px 0;font-family:"Cambria Math","Cambria","Times New Roman",serif;font-size:1.12em;overflow-x:auto;white-space:nowrap}
+.eq .c{font-family:"Yu Gothic UI",sans-serif;font-size:.8em;color:var(--muted);margin-left:1.2em}
+.var{font-size:.92em;color:var(--muted);margin:-4px 0 12px 4px}
+.ex{background:var(--box);border:1px solid var(--line);border-left:4px solid var(--acc2);border-radius:6px;padding:10px 16px;margin:14px 0}
+.ex b.t{color:var(--acc2)}
+table{border-collapse:collapse;width:100%;margin:10px 0;font-size:.95em}
+th,td{border:1px solid var(--line);padding:6px 10px;text-align:left;vertical-align:top}
+th{background:var(--box)}
+.tbl{overflow-x:auto}
+figure{margin:16px 0;text-align:center}
+figure svg{max-width:100%;height:auto}
+figcaption{font-size:.9em;color:var(--muted)}
+svg text{fill:var(--fg);font-family:"Yu Gothic UI",sans-serif}
+.s{stroke:var(--fg);fill:none;stroke-width:2}
+.f1{fill:var(--acc);opacity:.25;stroke:var(--acc);stroke-width:2}
+.f2{fill:var(--acc2);opacity:.25;stroke:var(--acc2);stroke-width:2}
+.f3{fill:var(--acc3);opacity:.25;stroke:var(--acc3);stroke-width:2}
+.f4{fill:var(--acc4);opacity:.25;stroke:var(--acc4);stroke-width:2}
+.calc{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px;background:var(--box);padding:14px;border-radius:8px;border:1px solid var(--line)}
+.calc label{font-size:.9em;color:var(--muted);display:block}
+.calc input,.calc select{width:100%;padding:5px 8px;font-size:1em;border:1px solid var(--line);border-radius:4px;background:var(--bg);color:var(--fg)}
+.num td:nth-child(n+2){text-align:right;font-variant-numeric:tabular-nums}
+.note{font-size:.9em;color:var(--muted)}
+.chart{position:relative;background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:8px;margin:12px 0}
+.chart h4{margin:0 0 4px;font-size:.95em}
+.chart canvas{width:100%;display:block}
+.tip{position:absolute;pointer-events:none;background:var(--box);border:1px solid var(--line);border-radius:6px;padding:4px 8px;font-size:.82em;line-height:1.5;display:none;white-space:nowrap;box-shadow:0 2px 6px rgba(0,0,0,.15);z-index:2}
+.legend{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:.82em;color:var(--muted);margin-top:4px;align-items:center}
+.legend i{display:inline-block;width:20px;height:0;margin-right:4px;vertical-align:middle}
+.legend b.sw{display:inline-block;width:12px;height:12px;border-radius:2px;margin-right:4px;vertical-align:-1px}
+.kpi{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin:12px 0}
+.kpi div{background:var(--box);border:1px solid var(--line);border-radius:8px;padding:8px 12px}
+.kpi small{display:block;color:var(--muted);font-size:.82em}
+.kpi b{font-size:1.5em;font-variant-numeric:tabular-nums}
+.warn{color:#d0402c;font-weight:bold}
+.eq .c{display:block;margin:4px 0 0;white-space:normal}
+</style>
+</head>
+<body>
+<div class="wrap">
+<div style="font-size:.9em;margin:0 0 4px"><a href="../index.html" style="color:var(--acc);text-decoration:none">← トップ（目次）へ戻る</a></div>
+<h1>工学の基礎 A5：振動工学 学習ノート</h1>
+<p class="lead">クルマの乗り心地、エンジンの揺れ、ハンドルのぶるつき、車内のこもり音。これらはすべて<b>振動</b>の問題です。振動工学の基本は、<b>質量・ばね・ダンパー</b>の 3 つの部品でできた簡単なモデルです。このノートでは、周期と周波数から始めて、固有振動数、減衰、強制振動と共振、防振、2 自由度系、回転体の振動、計測と周波数分析までを、計算ツールとグラフで学びます。最後に、<b>ばね・質量・ダンパーの系に、いろいろな力を加えたときの動き</b>を試すシミュレーションがあります。ブラウザでそのまま開けます（オフライン可）。<br>
+<b>▶ <a href="3d.html">3Dビューア</a></b>（ばね・質量・ダンパーの振動、共振、クォーターカーモデルを立体的に動かして見られます）<br>
+前に読む：<b><a href="../basics-mechanics/note.html">A1 力学</a></b>　次に読む：<b><a href="../control-intro/note.html">B1 制御とは</a></b>　応用：<b><a href="../suspension-steering/note.html">サスペンションとステアリング</a></b>・<b><a href="../aero-nvh/note.html">空力と NVH</a></b></p>
+
+<nav><b>目次</b>
+<ol>
+<li><a href="#s1">振動とは：周期・周波数・振幅</a></li>
+<li><a href="#s2">1 自由度系のモデルと固有振動数</a></li>
+<li><a href="#s3">自由振動と減衰</a></li>
+<li><a href="#s4">強制振動と共振</a></li>
+<li><a href="#s5">振動の伝わり方と防振</a></li>
+<li><a href="#s6">ばねの組み合わせとレバー比</a></li>
+<li><a href="#s7">2 自由度系：クォーターカーモデル</a></li>
+<li><a href="#s8">回転体の振動：アンバランスとねじり振動</a></li>
+<li><a href="#s9">振動の計測と周波数分析（FFT）</a></li>
+<li><a href="#s10">計算ツール：ばね・質量・ダンパーのシミュレーション</a></li>
+</ol></nav>
+
+<!-- ================= 1 ================= -->
+<h2 id="s1">1. 振動とは：周期・周波数・振幅</h2>
+<p><b>振動</b>は、ある位置を中心に、行ったり来たりをくり返す運動です。最も基本的な振動は、正弦波（サイン波）で表せる<b>単振動</b>です。</p>
+<div class="eq">x(t) = A · sin(ω t + φ) 　，　ω = 2π f 　，　T = 1 / f <span class="c">A：振幅、f：周波数 [Hz]（1 秒の往復の回数）、T：周期 [s]、ω：角振動数 [rad/s]、φ：位相（波の始まりのずれ）</span></div>
+<p>単振動では、変位 x を時間で微分すると速度、もう一度微分すると加速度になります。<b>速度は振幅 × ω、加速度は振幅 × ω²</b> なので、同じ振幅でも周波数が高いほど加速度（人が感じる揺れや、部品にかかる力）が大きくなります。</p>
+<div class="calc">
+<div><label>振幅 [mm]</label><input id="hA" type="number" value="10"></div>
+<div><label>周波数 [Hz]</label><input id="hF" type="number" step="0.1" value="1.5"></div>
+</div>
+<div class="kpi" id="hKpi"></div>
+<div class="chart"><h4>変位・速度・加速度（それぞれの最大値で正規化）</h4><canvas id="cH" height="220"></canvas><div class="tip"></div>
+<div class="legend"><span><i style="border-top:2.5px solid var(--acc)"></i>変位 x</span><span><i style="border-top:2.5px solid var(--acc3)"></i>速度 v（90° 先に進む）</span><span><i style="border-top:2.5px solid var(--acc2)"></i>加速度 a（180° 逆向き）</span></div></div>
+<div class="tbl"><table>
+<tr><th>クルマの振動</th><th>周波数の目安</th></tr>
+<tr><td>ばね上（車体）の上下の揺れ</td><td>1〜1.5 Hz</td></tr>
+<tr><td>ばね下（タイヤ・ホイール）の上下の揺れ</td><td>10〜15 Hz</td></tr>
+<tr><td>エンジンのアイドリングの揺れ（4 気筒、800 rpm の 2 次）</td><td>約 27 Hz</td></tr>
+<tr><td>ステアリングのシミー（ぶるつき）</td><td>10〜20 Hz</td></tr>
+<tr><td>こもり音・ロードノイズ</td><td>30〜500 Hz</td></tr>
+</table></div>
+
+<!-- ================= 2 ================= -->
+<h2 id="s2">2. 1 自由度系のモデルと固有振動数</h2>
+<p>振動を考えるための最も簡単なモデルが、<b>質量 m・ばね k・ダンパー c</b> の 1 自由度系です（1 つの座標 x だけで動きが表せるので「1 自由度」）。</p>
+<figure><svg viewBox="0 0 860 230" width="860">
+<rect x="300" y="18" width="260" height="70" rx="6" class="f1"/><text x="430" y="58" text-anchor="middle" font-weight="bold">質量 m</text>
+<path d="M360,88 v12 l-16,8 l32,12 l-32,12 l32,12 l-32,12 l32,12 l-16,8 v12" style="fill:none;stroke:var(--fg);stroke-width:2"/><text x="330" y="160" text-anchor="end">ばね k</text>
+<path d="M500,88 v40 M484,128 h32 M484,128 v40 M516,128 v40 M490,150 h20 M500,150 v48" style="fill:none;stroke:var(--fg);stroke-width:2"/><text x="530" y="160">ダンパー c</text>
+<path d="M280,198 h300" style="stroke:var(--fg);stroke-width:3"/><path d="M290,198 l-10,12 M310,198 l-10,12 M330,198 l-10,12 M350,198 l-10,12 M370,198 l-10,12 M390,198 l-10,12 M410,198 l-10,12 M430,198 l-10,12 M450,198 l-10,12 M470,198 l-10,12 M490,198 l-10,12 M510,198 l-10,12 M530,198 l-10,12 M550,198 l-10,12 M570,198 l-10,12" style="stroke:var(--muted)"/>
+<path d="M600,60 v-40" style="stroke:var(--acc);stroke-width:2"/><path d="M594,28 l6,-10 l6,10" style="fill:var(--acc)"/><text x="610" y="40" style="fill:var(--acc)">変位 x</text>
+<path d="M260,40 v40" style="stroke:var(--acc2);stroke-width:2.5"/><path d="M254,72 l6,10 l6,-10" style="fill:var(--acc2)"/><text x="250" y="66" text-anchor="end" style="fill:var(--acc2)">外力 F(t)</text>
+</svg><figcaption>図1　1 自由度系（ばねは変位に比例、ダンパーは速度に比例する力を出す）</figcaption></figure>
+<div class="eq">m · ẍ ＋ c · ẋ ＋ k · x = F(t) 　，　固有角振動数 ω<sub>n</sub> = √(k / m) 　，　固有振動数 f<sub>n</sub> = ω<sub>n</sub> / 2π <span class="c">ẋ, ẍ：x を時間で 1 回・2 回微分したもの（速度・加速度）。ばねが固いほど、質量が軽いほど、速く振動する</span></div>
+<p>力を加えて放すと、系は<b>固有振動数</b>で揺れます。これは部品の組み合わせだけで決まる、その系の「くせ」です。</p>
+<div class="calc">
+<div><label>質量 m [kg]（車の 1/4）</label><input id="nM" type="number" value="400"></div>
+<div><label>ばね定数 k [N/mm]</label><input id="nK" type="number" step="1" value="25"></div>
+</div>
+<div class="kpi" id="nKpi"></div>
+<p class="note">静的なたわみ δ = mg/k を使うと、f<sub>n</sub> = (1/2π)·√(g/δ) とも書ける。ばねが 25 cm たわむ系は約 1 Hz で揺れる。</p>
+
+<!-- ================= 3 ================= -->
+<h2 id="s3">3. 自由振動と減衰</h2>
+<p>ダンパーは振動のエネルギーを熱に変えて、揺れを小さくしていきます。減衰の強さは<b>減衰比 ζ</b>（ゼータ）で表します。</p>
+<div class="eq">ζ = c / c<sub>c</sub> 　，　c<sub>c</sub> = 2√(m k)（臨界減衰係数）　，　減衰した振動の周波数 f<sub>d</sub> = f<sub>n</sub>·√(1 − ζ²) <span class="c">ζ &lt; 1：振動しながら小さくなる（不足減衰）、ζ = 1：振動せず最も早く戻る（臨界減衰）、ζ &gt; 1：ゆっくり戻る（過減衰）</span></div>
+<div class="calc">
+<div><label>固有振動数 f<sub>n</sub> [Hz]</label><input id="dF" type="number" step="0.1" value="1.2"></div>
+<div><label>減衰比 ζ</label><input id="dZ" type="number" step="0.05" value="0.3"></div>
+</div>
+<div class="kpi" id="dKpi"></div>
+<div class="chart"><h4>持ち上げて放したときの動き（初めの変位 = 1）</h4><canvas id="cD" height="250"></canvas><div class="tip"></div>
+<div class="legend"><span><i style="border-top:2.5px solid var(--acc)"></i>今の ζ</span><span><i style="border-top:2px dashed var(--acc2)"></i>ζ = 0.05（ほとんど減衰なし）</span><span><i style="border-top:2px dashed var(--acc3)"></i>ζ = 1（臨界減衰）</span></div></div>
+<p>乗用車のサスペンションは、ζ ≈ 0.2〜0.4 に設定されることが多いです。小さすぎるとふわふわ揺れ続け、大きすぎると路面の凹凸がそのまま伝わってゴツゴツします。<b>対数減衰率</b> δ = ln(x<sub>n</sub>/x<sub>n+1</sub>) ≈ 2πζ を使うと、実測の波形から ζ を求められます。</p>
+
+<!-- ================= 4 ================= -->
+<h2 id="s4">4. 強制振動と共振</h2>
+<p>周期的な力 F<sub>0</sub>·sin(ωt) を加え続けると、系はしばらくすると<b>加えた力と同じ周波数</b>で振動します（定常応答）。その振幅は、加える周波数が<b>固有振動数に近いほど大きく</b>なります。これが<b>共振</b>です。</p>
+<div class="eq">振幅倍率 = X / (F<sub>0</sub>/k) = 1 / √[(1 − r²)² ＋ (2ζr)²] 　，　位相の遅れ φ = atan[2ζr / (1 − r²)] 　，　r = f / f<sub>n</sub> <span class="c">F₀/k は、同じ力をゆっくり加えたときの変位。共振（r = 1）での倍率は 1/(2ζ)</span></div>
+<div class="calc">
+<div><label>減衰比 ζ</label><input id="fZ" type="number" step="0.05" value="0.1"></div>
+<div><label>今の周波数比 r = f / f<sub>n</sub></label><input id="fR" type="number" step="0.1" value="1.0"></div>
+</div>
+<div class="kpi" id="fKpi"></div>
+<div class="chart"><h4>周波数比と振幅倍率（上）・位相の遅れ（下）</h4><canvas id="cF" height="340"></canvas><div class="tip"></div>
+<div class="legend"><span><i style="border-top:2.5px solid var(--acc)"></i>今の ζ</span><span><i style="border-top:2px dashed var(--acc2)"></i>ζ = 0.05</span><span><i style="border-top:2px dashed var(--acc3)"></i>ζ = 0.5</span></div></div>
+<p>周波数が低い（r ≪ 1）と、ばねが効いて力に<b>同じ向き</b>に動きます。共振（r = 1）では、位相が 90° 遅れます。周波数が高い（r ≫ 1）と、<b>質量が動きについていけず</b>、振幅は小さくなり、向きは逆（180°）になります。</p>
+
+<!-- ================= 5 ================= -->
+<h2 id="s5">5. 振動の伝わり方と防振</h2>
+<p>エンジンの揺れが車体へ、路面の凹凸が車体へ、と振動は<b>ばねとダンパーを通して伝わります</b>。伝わる割合を<b>振動伝達率</b>と呼びます。</p>
+<div class="eq">伝達率 T = √[1 ＋ (2ζr)²] / √[(1 − r²)² ＋ (2ζr)²] <span class="c">r = √2 で T = 1。r &gt; √2 で T &lt; 1（防振できる）。r &lt; √2 ではむしろ大きくなる</span></div>
+<div class="calc">
+<div><label>揺れの周波数 [Hz]</label><input id="tF" type="number" value="27"></div>
+<div><label>支えの固有振動数 [Hz]</label><input id="tN" type="number" value="8"></div>
+<div><label>減衰比 ζ</label><input id="tZ" type="number" step="0.05" value="0.1"></div>
+</div>
+<div class="kpi" id="tKpi"></div>
+<div class="chart"><h4>周波数比と振動伝達率（対数目盛り）</h4><canvas id="cT" height="260"></canvas><div class="tip"></div>
+<div class="legend"><span><i style="border-top:2.5px solid var(--acc)"></i>今の ζ</span><span><i style="border-top:2px dashed var(--acc2)"></i>ζ = 0.05</span><span><i style="border-top:2px dashed var(--acc3)"></i>ζ = 0.5</span><span><b class="sw" style="background:var(--acc3);opacity:.25"></b>防振できる範囲（r &gt; √2）</span></div></div>
+<p>防振の基本は、<b>支えを柔らかくして固有振動数を下げ、揺れの周波数との比 r を大きくする</b>ことです。ただし、減衰を大きくすると、共振の山は下がりますが、防振できる範囲での効きは悪くなります（グラフの右側で ζ = 0.5 の線が上にある）。この矛盾を解決するのが、周波数によって性質が変わる<b>液体封入マウント</b>などです。</p>
+
+<!-- ================= 6 ================= -->
+<h2 id="s6">6. ばねの組み合わせとレバー比</h2>
+<div class="tbl"><table>
+<tr><th>組み合わせ</th><th>等価なばね定数</th><th>例</th></tr>
+<tr><td><b>並列</b>（同じ変位で、力を分け合う）</td><td>k = k₁ ＋ k₂</td><td>左右のばね、コイルばね＋スタビライザー</td></tr>
+<tr><td><b>直列</b>（同じ力が通り、変位が足される）</td><td>1/k = 1/k₁ ＋ 1/k₂</td><td>サスペンションのばね＋タイヤ、ばね＋ブッシュ</td></tr>
+<tr><td><b>レバー比</b>（ばねが車輪より内側にある）</td><td>k<sub>車輪</sub> = k<sub>ばね</sub> × (レバー比)²</td><td>ダブルウィッシュボーンでばねがアームの途中に付く</td></tr>
+</table></div>
+<p>レバー比が 2 乗で効くのは、車輪が 1 動くとばねは（レバー比）しか動かず、ばねの力も（レバー比）倍でしか車輪に伝わらないからです。直列では、<b>柔らかいほうのばねで全体が決まります</b>。</p>
+<div class="calc">
+<div><label>ばね k₁ [N/mm]</label><input id="kA" type="number" value="30"></div>
+<div><label>ばね k₂ [N/mm]</label><input id="kB" type="number" value="200"></div>
+<div><label>レバー比（ばねの動き ÷ 車輪の動き）</label><input id="kL" type="number" step="0.05" value="0.7"></div>
+</div>
+<div class="kpi" id="kKpi"></div>
+
+<!-- ================= 7 ================= -->
+<h2 id="s7">7. 2 自由度系：クォーターカーモデル</h2>
+<p>車の 1/4（1 輪分）を、<b>ばね上</b>（車体 m<sub>s</sub>）と<b>ばね下</b>（タイヤ・ホイール・ブレーキ m<sub>u</sub>）の 2 つの質量で表したのが<b>クォーターカーモデル</b>です。座標が 2 つあるので 2 自由度系で、<b>固有振動数も 2 つ</b>あります。</p>
+<div class="eq">m<sub>s</sub>·ẍ<sub>s</sub> = −k<sub>s</sub>(x<sub>s</sub>−x<sub>u</sub>) − c<sub>s</sub>(ẋ<sub>s</sub>−ẋ<sub>u</sub>) 　，　m<sub>u</sub>·ẍ<sub>u</sub> = k<sub>s</sub>(x<sub>s</sub>−x<sub>u</sub>) ＋ c<sub>s</sub>(ẋ<sub>s</sub>−ẋ<sub>u</sub>) − k<sub>t</sub>(x<sub>u</sub>−x<sub>r</sub>) <span class="c">k<sub>t</sub>：タイヤのばね、x<sub>r</sub>：路面の高さ。ばね上の共振 ≈ √(k<sub>s</sub>k<sub>t</sub>/(k<sub>s</sub>+k<sub>t</sub>)/m<sub>s</sub>)/2π、ばね下の共振 ≈ √((k<sub>s</sub>+k<sub>t</sub>)/m<sub>u</sub>)/2π</span></div>
+<div class="calc">
+<div><label>ばね上 m<sub>s</sub> [kg]</label><input id="qS" type="number" value="400"></div>
+<div><label>ばね下 m<sub>u</sub> [kg]</label><input id="qU" type="number" value="40"></div>
+<div><label>ばね k<sub>s</sub> [N/mm]</label><input id="qK" type="number" value="25"></div>
+<div><label>タイヤ k<sub>t</sub> [N/mm]</label><input id="qT" type="number" value="250"></div>
+<div><label>ダンパー c<sub>s</sub> [N·s/m]</label><input id="qC" type="number" value="2000"></div>
+</div>
+<div class="kpi" id="qKpi"></div>
+<div class="chart"><h4>路面のうねりの周波数と、伝わる割合（路面の振幅 = 1、対数目盛り）</h4><canvas id="cQ" height="280"></canvas><div class="tip"></div>
+<div class="legend"><span><i style="border-top:2.5px solid var(--acc)"></i>ばね上（車体）の変位</span><span><i style="border-top:2.5px solid var(--acc2)"></i>ばね下（タイヤ）の変位</span><span><i style="border-top:2px dashed var(--acc3)"></i>タイヤのたわみ（接地荷重の変動）</span></div></div>
+<p>ばね上の共振（約 1 Hz）は<b>乗り心地</b>、ばね下の共振（約 12 Hz）は<b>タイヤの接地</b>（路面をしっかりつかむか）に関係します。ばね下が軽いほど、ばね下の共振が高い周波数へ移り、接地がよくなります。この 2 つの山の間（4〜8 Hz）は、人が上下の揺れに最も敏感な範囲で、ダンパーの設定がここの乗り心地を決めます。</p>
+
+<!-- ================= 8 ================= -->
+<h2 id="s8">8. 回転体の振動：アンバランスとねじり振動</h2>
+<div class="tbl"><table>
+<tr><th>現象</th><th>原因</th><th>クルマの例と対策</th></tr>
+<tr><td><b>アンバランス</b></td><td>重心が回転の中心からずれている。遠心力 m·e·ω²（e：ずれ）が回転と同じ周波数で揺らす</td><td>タイヤ・ホイール。高速でハンドルが揺れる。おもりを付けてバランスを取る</td></tr>
+<tr><td><b>危険速度</b></td><td>回転の周波数が軸の曲げの固有振動数と一致して共振</td><td>プロペラシャフト。長いシャフトは 2 分割にして固有振動数を上げる</td></tr>
+<tr><td><b>ねじり振動</b></td><td>エンジンの燃焼ごとのトルクの脈動で、軸がねじれる方向に振動</td><td>クランクシャフト（トーショナルダンパー）、こもり音（デュアルマスフライホイール）</td></tr>
+</table></div>
+<div class="calc">
+<div><label>速度 [km/h]</label><input id="ubV" type="number" value="100"></div>
+<div><label>タイヤの半径 [m]</label><input id="ubR" type="number" step="0.01" value="0.31"></div>
+<div><label>アンバランス [g]（ホイールの縁、半径 0.2 m）</label><input id="ubM" type="number" value="30"></div>
+</div>
+<div class="kpi" id="ubKpi"></div>
+
+<!-- ================= 9 ================= -->
+<h2 id="s9">9. 振動の計測と周波数分析（FFT）</h2>
+<p>振動は<b>加速度センサー</b>で測るのが一般的です。測った波形は、いろいろな周波数の振動が重なっているので、<b>FFT</b>（高速フーリエ変換）で「どの周波数がどれだけ含まれているか」に分けます。これを<b>周波数分析</b>と呼び、振動の原因（どの部品か、エンジンの何次か）を突き止める基本の手順です。</p>
+<div class="calc">
+<div><label>成分 1 の周波数 [Hz]</label><input id="s1F" type="number" value="12"></div>
+<div><label>成分 1 の振幅</label><input id="s1A" type="number" step="0.1" value="1"></div>
+<div><label>成分 2 の周波数 [Hz]</label><input id="s2F" type="number" value="27"></div>
+<div><label>成分 2 の振幅</label><input id="s2A" type="number" step="0.1" value="0.5"></div>
+<div><label>雑音の大きさ</label><input id="sN" type="number" step="0.1" value="0.3"></div>
+</div>
+<div class="chart"><h4>測った波形（1 秒間、サンプリング 256 Hz）</h4><canvas id="cS" height="190"></canvas><div class="tip"></div></div>
+<div class="chart"><h4>FFT の結果（周波数ごとの振幅）</h4><canvas id="cS2" height="210"></canvas><div class="tip"></div></div>
+<p class="note">サンプリング周波数の半分（<b>ナイキスト周波数</b>、ここでは 128 Hz）を超える周波数は正しく測れず、低い周波数に化けて見える（エイリアシング）。成分の周波数を 150 Hz などにして確かめてみよう。</p>
+
+<!-- ================= 10 ================= -->
+<h2 id="s10">10. 計算ツール：ばね・質量・ダンパーのシミュレーション</h2>
+<p>1 自由度系に、いろいろな力を加えたときの動きを、運動方程式を少しずつ時間を進めて解いて（数値積分）求めます。</p>
+<div class="calc">
+<div><label>質量 m [kg]</label><input id="xM" type="number" value="400"></div>
+<div><label>ばね k [N/mm]</label><input id="xK" type="number" value="25"></div>
+<div><label>減衰比 ζ</label><input id="xZ" type="number" step="0.05" value="0.25"></div>
+<div><label>加える力</label><select id="xI"><option value="step">ステップ（1 kN を加え続ける）</option><option value="imp">衝撃（0.05 秒だけ 10 kN）</option><option value="sine" selected>正弦波（1 kN）</option><option value="sweep">周波数スイープ（0.2 → 5 Hz）</option></select></div>
+<div><label>正弦波の周波数 [Hz]</label><input id="xF" type="number" step="0.1" value="1.2"></div>
+</div>
+<div class="kpi" id="xKpi"></div>
+<div class="chart"><h4>変位 [mm] と加えた力 [kN]</h4><canvas id="cX" height="300"></canvas><div class="tip"></div>
+<div class="legend"><span><i style="border-top:2.5px solid var(--acc)"></i>変位（左の目盛り）</span><span><i style="border-top:2px solid var(--acc2)"></i>力（右の目盛り）</span></div></div>
+<div class="chart"><h4>エネルギー [J]</h4><canvas id="cX2" height="200"></canvas><div class="tip"></div>
+<div class="legend"><span><i style="border-top:2.5px solid var(--acc)"></i>運動エネルギー ½mv²</span><span><i style="border-top:2.5px solid var(--acc3)"></i>ばねのエネルギー ½kx²</span><span><i style="border-top:2px dashed var(--acc2)"></i>合計（ためているエネルギー）</span></div></div>
+<p class="note">運動エネルギーとばねのエネルギーは交互に入れ替わる（振動の正体）。ダンパーは、そのエネルギーを少しずつ熱に変えて取り去る。数値積分は 4 次のルンゲ・クッタ法（刻み 1 ms）。</p>
+</div>
+
+<script>
+const $=id=>document.getElementById(id);
+const dark=matchMedia('(prefers-color-scheme: dark)');
+const css=n=>getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+const G=9.81;
+function prep(cv){const dpr=window.devicePixelRatio||1,w=cv.clientWidth,h=+cv.getAttribute('height');cv.width=w*dpr;cv.height=h*dpr;cv.style.height=h+'px';const c=cv.getContext('2d');c.setTransform(dpr,0,0,dpr,0,0);c.clearRect(0,0,w,h);c.font='12px "Yu Gothic UI",sans-serif';return {c,w,h};}
+const ticks=(lo,hi,n)=>{const st=Math.pow(10,Math.floor(Math.log10((hi-lo)/n)));const s=[1,2,2.5,5,10].map(m=>m*st).find(s=>(hi-lo)/s<=n)||st*10;const a=[];for(let x=Math.ceil(lo/s)*s;x<=hi+1e-9;x+=s)a.push(+x.toFixed(6));return a;};
+function frame(c,box,xr,yr,xl,yl,noGrid){
+  const {l,t,r,b}=box,X=x=>l+(x-xr[0])/(xr[1]-xr[0])*(r-l),Y=y=>b-(y-yr[0])/(yr[1]-yr[0])*(b-t);
+  c.strokeStyle=css('--grid');c.lineWidth=1;c.fillStyle=css('--muted');c.textAlign='right';c.textBaseline='middle';
+  ticks(yr[0],yr[1],5).forEach(y=>{if(!noGrid){c.beginPath();c.moveTo(l,Y(y));c.lineTo(r,Y(y));c.stroke();}c.fillText(y,l-5,Y(y));});
+  c.textAlign='center';c.textBaseline='top';ticks(xr[0],xr[1],7).forEach(x=>c.fillText(x,X(x),b+5));
+  c.strokeStyle=css('--muted');c.beginPath();c.moveTo(l,b);c.lineTo(r,b);c.stroke();
+  c.fillText(xl,(l+r)/2,b+20);c.save();c.translate(12,(t+b)/2);c.rotate(-Math.PI/2);c.fillText(yl,0,-6);c.restore();
+  return {X,Y};
+}
+function tip(cv,html,x,y){const t=cv.parentNode.querySelector('.tip');if(!html){t.style.display='none';return;}t.innerHTML=html;t.style.display='block';const pw=cv.parentNode.clientWidth;t.style.left=Math.max(4,Math.min(x+14,pw-t.offsetWidth-4))+'px';t.style.top=(y+10)+'px';}
+function line(c,pts,X,Y,col,w,dash){c.strokeStyle=col;c.lineWidth=w;c.lineJoin='round';c.setLineDash(dash||[]);c.beginPath();pts.forEach(([x,y],k)=>k?c.lineTo(X(x),Y(y)):c.moveTo(X(x),Y(y)));c.stroke();c.setLineDash([]);}
+function dot(c,x,y,col){c.fillStyle=col;c.strokeStyle=css('--bg');c.lineWidth=2;c.beginPath();c.arc(x,y,5,0,7);c.fill();c.stroke();}
+const num=id=>parseFloat($(id).value);
+function hover(cv,box,pick,draw){const c=cv.getContext('2d'),snap=c.getImageData(0,0,cv.width,cv.height);
+  cv.onmousemove=e=>{const rc=cv.getBoundingClientRect(),mx=e.clientX-rc.left,my=e.clientY-rc.top;if(mx<box.l||mx>box.r){c.putImageData(snap,0,0);tip(cv);return;}
+    c.putImageData(snap,0,0);const h=draw(c,pick(mx,my),mx,my);tip(cv,h,mx,my);};
+  cv.onmouseleave=()=>{c.putImageData(snap,0,0);tip(cv);};}
+const rpm=w=>w*60/(2*Math.PI);
+const ok=x=>Number.isFinite(x),TAU=2*Math.PI;
+// 1章
+function harmRun(){const A=num('hA'),f=num('hF');if(!ok(A)||!ok(f))return;const w=TAU*f;
+ $('hKpi').innerHTML=`<div><small>周期 T</small><b>${(1/f).toFixed(3)} s</b></div><div><small>角振動数 ω</small><b>${w.toFixed(2)} rad/s</b></div><div><small>速度の最大 Aω</small><b>${(A*w).toFixed(0)} mm/s</b></div><div><small>加速度の最大 Aω²</small><b>${(A*w*w/1000).toFixed(2)} m/s²</b><small>${(A*w*w/1000/9.81).toFixed(3)} g</small></div>`;
+ const cv=$('cH'),{c,w:W,h}=prep(cv),box={l:46,t:12,r:W-12,b:h-38},T=2/f,{X,Y}=frame(c,box,[0,T],[-1.2,1.2],'時間 [s]','');const S=g=>{const a=[];for(let i=0;i<=300;i++){const t=T*i/300;a.push([t,g(t)])}return a};
+ line(c,S(t=>Math.sin(w*t)),X,Y,css('--acc'),2.5);line(c,S(t=>Math.cos(w*t)),X,Y,css('--acc3'),2.5);line(c,S(t=>-Math.sin(w*t)),X,Y,css('--acc2'),2.5)}
+// 2章
+function natRun(){const m=num('nM'),k=num('nK')*1000;if(!ok(m)||!ok(k)||m<=0)return;const wn=Math.sqrt(k/m),d=m*9.81/k;
+ $('nKpi').innerHTML=`<div><small>固有角振動数 ω<sub>n</sub></small><b>${wn.toFixed(2)} rad/s</b></div><div><small>固有振動数 f<sub>n</sub></small><b>${(wn/TAU).toFixed(2)} Hz</b><small>周期 ${(TAU/wn).toFixed(2)} s</small></div><div><small>静的なたわみ mg/k</small><b>${(d*1000).toFixed(0)} mm</b></div><div><small>ばねを 2 倍に固くすると</small><b>${(wn/TAU*Math.SQRT2).toFixed(2)} Hz</b><small>√2 倍</small></div>`}
+// 3章
+function freeResp(fn,z,t){const wn=TAU*fn;if(z<1){const wd=wn*Math.sqrt(1-z*z);return Math.exp(-z*wn*t)*(Math.cos(wd*t)+z*wn/wd*Math.sin(wd*t))}if(z===1)return Math.exp(-wn*t)*(1+wn*t);const s=Math.sqrt(z*z-1),r1=-wn*(z-s),r2=-wn*(z+s);return (r2*Math.exp(r1*t)-r1*Math.exp(r2*t))/(r2-r1)}
+function dampRun(){const fn=num('dF'),z=num('dZ');if(!ok(fn)||!ok(z)||fn<=0||z<0)return;const m=1,k=(TAU*fn)**2;
+ let ts=null;for(let t=0;t<20;t+=0.002){let big=false;for(let u=t;u<t+3/fn&&u<20;u+=0.01)if(Math.abs(freeResp(fn,z,u))>0.05){big=true;break}if(!big){ts=t;break}}
+ $('dKpi').innerHTML=`<div><small>減衰した振動の周波数 f<sub>d</sub></small><b>${z<1?(fn*Math.sqrt(1-z*z)).toFixed(2)+' Hz':'振動しない'}</b></div><div><small>1 周期後の振幅</small><b>${z<1?(Math.exp(-TAU*z/Math.sqrt(1-z*z))*100).toFixed(0)+' %':'—'}</b><small>対数減衰率 ${z<1?(TAU*z/Math.sqrt(1-z*z)).toFixed(2):'—'}</small></div><div><small>±5% に収まるまで</small><b>${ts===null?'—':ts.toFixed(2)+' s'}</b></div><div><small>状態</small><b>${z<1?'不足減衰':z===1?'臨界減衰':'過減衰'}</b></div>`;
+ const cv=$('cD'),{c,w,h}=prep(cv),box={l:46,t:12,r:w-12,b:h-38},T=Math.max(2,4/fn),{X,Y}=frame(c,box,[0,T],[-1,1],'時間 [s]','変位');const S=zz=>{const a=[];for(let i=0;i<=400;i++){const t=T*i/400;a.push([t,freeResp(fn,zz,t)])}return a};
+ line(c,S(0.05),X,Y,css('--acc2'),1.8,[6,4]);line(c,S(1),X,Y,css('--acc3'),1.8,[6,4]);line(c,S(z),X,Y,css('--acc'),2.5);
+ hover(cv,box,mx=>Math.max(0,Math.min(T,(mx-box.l)/(box.r-box.l)*T)),(c,t)=>{const y=freeResp(fn,z,t);dot(c,X(t),Y(y),css('--acc'));return `<b>${t.toFixed(2)} s</b><br>変位 ${y.toFixed(3)}`})}
+// 4章
+const amp=(r,z)=>1/Math.sqrt((1-r*r)**2+(2*z*r)**2),ph=(r,z)=>Math.atan2(2*z*r,1-r*r)*180/Math.PI,trn=(r,z)=>Math.sqrt(1+(2*z*r)**2)*amp(r,z);
+function forcRun(){const z=num('fZ'),r=num('fR');if(!ok(z)||!ok(r))return;
+ $('fKpi').innerHTML=`<div><small>今の振幅倍率</small><b class="${amp(r,z)>3?'warn':''}">${amp(r,z).toFixed(2)} 倍</b></div><div><small>位相の遅れ</small><b>${ph(r,z).toFixed(0)}°</b></div><div><small>共振での倍率 1/(2ζ)</small><b>${z>0?(1/(2*z)).toFixed(1)+' 倍':'∞'}</b></div>`;
+ const cv=$('cF'),{c,w,h}=prep(cv),hh=(h-60)/2,b1={l:46,t:12,r:w-12,b:12+hh},b2={l:46,t:b1.b+26,r:w-12,b:h-38};const ym=Math.min(12,Math.max(4,Math.ceil(amp(1,z)*1.1)));
+ const A=frame(c,b1,[0,3],[0,ym],'','倍率'),P=frame(c,b2,[0,3],[0,180],'周波数比 r = f / f_n','位相 [°]');
+ const S=(g,zz)=>{const a=[];for(let i=0;i<=300;i++){const rr=3*i/300;a.push([rr,g===amp?Math.min(ym,g(rr,zz)):g(rr,zz)])}return a};
+ [[0.05,css('--acc2'),[6,4],1.8],[0.5,css('--acc3'),[6,4],1.8],[z,css('--acc'),null,2.5]].forEach(([zz,col,d,lw])=>{line(c,S(amp,zz),A.X,A.Y,col,lw,d);line(c,S(ph,zz),P.X,P.Y,col,lw,d)});
+ if(r<=3){dot(c,A.X(r),A.Y(Math.min(ym,amp(r,z))),css('--acc'));dot(c,P.X(r),P.Y(ph(r,z)),css('--acc'))}
+ hover(cv,b1,mx=>Math.max(0,Math.min(3,(mx-b1.l)/(b1.r-b1.l)*3)),(c,rr)=>{dot(c,A.X(rr),A.Y(Math.min(ym,amp(rr,z))),css('--acc'));return `<b>r = ${rr.toFixed(2)}</b><br>倍率 ${amp(rr,z).toFixed(2)}<br>位相 ${ph(rr,z).toFixed(0)}°`})}
+// 5章
+function trRun(){const f=num('tF'),fn=num('tN'),z=num('tZ');if(![f,fn,z].every(ok)||fn<=0)return;const r=f/fn,T=trn(r,z);
+ $('tKpi').innerHTML=`<div><small>周波数比 r</small><b>${r.toFixed(2)}</b><small>${r>Math.SQRT2?'√2 より大きい：防振できる':'√2 より小さい：むしろ増える'}</small></div><div><small>振動伝達率</small><b class="${T>1?'warn':''}">${T.toFixed(3)}</b><small>${(20*Math.log10(T)).toFixed(1)} dB</small></div><div><small>伝わらずに済む割合</small><b>${T<1?((1-T)*100).toFixed(0)+' %':'—'}</b></div>`;
+ const cv=$('cT'),{c,w,h}=prep(cv),box={l:52,t:12,r:w-12,b:h-38},{X}=frame(c,box,[0,5],[0,1],'周波数比 r','',true),lo=-2,hi=1.2,Y=v=>box.b-(Math.log10(Math.max(1e-2,v))-lo)/(hi-lo)*(box.b-box.t);
+ c.clearRect(0,box.t-8,box.l-1,box.b-box.t+14);c.fillStyle=css('--muted');c.textAlign='right';c.textBaseline='middle';c.strokeStyle=css('--grid');[0.01,0.1,1,10].forEach(v=>{c.beginPath();c.moveTo(box.l,Y(v));c.lineTo(box.r,Y(v));c.stroke();c.fillText(v,box.l-5,Y(v))});
+ c.fillStyle=css('--acc3');c.globalAlpha=0.12;c.fillRect(X(Math.SQRT2),box.t,box.r-X(Math.SQRT2),box.b-box.t);c.globalAlpha=1;
+ const S=zz=>{const a=[];for(let i=1;i<=400;i++){const rr=5*i/400;a.push([rr,Math.min(15,trn(rr,zz))])}return a};line(c,S(0.05),X,Y,css('--acc2'),1.8,[6,4]);line(c,S(0.5),X,Y,css('--acc3'),1.8,[6,4]);line(c,S(z),X,Y,css('--acc'),2.5);if(r<=5)dot(c,X(r),Y(T),css('--acc'));
+ hover(cv,box,mx=>Math.max(0.01,Math.min(5,(mx-box.l)/(box.r-box.l)*5)),(c,rr)=>{dot(c,X(rr),Y(Math.min(15,trn(rr,z))),css('--acc'));return `<b>r = ${rr.toFixed(2)}</b><br>伝達率 ${trn(rr,z).toFixed(3)}`})}
+// 6章
+function springRun(){const a=num('kA'),b=num('kB'),L=num('kL');if(![a,b,L].every(ok))return;
+ $('kKpi').innerHTML=`<div><small>並列 k₁ + k₂</small><b>${(a+b).toFixed(1)} N/mm</b></div><div><small>直列 1/(1/k₁ + 1/k₂)</small><b>${(1/(1/a+1/b)).toFixed(1)} N/mm</b><small>柔らかいほう（${Math.min(a,b)}）より小さい</small></div><div><small>k₁ をレバー比 ${L} で付けると、車輪で</small><b>${(a*L*L).toFixed(1)} N/mm</b><small>${(L*L*100).toFixed(0)}% に下がる</small></div>`}
+// 7章：周波数応答（複素数）
+function qcar(o,f){const w=TAU*f,ms=o.ms,mu=o.mu,ks=o.ks,kt=o.kt,cs=o.cs;
+ // [ -w²ms + jw cs + ks , -(jw cs + ks) ; -(jw cs + ks), -w²mu + jw cs + ks + kt ] [Xs;Xu] = [0; kt]
+ const a=[-w*w*ms+ks,w*cs],b=[-ks,-w*cs],d=[-w*w*mu+ks+kt,w*cs];const mul=(p,q)=>[p[0]*q[0]-p[1]*q[1],p[0]*q[1]+p[1]*q[0]],det=[mul(a,d)[0]-mul(b,b)[0],mul(a,d)[1]-mul(b,b)[1]];
+ const dv=(p,q)=>{const n=q[0]*q[0]+q[1]*q[1];return[(p[0]*q[0]+p[1]*q[1])/n,(p[1]*q[0]-p[0]*q[1])/n]};const Xs=dv([-b[0]*kt,-b[1]*kt],det),Xu=dv([a[0]*kt,a[1]*kt],det);
+ return{s:Math.hypot(...Xs),u:Math.hypot(...Xu),t:Math.hypot(Xu[0]-1,Xu[1])}}
+function qRun(){const o={ms:num('qS'),mu:num('qU'),ks:num('qK')*1000,kt:num('qT')*1000,cs:num('qC')};if(!Object.values(o).every(ok))return;
+ const f1=Math.sqrt(o.ks*o.kt/(o.ks+o.kt)/o.ms)/TAU,f2=Math.sqrt((o.ks+o.kt)/o.mu)/TAU,z=o.cs/(2*Math.sqrt(o.ks*o.ms));let p1=0,p2=0;for(let f=0.3;f<4;f+=0.01)p1=Math.max(p1,qcar(o,f).s);for(let f=5;f<30;f+=0.05)p2=Math.max(p2,qcar(o,f).t);
+ $('qKpi').innerHTML=`<div><small>ばね上の共振</small><b>${f1.toFixed(2)} Hz</b><small>山の高さ ${p1.toFixed(1)} 倍</small></div><div><small>ばね下の共振</small><b>${f2.toFixed(1)} Hz</b><small>タイヤのたわみ ${p2.toFixed(1)} 倍</small></div><div><small>ばね上の減衰比 ζ</small><b>${z.toFixed(2)}</b><small>c / (2√(k<sub>s</sub>m<sub>s</sub>))</small></div><div><small>5 Hz での車体の揺れ</small><b>${qcar(o,5).s.toFixed(2)} 倍</b></div>`;
+ const cv=$("cQ"),{c,w,h}=prep(cv),box={l:52,t:12,r:w-12,b:h-38},lo=-3,hi=1,fl=-0.5,fh=Math.log10(50),X=f=>box.l+(Math.log10(f)-fl)/(fh-fl)*(box.r-box.l),Y=v=>box.b-(Math.log10(Math.max(1e-3,v))-lo)/(hi-lo)*(box.b-box.t);
+ c.strokeStyle=css('--grid');c.fillStyle=css('--muted');c.textAlign='right';c.textBaseline='middle';[0.001,0.01,0.1,1,10].forEach(v=>{c.beginPath();c.moveTo(box.l,Y(v));c.lineTo(box.r,Y(v));c.stroke();c.fillText(v,box.l-5,Y(v))});
+ c.textAlign='center';c.textBaseline='top';[0.5,1,2,5,10,20,50].forEach(f=>{c.beginPath();c.moveTo(X(f),box.t);c.lineTo(X(f),box.b);c.stroke();c.fillText(f,X(f),box.b+5)});c.fillText('周波数 [Hz]',(box.l+box.r)/2,box.b+20);
+ const S=k=>{const a=[];for(let i=0;i<=400;i++){const f=10**(fl+(fh-fl)*i/400);a.push([f,qcar(o,f)[k]])}return a};
+ line(c,S('t'),X,Y,css('--acc3'),1.8,[6,4]);line(c,S('u'),X,Y,css('--acc2'),2.5);line(c,S('s'),X,Y,css('--acc'),2.5);
+ hover(cv,box,mx=>10**(fl+(mx-box.l)/(box.r-box.l)*(fh-fl)),(c,f)=>{const q=qcar(o,f);dot(c,X(f),Y(q.s),css('--acc'));return `<b>${f.toFixed(2)} Hz</b><br>ばね上 ${q.s.toFixed(2)}<br>ばね下 ${q.u.toFixed(2)}<br>タイヤのたわみ ${q.t.toFixed(2)}`})}
+// 8章
+function ubRun(){const v=num('ubV')/3.6,R=num('ubR'),m=num('ubM')/1000;if(![v,R,m].every(ok)||R<=0)return;const w=v/R,F=m*0.2*w*w;
+ $('ubKpi').innerHTML=`<div><small>タイヤの回転</small><b>${(w/TAU).toFixed(1)} Hz</b><small>${(w*60/TAU).toFixed(0)} rpm</small></div><div><small>遠心力 m·e·ω²</small><b>${F.toFixed(0)} N</b><small>${(F/9.81).toFixed(1)} kg の重さ相当</small></div><div><small>速度が 2 倍なら</small><b>${(F*4).toFixed(0)} N</b><small>4 倍（ω² に比例）</small></div>`}
+// 9章：FFT
+function fft(re,im){const n=re.length;for(let i=1,j=0;i<n;i++){let b=n>>1;for(;j&b;b>>=1)j^=b;j^=b;if(i<j){[re[i],re[j]]=[re[j],re[i]];[im[i],im[j]]=[im[j],im[i]]}}
+ for(let len=2;len<=n;len<<=1){const a=-TAU/len;for(let i=0;i<n;i+=len)for(let k=0;k<len/2;k++){const c=Math.cos(a*k),s=Math.sin(a*k),xr=re[i+k+len/2]*c-im[i+k+len/2]*s,xi=re[i+k+len/2]*s+im[i+k+len/2]*c;re[i+k+len/2]=re[i+k]-xr;im[i+k+len/2]=im[i+k]-xi;re[i+k]+=xr;im[i+k]+=xi}}}
+function fftRun(){const f1=num('s1F'),a1=num('s1A'),f2=num('s2F'),a2=num('s2A'),nz=num('sN');if(![f1,a1,f2,a2,nz].every(ok))return;const N=256,fs=256;let sd=7;const rnd=()=>{sd=(sd*16807)%2147483647;return sd/2147483647-0.5};
+ const x=[];for(let i=0;i<N;i++){const t=i/fs;x.push(a1*Math.sin(TAU*f1*t)+a2*Math.sin(TAU*f2*t+0.7)+nz*2*rnd())}
+ let cv=$('cS'),P=prep(cv),c=P.c,box={l:46,t:12,r:P.w-12,b:P.h-38},F=frame(c,box,[0,1],[-3,3],'時間 [s]','');line(c,x.map((v,i)=>[i/fs,Math.max(-3,Math.min(3,v))]),F.X,F.Y,css('--acc'),1.5);
+ const re=x.slice(),im=new Array(N).fill(0);fft(re,im);const sp=[];for(let k=0;k<=N/2;k++)sp.push([k*fs/N,(k===0||k===N/2?1:2)*Math.hypot(re[k],im[k])/N]);
+ cv=$('cS2');P=prep(cv);c=P.c;box={l:46,t:12,r:P.w-12,b:P.h-38};F=frame(c,box,[0,128],[0,Math.max(1.2,Math.max(a1,a2)*1.2)],'周波数 [Hz]','振幅');c.fillStyle=css('--acc');sp.forEach(([f,a])=>{c.fillRect(F.X(f)-1.5,F.Y(a),3,F.Y(0)-F.Y(a))});
+ hover(cv,box,mx=>Math.max(0,Math.min(128,Math.round((mx-box.l)/(box.r-box.l)*128))),(cc,f)=>{const a=sp[f][1];dot(cc,F.X(f),F.Y(a),css('--acc'));return `<b>${f} Hz</b><br>振幅 ${a.toFixed(3)}`})}
+// 10章：RK4
+function smdSim(o){const m=o.m,k=o.k*1000,c=2*o.z*Math.sqrt(k*m),fn=Math.sqrt(k/m)/TAU,T=o.in==='sweep'?20:10,dt=0.001;
+ const Fn=t=>o.in==='step'?(t>=0.5?1000:0):o.in==='imp'?(t>=0.5&&t<0.55?10000:0):o.in==='sine'?(t>=0.5?1000*Math.sin(TAU*o.f*(t-0.5)):0):(()=>{const f0=0.2,f1=5,tt=Math.max(0,t-0.5),k_=(f1-f0)/19.5;return t>=0.5?1000*Math.sin(TAU*(f0*tt+0.5*k_*tt*tt)):0})();
+ let x=0,v=0,Ed=0,mx=0;const log=[],d=(t,x,v)=>[v,(Fn(t)-c*v-k*x)/m];
+ for(let i=0,t=0;t<=T;i++,t=i*dt){if(i%10===0)log.push({t,x:x*1000,F:Fn(t)/1000,Ek:0.5*m*v*v,Es:0.5*k*x*x,Ed});mx=Math.max(mx,Math.abs(x));
+  const k1=d(t,x,v),k2=d(t+dt/2,x+dt/2*k1[0],v+dt/2*k1[1]),k3=d(t+dt/2,x+dt/2*k2[0],v+dt/2*k2[1]),k4=d(t+dt,x+dt*k3[0],v+dt*k3[1]);
+  x+=dt/6*(k1[0]+2*k2[0]+2*k3[0]+k4[0]);const vn=v+dt/6*(k1[1]+2*k2[1]+2*k3[1]+k4[1]);Ed+=c*((v+vn)/2)**2*dt;v=vn}
+ return{log,mx,fn,T,c}}
+function smdRun(){const o={m:num('xM'),k:num('xK'),z:num('xZ'),in:$('xI').value,f:num('xF')};if(![o.m,o.k,o.z,o.f].every(ok)||o.m<=0||o.k<=0)return;const A=smdSim(o),st=1000/(o.k*1000)*1000;
+ $('xKpi').innerHTML=`<div><small>固有振動数</small><b>${A.fn.toFixed(2)} Hz</b></div><div><small>変位の最大</small><b>${(A.mx*1000).toFixed(1)} mm</b><small>1 kN をゆっくり加えると ${st.toFixed(0)} mm</small></div><div><small>減衰係数 c</small><b>${A.c.toFixed(0)} N·s/m</b><small>ダンパーで熱になった量 ${A.log[A.log.length-1].Ed.toFixed(0)} J</small></div><div><small>${o.in==='sine'?'理論の振幅倍率':'—'}</small><b>${o.in==='sine'?amp(o.f/A.fn,o.z).toFixed(2)+' 倍':'—'}</b><small>${o.in==='sine'?'定常になった後':''}</small></div>`;
+ const xm=Math.max(5,Math.ceil(A.mx*1000*1.15/5)*5),Fm=o.in==='imp'?12:1.5;let cv=$('cX'),P=prep(cv),c=P.c,box={l:46,t:12,r:P.w-50,b:P.h-38},F=frame(c,box,[0,A.T],[-xm,xm],'時間 [s]','変位 [mm]'),Y2=v=>box.b-(v+Fm)/(2*Fm)*(box.b-box.t);
+ c.fillStyle=css('--muted');c.textAlign='left';c.textBaseline='middle';[-Fm,0,Fm].forEach(v=>c.fillText(v+' kN',box.r+6,Y2(v)));
+ line(c,A.log.map(q=>[q.t,q.F]),F.X,Y2,css('--acc2'),1.5);line(c,A.log.map(q=>[q.t,q.x]),F.X,F.Y,css('--acc'),2.5);
+ hover(cv,box,mx=>Math.max(0,Math.min(A.T,(mx-box.l)/(box.r-box.l)*A.T)),(cc,t)=>{const q=A.log[Math.min(A.log.length-1,Math.round(t/0.01))];dot(cc,F.X(q.t),F.Y(q.x),css('--acc'));return `<b>${q.t.toFixed(2)} s</b><br>変位 ${q.x.toFixed(1)} mm<br>力 ${q.F.toFixed(2)} kN`});
+ const Em=Math.max(1,...A.log.map(q=>q.Ek+q.Es))*1.1;cv=$('cX2');P=prep(cv);c=P.c;box={l:52,t:12,r:P.w-12,b:P.h-38};F=frame(c,box,[0,A.T],[0,Em],'時間 [s]','');
+ line(c,A.log.map(q=>[q.t,q.Ek+q.Es]),F.X,F.Y,css('--acc2'),1.8,[6,4]);line(c,A.log.map(q=>[q.t,q.Es]),F.X,F.Y,css('--acc3'),2);line(c,A.log.map(q=>[q.t,q.Ek]),F.X,F.Y,css('--acc'),2)}
+
+let tmr=null;const later=f=>{clearTimeout(tmr);tmr=setTimeout(f,120)};
+function all(){harmRun();natRun();dampRun();forcRun();trRun();springRun();qRun();ubRun();fftRun();smdRun();}
+document.querySelectorAll('input,select').forEach(e=>e.addEventListener('input',()=>later(all)));
+addEventListener('resize',()=>later(all));dark.addEventListener('change',all);
+all();
+</script>
+</body>
+</html>
