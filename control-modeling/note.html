@@ -1,0 +1,309 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>モデリング学習ノート</title>
+<style>
+:root{--bg:#fbfaf7;--fg:#1f2328;--muted:#5b6470;--line:#d9d5cc;--acc:#1f5fa8;--acc2:#b8561d;--acc3:#2f7d4a;--acc4:#7a4fb0;--box:#f1eee7;--eq:#eef3fa;--grid:#e4e0d8;--band:rgba(184,86,29,.13)}
+@media (prefers-color-scheme:dark){:root{--bg:#17191c;--fg:#e6e6e3;--muted:#a3a9b1;--line:#3a3d42;--acc:#79aef0;--acc2:#f0a06b;--acc3:#6cc58a;--acc4:#b896e8;--box:#212328;--eq:#1d2633;--grid:#2c2f34;--band:rgba(240,160,107,.16)}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.8 "Yu Gothic UI","Meiryo",sans-serif}
+.wrap{max-width:920px;margin:0 auto;padding:24px 16px 80px}
+h1{font-size:1.9em;margin:.2em 0 .1em}
+h2{font-size:1.4em;margin:2.2em 0 .6em;padding-bottom:.2em;border-bottom:2px solid var(--acc)}
+h3{font-size:1.12em;margin:1.6em 0 .4em;color:var(--acc)}
+.lead{color:var(--muted)}
+nav{background:var(--box);border:1px solid var(--line);border-radius:8px;padding:12px 18px;margin:20px 0}
+nav ol{margin:0;padding-left:1.4em;columns:2}
+nav a,.lead a{color:var(--acc);text-decoration:none}
+.eq{background:var(--eq);border-left:4px solid var(--acc);padding:10px 16px;margin:12px 0;font-family:"Cambria Math","Cambria","Times New Roman",serif;font-size:1.12em;overflow-x:auto;white-space:nowrap}
+.eq .c{font-family:"Yu Gothic UI",sans-serif;font-size:.8em;color:var(--muted);margin-left:1.2em}
+.var{font-size:.92em;color:var(--muted);margin:-4px 0 12px 4px}
+.ex{background:var(--box);border:1px solid var(--line);border-left:4px solid var(--acc2);border-radius:6px;padding:10px 16px;margin:14px 0}
+.ex b.t{color:var(--acc2)}
+table{border-collapse:collapse;width:100%;margin:10px 0;font-size:.95em}
+th,td{border:1px solid var(--line);padding:6px 10px;text-align:left;vertical-align:top}
+th{background:var(--box)}
+.tbl{overflow-x:auto}
+figure{margin:16px 0;text-align:center}
+figure svg{max-width:100%;height:auto}
+figcaption{font-size:.9em;color:var(--muted)}
+svg text{fill:var(--fg);font-family:"Yu Gothic UI",sans-serif}
+.s{stroke:var(--fg);fill:none;stroke-width:2}
+.f1{fill:var(--acc);opacity:.25;stroke:var(--acc);stroke-width:2}
+.f2{fill:var(--acc2);opacity:.25;stroke:var(--acc2);stroke-width:2}
+.f3{fill:var(--acc3);opacity:.25;stroke:var(--acc3);stroke-width:2}
+.f4{fill:var(--acc4);opacity:.25;stroke:var(--acc4);stroke-width:2}
+.calc{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px;background:var(--box);padding:14px;border-radius:8px;border:1px solid var(--line)}
+.calc label{font-size:.9em;color:var(--muted);display:block}
+.calc input,.calc select{width:100%;padding:5px 8px;font-size:1em;border:1px solid var(--line);border-radius:4px;background:var(--bg);color:var(--fg)}
+.num td:nth-child(n+2){text-align:right;font-variant-numeric:tabular-nums}
+.note{font-size:.9em;color:var(--muted)}
+.chart{position:relative;background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:8px;margin:12px 0}
+.chart h4{margin:0 0 4px;font-size:.95em}
+.chart canvas{width:100%;display:block}
+.tip{position:absolute;pointer-events:none;background:var(--box);border:1px solid var(--line);border-radius:6px;padding:4px 8px;font-size:.82em;line-height:1.5;display:none;white-space:nowrap;box-shadow:0 2px 6px rgba(0,0,0,.15);z-index:2}
+.legend{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:.82em;color:var(--muted);margin-top:4px;align-items:center}
+.legend i{display:inline-block;width:20px;height:0;margin-right:4px;vertical-align:middle}
+.legend b.sw{display:inline-block;width:12px;height:12px;border-radius:2px;margin-right:4px;vertical-align:-1px}
+.kpi{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin:12px 0}
+.kpi div{background:var(--box);border:1px solid var(--line);border-radius:8px;padding:8px 12px}
+.kpi small{display:block;color:var(--muted);font-size:.82em}
+.kpi b{font-size:1.5em;font-variant-numeric:tabular-nums}
+.warn{color:#d0402c;font-weight:bold}
+.eq .c{display:block;margin:4px 0 0;white-space:normal}
+</style>
+</head>
+<body>
+<div class="wrap">
+<div style="font-size:.9em;margin:0 0 4px"><a href="../index.html" style="color:var(--acc);text-decoration:none">← トップ（目次）へ戻る</a></div>
+<h1>制御工学 B2：モデリング 学習ノート</h1>
+<p class="lead">制御を設計するには、まず制御対象が「どう動くか」を数式で表す必要があります。これを<b>モデリング</b>と呼び、できた数式を<b>モデル</b>と呼びます。このノートでは、微分方程式によるモデル、機械・電気・熱のよく似た性質（アナロジー）、1 次遅れ系、伝達関数、フィードバックでモデルがどう変わるか、DC モーターと車両の縦方向のモデル、線形化、むだ時間、状態空間表現までを学びます。最後に、<b>測ったデータからモデルを求める（システム同定）計算ツール</b>があります。<br>
+<b>▶ <a href="3d.html">3Dビューア</a></b>（水槽の 1 次遅れ、DC モーターの中の電流と回転、車の実物とモデルの比較を立体的に動かして見られます）<br>
+前に読む：<b><a href="../control-intro/note.html">B1 制御とは</a></b>・<b><a href="../basics-vibration/note.html">A5 振動工学</a></b>　次に読む：<b><a href="../control-time-response/note.html">B3 時間応答</a></b>・<b><a href="../control-pid/note.html">B6 PID 制御</a></b></p>
+
+<nav><b>目次</b>
+<ol>
+<li><a href="#s1">モデルとは</a></li>
+<li><a href="#s2">微分方程式で表す・アナロジー</a></li>
+<li><a href="#s3">1 次遅れ系と時定数</a></li>
+<li><a href="#s4">ラプラス変換と伝達関数</a></li>
+<li><a href="#s5">フィードバックでモデルはどう変わるか</a></li>
+<li><a href="#s6">DC モーターのモデル</a></li>
+<li><a href="#s7">車両の縦方向のモデルと線形化</a></li>
+<li><a href="#s8">むだ時間</a></li>
+<li><a href="#s9">状態空間表現</a></li>
+<li><a href="#s10">計算ツール：測ったデータからモデルを求める</a></li>
+</ol></nav>
+
+<!-- ================= 1 ================= -->
+<h2 id="s1">1. モデルとは</h2>
+<p>モデルとは、制御対象の<b>入力（操作量）と出力（制御量）の関係</b>を、数式で表したものです。モデルがあれば、実物を動かさなくても、パソコンの中で応答を予測し、制御器を設計・確認できます（MBD の「M」）。</p>
+<div class="tbl"><table>
+<tr><th>作り方</th><th>方法</th><th>長所</th><th>短所</th></tr>
+<tr><td><b>物理モデル</b>（ホワイトボックス）</td><td>ニュートンの法則・回路の法則・熱の収支などから式を立てる</td><td>意味が分かる。条件を変えても使える</td><td>パラメーター（質量・抵抗など）を知る必要がある。複雑になりやすい</td></tr>
+<tr><td><b>実験モデル</b>（ブラックボックス、システム同定）</td><td>入力を加えて出力を測り、式を当てはめる（10 章）</td><td>中身を知らなくても作れる</td><td>測った範囲でしか正しくない</td></tr>
+<tr><td><b>グレーボックス</b></td><td>式の形は物理から決め、値は実験で合わせる</td><td>実務で最もよく使う</td><td></td></tr>
+</table></div>
+<p class="note">モデルは<b>目的に合った細かさ</b>で作ります。制御の設計には、速い・小さい現象を省いた簡単なモデル（低次元モデル）を使い、検証にはより詳しいモデル（HIL のプラントモデルなど）を使うのが一般的です。「すべてのモデルは間違っているが、役に立つものもある」（統計学者 G. Box の言葉）。</p>
+
+<!-- ================= 2 ================= -->
+<h2 id="s2">2. 微分方程式で表す・アナロジー</h2>
+<p>動くもの（ためたり、遅れたりするもの）のモデルは、<b>微分方程式</b>（変化の速さ d/dt を含む式）になります。機械・電気・熱・流体は、<b>同じ形の式</b>で表せます。これを<b>アナロジー</b>（類推）と呼び、ある分野の知識を他の分野に使えます。</p>
+<div class="tbl"><table>
+<tr><th></th><th>機械（直線）</th><th>機械（回転）</th><th>電気</th><th>熱</th><th>流体（水槽）</th></tr>
+<tr><td>流れるもの</td><td>力 F</td><td>トルク T</td><td>電流 i</td><td>熱流 Q</td><td>流量 q</td></tr>
+<tr><td>差（ポテンシャル）</td><td>速度 v</td><td>角速度 ω</td><td>電圧 V</td><td>温度 T</td><td>水位（圧力）h</td></tr>
+<tr><td><b>ためる</b>要素</td><td>質量 m（F = m·dv/dt）</td><td>慣性モーメント J</td><td>コンデンサー C（i = C·dV/dt）</td><td>熱容量 C<sub>th</sub></td><td>水槽の断面積 A</td></tr>
+<tr><td><b>邪魔する</b>要素</td><td>ダンパー c（F = c·v）</td><td>回転の摩擦 b</td><td>抵抗 R（V = R·i）</td><td>熱抵抗 R<sub>th</sub></td><td>出口の抵抗 R</td></tr>
+<tr><td>もう一つの<b>ためる</b>要素</td><td>ばね k</td><td>ねじりばね</td><td>コイル L</td><td>—</td><td>—</td></tr>
+</table></div>
+<div class="eq">m·dv/dt ＋ c·v = F　　C·dV/dt ＋ V/R = i　　C<sub>th</sub>·dT/dt ＋ T/R<sub>th</sub> = Q　　A·dh/dt ＋ h/R = q <span class="c">どれも「ためる要素 × 変化の速さ ＋ 邪魔する要素 × 状態 = 入力」という同じ形（1 次遅れ系）</span></div>
+<p>ためる要素が 1 つなら 1 次、2 つ（質量とばね、コイルとコンデンサー）なら 2 次の微分方程式になります。2 つのためる要素の間でエネルギーが行き来すると、<b>振動</b>が起きます（A5 振動工学）。</p>
+
+<!-- ================= 3 ================= -->
+<h2 id="s3">3. 1 次遅れ系と時定数</h2>
+<p>ためる要素と邪魔する要素が 1 つずつの系を、<b>1 次遅れ系</b>と呼びます。入力を急に変えると、出力は<b>指数関数的に</b>新しい値へ近づきます。クルマの多くの対象（車速、温度、油圧、モーターの電流など）は、まず 1 次遅れ系で近似できます。</p>
+<div class="eq">τ·dy/dt ＋ y = K·u 　→　ステップ応答 y(t) = K·(1 − e<sup>−t/τ</sup>) <span class="c">K：ゲイン（最終的に入力の何倍になるか）、τ：時定数（遅さ）。t = τ で 63.2%、2τ で 86.5%、3τ で 95.0%、4τ で 98.2%</span></div>
+<div class="calc">
+<div><label>ゲイン K</label><input id="fK" type="number" step="0.1" value="2"></div>
+<div><label>時定数 τ [s]</label><input id="fT" type="number" step="0.1" value="1.5"></div>
+<div><label>入力の大きさ u</label><input id="fU" type="number" step="0.1" value="1"></div>
+</div>
+<div class="kpi" id="fKpi"></div>
+<div class="chart"><h4>1 次遅れ系のステップ応答（τ を変えて比べる）</h4><canvas id="cF" height="250"></canvas><div class="tip"></div>
+<div class="legend"><span><i style="border-top:2.5px solid var(--acc)"></i>今の τ</span><span><i style="border-top:2px dashed var(--acc3)"></i>τ/2</span><span><i style="border-top:2px dashed var(--acc2)"></i>2τ</span><span><i style="border-top:1.5px dotted var(--muted)"></i>t = 0 での接線（τ で最終値に届く）</span></div></div>
+<p>時定数 τ は、「最初の速さのまま変化し続けたら、最終値に届くまでの時間」でもあります（点線の接線）。<b>τ は、ためる要素 × 邪魔する要素</b>（R·C、m/c、A·R など）で決まります。</p>
+
+<!-- ================= 4 ================= -->
+<h2 id="s4">4. ラプラス変換と伝達関数</h2>
+<p>微分方程式のままでは、計算や組み合わせが大変です。そこで<b>ラプラス変換</b>という道具を使い、時間 t の関数を、複素数 s の関数に置き換えます。初めの状態を 0 とすると、<b>微分は s を掛けること、積分は s で割ること</b>になり、微分方程式が<b>掛け算・割り算だけの式</b>になります。</p>
+<div class="eq">τ·dy/dt ＋ y = K·u 　→　τ·s·Y(s) ＋ Y(s) = K·U(s) 　→　G(s) = Y(s)/U(s) = K / (τs ＋ 1) <span class="c">G(s) を伝達関数と呼ぶ。出力 = 伝達関数 × 入力（ブロック線図のブロックの中身）</span></div>
+<div class="tbl"><table>
+<tr><th>要素</th><th>微分方程式</th><th>伝達関数 G(s)</th><th>クルマの例</th></tr>
+<tr><td>比例</td><td>y = K·u</td><td>K</td><td>ギア比、センサーの変換係数</td></tr>
+<tr><td>積分</td><td>dy/dt = K·u</td><td>K / s</td><td>速度 → 位置、流量 → 燃料タンクの量</td></tr>
+<tr><td>微分</td><td>y = K·du/dt</td><td>K·s</td><td>位置 → 速度</td></tr>
+<tr><td>1 次遅れ</td><td>τ·dy/dt ＋ y = K·u</td><td>K / (τs ＋ 1)</td><td>車速、温度、油圧、モーターの電流</td></tr>
+<tr><td>2 次遅れ</td><td>d²y/dt² ＋ 2ζω<sub>n</sub>·dy/dt ＋ ω<sub>n</sub>²·y = K·ω<sub>n</sub>²·u</td><td>K·ω<sub>n</sub>² / (s² ＋ 2ζω<sub>n</sub>s ＋ ω<sub>n</sub>²)</td><td>サスペンション、ステアリング、DC モーター</td></tr>
+<tr><td>むだ時間</td><td>y(t) = u(t − L)</td><td>e<sup>−Ls</sup></td><td>排気が O2 センサーに届くまで、通信の遅れ</td></tr>
+</table></div>
+<p>伝達関数の分母を 0 にする s の値を<b>極</b>（pole）と呼びます。極の位置で、応答の速さや振動のしかたが決まります（B3 時間応答）。例えば K/(τs＋1) の極は s = −1/τ で、<b>左に遠いほど速く</b>落ち着きます。</p>
+
+<!-- ================= 5 ================= -->
+<h2 id="s5">5. フィードバックでモデルはどう変わるか</h2>
+<p>1 次遅れ系 G(s) = K/(τs＋1) に、比例ゲイン K<sub>c</sub> の P 制御でフィードバックをかけると、全体の伝達関数は、B1 のフィードバック結合の式から次のようになります。</p>
+<div class="eq">T(s) = K<sub>c</sub>G / (1 ＋ K<sub>c</sub>G) = [K<sub>c</sub>K/(1＋K<sub>c</sub>K)] / ( [τ/(1＋K<sub>c</sub>K)]·s ＋ 1 ) <span class="c">フィードバックをかけても 1 次遅れ系のまま。ただし時定数は 1/(1＋K<sub>c</sub>K) 倍に速くなり、最終値は 1 より少し小さい（定常偏差）</span></div>
+<div class="calc">
+<div><label>対象のゲイン K</label><input id="bK" type="number" step="0.1" value="2"></div>
+<div><label>対象の時定数 τ [s]</label><input id="bT" type="number" step="0.1" value="3"></div>
+<div><label>比例ゲイン K<sub>c</sub></label><input id="bC" type="number" step="0.1" value="2"></div>
+</div>
+<div class="kpi" id="bKpi"></div>
+<div class="chart"><h4>目標を 1 にしたときの応答：開ループとフィードバック</h4><canvas id="cB" height="240"></canvas><div class="tip"></div>
+<div class="legend"><span><i style="border-top:2px dashed var(--acc3)"></i>開ループ（u = 1/K を入れる）</span><span><i style="border-top:2.5px solid var(--acc)"></i>P 制御のフィードバック</span><span><i style="border-top:1.5px dashed var(--muted)"></i>目標 1</span></div></div>
+<p class="note">フィードバックで速くなるのは、最初に大きな操作量（K<sub>c</sub> × 偏差）を入れるからです。実際には操作量に上限があるので、いくらでも速くできるわけではありません。また、対象が 2 次以上や、むだ時間があると、ゲインを上げると振動・不安定になります（B5）。</p>
+
+<!-- ================= 6 ================= -->
+<h2 id="s6">6. DC モーターのモデル</h2>
+<p>電動パワステ、電動ブレーキ、パワーウインドウ、電動ポンプなど、クルマには多くのモーターがあります。DC モーター（ブラシ付き直流モーター）は、電気と機械の 2 つの式でモデル化できます。</p>
+<div class="eq">L·di/dt ＝ V − R·i − K<sub>e</sub>·ω 　　J·dω/dt ＝ K<sub>t</sub>·i − b·ω − T<sub>L</sub> <span class="c">V：電圧、i：電流、ω：回転の角速度、K<sub>e</sub>：逆起電力定数（回ると発電して電圧を打ち消す）、K<sub>t</sub>：トルク定数（SI 単位では K<sub>e</sub> = K<sub>t</sub>）、T<sub>L</sub>：負荷トルク</span></div>
+<p>電気の速さ（電気的時定数 τ<sub>e</sub> = L/R）は、機械の速さ（機械的時定数 τ<sub>m</sub> = J·R/K<sub>t</sub>²）よりずっと速いのが普通です。そのため、モーターの制御は<b>内側に速い電流制御、外側に遅い速度制御</b>という 2 重のループ（カスケード制御）にします。</p>
+<div class="calc">
+<div><label>電圧 V [V]</label><input id="mV" type="number" value="12"></div>
+<div><label>巻線の抵抗 R [Ω]</label><input id="mR" type="number" step="0.01" value="0.5"></div>
+<div><label>インダクタンス L [mH]</label><input id="mL" type="number" step="0.1" value="1"></div>
+<div><label>トルク定数 K<sub>t</sub> [N·m/A]</label><input id="mKt" type="number" step="0.005" value="0.05"></div>
+<div><label>慣性モーメント J [kg·m²]</label><input id="mJ" type="number" step="0.00001" value="0.0002"></div>
+<div><label>負荷トルク T<sub>L</sub> [N·m]（0.2 秒から）</label><input id="mTL" type="number" step="0.05" value="0.3"></div>
+</div>
+<div class="kpi" id="mKpi"></div>
+<div class="chart"><h4>電圧を急に加えたときの回転数 [rpm] と電流 [A]</h4><canvas id="cM" height="260"></canvas><div class="tip"></div>
+<div class="legend"><span><i style="border-top:2.5px solid var(--acc)"></i>回転数（左の目盛り）</span><span><i style="border-top:2.5px solid var(--acc2)"></i>電流（右の目盛り）</span></div></div>
+<p>回り始めは逆起電力が 0 なので、<b>大きな電流</b>（V/R）が流れます。回転が上がると逆起電力で電流が減り、負荷トルクを加えると電流が増えて回転数が少し下がります。この関係を式で表したものがモデルです。</p>
+
+<!-- ================= 7 ================= -->
+<h2 id="s7">7. 車両の縦方向のモデルと線形化</h2>
+<p>車速のモデルは、A1 力学の運動方程式そのものです。ただし空気抵抗が速度の 2 乗なので、<b>非線形</b>（入力と出力が比例しない）です。制御の理論の多くは<b>線形</b>のモデルを前提にしているので、ある<b>動作点</b>（例：100 km/h）のまわりで、曲線を直線で近似します。これを<b>線形化</b>と呼びます。</p>
+<div class="eq">m·dv/dt = F − ½ρC<sub>d</sub>A·v² − C<sub>r</sub>mg 　→（v = v₀ ＋ Δv で近似）→　m·dΔv/dt ＋ ρC<sub>d</sub>A·v₀·Δv = ΔF <span class="c">線形化したモデルは 1 次遅れ系：K = 1/(ρC<sub>d</sub>A·v₀)、τ = m/(ρC<sub>d</sub>A·v₀)。動作点の速度 v₀ で K も τ も変わる</span></div>
+<div class="calc">
+<div><label>車の質量 m [kg]</label><input id="vM" type="number" value="1500"></div>
+<div><label>C<sub>d</sub>A [m²]</label><input id="vA" type="number" step="0.05" value="0.65"></div>
+<div><label>動作点の速度 v₀ [km/h]</label><input id="vV" type="number" value="100"></div>
+<div><label>駆動力の増加 ΔF [N]</label><input id="vF" type="number" value="100"></div>
+</div>
+<div class="kpi" id="vKpi"></div>
+<div class="chart"><h4>走行抵抗の曲線と、動作点での接線（線形化）</h4><canvas id="cV1" height="220"></canvas><div class="tip"></div>
+<div class="legend"><span><i style="border-top:2.5px solid var(--acc)"></i>本当の走行抵抗</span><span><i style="border-top:2px dashed var(--acc2)"></i>線形化（接線）</span></div></div>
+<div class="chart"><h4>駆動力を ΔF 増やしたときの速度の変化 [km/h]</h4><canvas id="cV2" height="220"></canvas><div class="tip"></div>
+<div class="legend"><span><i style="border-top:2.5px solid var(--acc)"></i>非線形モデル（本物に近い）</span><span><i style="border-top:2px dashed var(--acc2)"></i>線形化モデル</span></div></div>
+<p>ΔF が小さいうちは 2 つのモデルはよく合いますが、大きくすると差が出ます。<b>線形化したモデルは、動作点の近くでしか正しくありません</b>。そのため、実車の制御では、速度ごとにゲインを変える<b>ゲインスケジューリング</b>がよく使われます。</p>
+
+<!-- ================= 8 ================= -->
+<h2 id="s8">8. むだ時間</h2>
+<p>入力を変えても、しばらく出力が<b>まったく変わらない時間</b>を<b>むだ時間</b>と呼びます。1 次遅れ（すぐに動き始めるがゆっくり）とは違い、むだ時間の間は何も起きません。フィードバック制御にとって、最もやっかいな性質です（効果が見えないので、操作しすぎてしまう）。</p>
+<div class="tbl"><table>
+<tr><th>クルマの例</th><th>原因</th><th>むだ時間の目安</th></tr>
+<tr><td>空燃比のフィードバック</td><td>燃料を噴いてから、排気が O2 センサーに届くまで</td><td>0.1〜0.5 秒（回転数が低いほど長い）</td></tr>
+<tr><td>エンジンのトルク</td><td>吸気 → 圧縮 → 燃焼の行程</td><td>数十 ms</td></tr>
+<tr><td>ECU 間の通信</td><td>CAN の送信周期・ゲートウェイ</td><td>10〜100 ms</td></tr>
+<tr><td>カメラの認識</td><td>撮影・画像処理の時間</td><td>50〜150 ms</td></tr>
+<tr><td>冷却水の温度</td><td>水が配管を流れてセンサーに届くまで</td><td>数秒</td></tr>
+</table></div>
+<p>実際の対象の多くは、<b>「1 次遅れ ＋ むだ時間」</b>（FOPDT：First Order Plus Dead Time）のモデル G(s) = K·e<sup>−Ls</sup> / (τs ＋ 1) でよく近似できます。PID 制御の調整法（B6）の多くは、このモデルを前提にしています。</p>
+
+<!-- ================= 9 ================= -->
+<h2 id="s9">9. 状態空間表現</h2>
+<p>伝達関数は入力 1 つ・出力 1 つの関係を表すのに便利ですが、入出力が複数あるときや、内部の状態（位置と速度、電流と回転数など）を扱いたいときは、<b>状態空間表現</b>を使います。1 階の微分方程式を、行列（数の表）で並べたものです。</p>
+<div class="eq">dx/dt = A·x ＋ B·u 　　y = C·x ＋ D·u <span class="c">x：状態（の並び）、u：入力、y：出力。A：システム行列、B：入力行列、C：出力行列</span></div>
+<p>例えば、ばね・質量・ダンパーの系（m·x'' ＋ c·x' ＋ k·x = F）は、状態を「位置 x と速度 v」にすると、</p>
+<div class="eq">d/dt [x ; v] = [ 0 , 1 ; −k/m , −c/m ]·[x ; v] ＋ [ 0 ; 1/m ]·F 　　y = [ 1 , 0 ]·[x ; v] <span class="c">行列 A の固有値（特性方程式の根）が、伝達関数の極と一致する</span></div>
+<p>状態空間表現は、パソコンでのシミュレーション（数値積分）と相性がよく、状態フィードバック・オブザーバー・カルマンフィルターなどの<b>現代制御</b>（B7）の基礎になります。</p>
+
+<!-- ================= 10 ================= -->
+<h2 id="s10">10. 計算ツール：測ったデータからモデルを求める（システム同定）</h2>
+<p>ある対象に、時刻 1 秒で入力を 1 だけ加え、出力を測ったデータ（点、雑音あり）があります。これに<b>1 次遅れ ＋ むだ時間</b>のモデルを当てはめてください。K・τ・L を手で変えて線を点に合わせるか、「自動で合わせる」で最もよく合う値を探します。「2 点法」は、応答が 28.3% と 63.2% に達した時刻から τ と L を求める、昔からある簡単な方法です。</p>
+<div class="calc">
+<div><label>ゲイン K</label><input id="iK" type="number" step="0.05" value="1"></div>
+<div><label>時定数 τ [s]</label><input id="iT" type="number" step="0.1" value="1"></div>
+<div><label>むだ時間 L [s]</label><input id="iL" type="number" step="0.05" value="0"></div>
+<div><label>データ</label><select id="iD"><option value="0">A：車速（アクセル）</option><option value="1">B：水温（ヒーター）</option><option value="2">C：油圧（バルブ）</option></select></div>
+<div><label>雑音の大きさ</label><select id="iN"><option value="0.01">小さい</option><option value="0.03" selected>ふつう</option><option value="0.08">大きい</option></select></div>
+</div>
+<div style="margin:10px 0 14px"><button id="iAuto" style="font:inherit;padding:4px 14px">自動で合わせる（最小二乗）</button> <button id="i2p" style="font:inherit;padding:4px 14px">2 点法で求める</button> <button id="iAns" style="font:inherit;padding:4px 14px">正解を見る</button> <span id="iMsg" style="color:var(--muted)"></span></div>
+<div class="kpi" id="iKpi"></div>
+<div class="chart"><h4>測ったデータ（点）とモデル（線）</h4><canvas id="cI" height="280"></canvas><div class="tip"></div>
+<div class="legend"><span><b class="sw" style="background:var(--muted)"></b>測ったデータ</span><span><i style="border-top:2.5px solid var(--acc)"></i>今のモデル</span><span><i style="border-top:1.5px dashed var(--acc2)"></i>入力（時刻 1 秒で 0 → 1）</span></div></div>
+<p class="note">当てはまりの良さは、データとモデルの差の 2 乗の平均の平方根（RMS 誤差）で測ります。これを最小にする方法を<b>最小二乗法</b>と呼びます。雑音が大きいと、K・τ・L の推定にもばらつきが出ます。実務では、ステップ以外にも、いろいろな周波数を含む入力（M 系列・チャープ信号）を使い、もっと複雑なモデルを求めることもあります。</p>
+</div>
+
+<script>
+const $=id=>document.getElementById(id);
+const dark=matchMedia('(prefers-color-scheme: dark)');
+const css=n=>getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+const G=9.81;
+function prep(cv){const dpr=window.devicePixelRatio||1,w=cv.clientWidth,h=+cv.getAttribute('height');cv.width=w*dpr;cv.height=h*dpr;cv.style.height=h+'px';const c=cv.getContext('2d');c.setTransform(dpr,0,0,dpr,0,0);c.clearRect(0,0,w,h);c.font='12px "Yu Gothic UI",sans-serif';return {c,w,h};}
+const ticks=(lo,hi,n)=>{const st=Math.pow(10,Math.floor(Math.log10((hi-lo)/n)));const s=[1,2,2.5,5,10].map(m=>m*st).find(s=>(hi-lo)/s<=n)||st*10;const a=[];for(let x=Math.ceil(lo/s)*s;x<=hi+1e-9;x+=s)a.push(+x.toFixed(6));return a;};
+function frame(c,box,xr,yr,xl,yl,noGrid){
+  const {l,t,r,b}=box,X=x=>l+(x-xr[0])/(xr[1]-xr[0])*(r-l),Y=y=>b-(y-yr[0])/(yr[1]-yr[0])*(b-t);
+  c.strokeStyle=css('--grid');c.lineWidth=1;c.fillStyle=css('--muted');c.textAlign='right';c.textBaseline='middle';
+  ticks(yr[0],yr[1],5).forEach(y=>{if(!noGrid){c.beginPath();c.moveTo(l,Y(y));c.lineTo(r,Y(y));c.stroke();}c.fillText(y,l-5,Y(y));});
+  c.textAlign='center';c.textBaseline='top';ticks(xr[0],xr[1],7).forEach(x=>c.fillText(x,X(x),b+5));
+  c.strokeStyle=css('--muted');c.beginPath();c.moveTo(l,b);c.lineTo(r,b);c.stroke();
+  c.fillText(xl,(l+r)/2,b+20);c.save();c.translate(12,(t+b)/2);c.rotate(-Math.PI/2);c.fillText(yl,0,-6);c.restore();
+  return {X,Y};
+}
+function tip(cv,html,x,y){const t=cv.parentNode.querySelector('.tip');if(!html){t.style.display='none';return;}t.innerHTML=html;t.style.display='block';const pw=cv.parentNode.clientWidth;t.style.left=Math.max(4,Math.min(x+14,pw-t.offsetWidth-4))+'px';t.style.top=(y+10)+'px';}
+function line(c,pts,X,Y,col,w,dash){c.strokeStyle=col;c.lineWidth=w;c.lineJoin='round';c.setLineDash(dash||[]);c.beginPath();pts.forEach(([x,y],k)=>k?c.lineTo(X(x),Y(y)):c.moveTo(X(x),Y(y)));c.stroke();c.setLineDash([]);}
+function dot(c,x,y,col){c.fillStyle=col;c.strokeStyle=css('--bg');c.lineWidth=2;c.beginPath();c.arc(x,y,5,0,7);c.fill();c.stroke();}
+const num=id=>parseFloat($(id).value);
+function hover(cv,box,pick,draw){const c=cv.getContext('2d'),snap=c.getImageData(0,0,cv.width,cv.height);
+  cv.onmousemove=e=>{const rc=cv.getBoundingClientRect(),mx=e.clientX-rc.left,my=e.clientY-rc.top;if(mx<box.l||mx>box.r){c.putImageData(snap,0,0);tip(cv);return;}
+    c.putImageData(snap,0,0);const h=draw(c,pick(mx,my),mx,my);tip(cv,h,mx,my);};
+  cv.onmouseleave=()=>{c.putImageData(snap,0,0);tip(cv);};}
+const rpm=w=>w*60/(2*Math.PI);
+const ok=x=>Number.isFinite(x),TAU=2*Math.PI;
+const hv=(cv,box,T,f)=>hover(cv,box,mx=>Math.max(0,Math.min(T,(mx-box.l)/(box.r-box.l)*T)),f);
+// 3章
+function foRun(){const K=num('fK'),T=num('fT'),U=num('fU');if(![K,T,U].every(ok)||T<=0)return;const y=(t,tau)=>K*U*(1-Math.exp(-t/tau)),Tm=Math.max(5*T,1),yf=K*U;
+ $('fKpi').innerHTML=`<div><small>最終値 K·u</small><b>${yf.toFixed(2)}</b></div><div><small>63.2% に達する時間</small><b>${T.toFixed(2)} s</b><small>= τ</small></div><div><small>95% に達する時間</small><b>${(3*T).toFixed(2)} s</b><small>≈ 3τ</small></div><div><small>極</small><b>s = ${(-1/T).toFixed(3)}</b></div>`;
+ const cv=$('cF'),{c,w,h}=prep(cv),box={l:46,t:12,r:w-12,b:h-38},lo=Math.min(0,yf*1.15),hi=Math.max(0,yf*1.15),{X,Y}=frame(c,box,[0,Tm],[lo,hi||1],'時間 [s]','出力 y');
+ const S=tau=>{const a=[];for(let i=0;i<=300;i++){const t=Tm*i/300;a.push([t,y(t,tau)])}return a};
+ line(c,[[0,yf],[Tm,yf]],X,Y,css('--muted'),1,[3,3]);line(c,[[0,0],[T,yf]],X,Y,css('--muted'),1.5,[2,3]);line(c,S(T/2),X,Y,css('--acc3'),2,[6,4]);line(c,S(2*T),X,Y,css('--acc2'),2,[6,4]);line(c,S(T),X,Y,css('--acc'),2.5);
+ [1,3].forEach(n=>{dot(c,X(n*T),Y(y(n*T,T)),css('--acc'));c.fillStyle=css('--muted');c.textAlign='left';c.textBaseline='top';c.fillText(n===1?'63.2%（t = τ）':'95%（t = 3τ）',X(n*T)+6,Y(y(n*T,T))+4)});
+ hv(cv,box,Tm,(c,t)=>{dot(c,X(t),Y(y(t,T)),css('--acc'));return `<b>${t.toFixed(2)} s</b>（${(t/T).toFixed(2)} τ）<br>y = ${y(t,T).toFixed(3)}（${((1-Math.exp(-t/T))*100).toFixed(1)}%）`})}
+// 5章
+function fbRun(){const K=num('bK'),T=num('bT'),Kc=num('bC');if(![K,T,Kc].every(ok)||T<=0||K<=0)return;const L=Kc*K,Kcl=L/(1+L),Tcl=T/(1+L),Tm=Math.max(4*T,1);
+ $('bKpi').innerHTML=`<div><small>ループゲイン K<sub>c</sub>·K</small><b>${L.toFixed(2)}</b></div><div><small>フィードバック後の時定数</small><b>${Tcl.toFixed(2)} s</b><small>開ループ ${T} s の ${(1/(1+L)).toFixed(2)} 倍</small></div><div><small>最終値（目標 1）</small><b>${Kcl.toFixed(3)}</b><small>定常偏差 ${((1-Kcl)*100).toFixed(1)}%</small></div><div><small>最初の操作量</small><b>${Kc.toFixed(2)}</b><small>開ループは ${(1/K).toFixed(2)}（${(Kc*K).toFixed(1)} 倍）</small></div>`;
+ const cv=$('cB'),{c,w,h}=prep(cv),box={l:46,t:12,r:w-12,b:h-38},{X,Y}=frame(c,box,[0,Tm],[0,1.2],'時間 [s]','出力');const S=(k,tau)=>{const a=[];for(let i=0;i<=300;i++){const t=Tm*i/300;a.push([t,k*(1-Math.exp(-t/tau))])}return a};
+ line(c,[[0,1],[Tm,1]],X,Y,css('--muted'),1.5,[5,4]);line(c,S(1,T),X,Y,css('--acc3'),2,[6,4]);line(c,S(Kcl,Tcl),X,Y,css('--acc'),2.5);
+ hv(cv,box,Tm,(c,t)=>{dot(c,X(t),Y(Kcl*(1-Math.exp(-t/Tcl))),css('--acc'));return `<b>${t.toFixed(2)} s</b><br>開ループ ${(1-Math.exp(-t/T)).toFixed(3)}<br>フィードバック ${(Kcl*(1-Math.exp(-t/Tcl))).toFixed(3)}`})}
+// 6章
+function motSim(p){const dt=2e-5,N=Math.round(0.4/dt);let i=0,w=0;const log=[];let imax=0;for(let k=0;k<=N;k++){const t=k*dt,TL=t>=0.2?p.TL:0;const di=(p.V-p.R*i-p.Kt*w)/p.L,dw=(p.Kt*i-p.b*w-TL)/p.J;i+=di*dt;w+=dw*dt;imax=Math.max(imax,i);if(k%100===0)log.push({t,i,n:rpm(w)})}return{log,imax}}
+function motRun(){const p={V:num('mV'),R:num('mR'),L:num('mL')/1000,Kt:num('mKt'),J:num('mJ'),TL:num('mTL'),b:1e-5};if(!Object.values(p).every(ok)||p.R<=0||p.L<=0||p.J<=0||p.Kt<=0)return;const A=motSim(p),te=p.L/p.R,tm=p.J*p.R/(p.Kt*p.Kt),n0=rpm(p.V/p.Kt),last=A.log[A.log.length-1],q1=A.log.find(q=>q.t>=0.1999);
+ $('mKpi').innerHTML=`<div><small>電気的時定数 L/R</small><b>${(te*1000).toFixed(2)} ms</b></div><div><small>機械的時定数 JR/K<sub>t</sub>²</small><b>${(tm*1000).toFixed(1)} ms</b><small>電気の ${(tm/te).toFixed(0)} 倍遅い</small></div><div><small>起動電流（最大）</small><b class="${A.imax>40?'warn':''}">${A.imax.toFixed(1)} A</b><small>V/R = ${(p.V/p.R).toFixed(1)} A</small></div><div><small>無負荷 → 負荷の回転数</small><b>${q1.n.toFixed(0)} → ${last.n.toFixed(0)} rpm</b><small>負荷時の電流 ${last.i.toFixed(1)} A</small></div>`;
+ const cv=$('cM'),{c,w,h}=prep(cv),box={l:52,t:12,r:w-52,b:h-38},nmax=Math.max(100,n0*1.1),imx=Math.max(1,A.imax*1.1),{X,Y}=frame(c,box,[0,400],[0,nmax],'時間 [ms]','回転数 [rpm]'),Y2=v=>box.b-v/imx*(box.b-box.t);
+ c.fillStyle=css('--acc2');c.textAlign='left';c.textBaseline='middle';ticks(0,imx,5).forEach(v=>c.fillText(v,box.r+5,Y2(v)));
+ c.fillStyle=css('--muted');c.textAlign='center';c.fillText('負荷トルク →',X(200)+40,box.t+8);line(c,[[200,0],[200,nmax]],X,Y,css('--muted'),1,[3,3]);
+ line(c,A.log.map(q=>[q.t*1000,q.i]),X,v=>Y2(v),css('--acc2'),2.2);line(c,A.log.map(q=>[q.t*1000,q.n]),X,Y,css('--acc'),2.5);
+ hover(cv,box,mx=>Math.max(0,Math.min(400,(mx-box.l)/(box.r-box.l)*400)),(c,t)=>{const q=A.log[Math.min(A.log.length-1,Math.round(t/2))];dot(c,X(q.t*1000),Y(q.n),css('--acc'));dot(c,X(q.t*1000),Y2(q.i),css('--acc2'));return `<b>${(q.t*1000).toFixed(1)} ms</b><br>${q.n.toFixed(0)} rpm<br>${q.i.toFixed(2)} A`})}
+// 7章
+function vehRun(){const m=num('vM'),A=num('vA'),v0=num('vV')/3.6,dF=num('vF');if(![m,A,v0,dF].every(ok)||m<=0||A<=0||v0<=0)return;const rho=1.2,Cr=0.01,R=v=>0.5*rho*A*v*v+Cr*m*G,k=rho*A*v0,Kg=1/k,T=m/k;
+ const F0=R(v0),vNL=Math.sqrt(Math.max(0,(F0+dF-Cr*m*G)/(0.5*rho*A))),dvL=Kg*dF,dvN=vNL-v0;
+ $('vKpi').innerHTML=`<div><small>動作点の走行抵抗</small><b>${F0.toFixed(0)} N</b></div><div><small>線形化モデル：ゲイン K</small><b>${(Kg*3.6*1000).toFixed(2)}</b><small>km/h ／ kN</small></div><div><small>時定数 τ = m/(ρC<sub>d</sub>Av₀)</small><b>${T.toFixed(1)} s</b></div><div><small>最終の速度変化（非線形／線形）</small><b>${(dvN*3.6).toFixed(2)} ／ ${(dvL*3.6).toFixed(2)}</b><small>km/h（線形の誤差 ${dvN?((dvL/dvN-1)*100).toFixed(1):0}%）</small></div>`;
+ let cv=$('cV1'),P=prep(cv),c=P.c,box={l:52,t:12,r:P.w-12,b:P.h-38};const vmx=Math.max(160,v0*3.6*1.4),Fm=R(vmx/3.6)*1.1;let F=frame(c,box,[0,vmx],[0,Fm],'速度 [km/h]','走行抵抗 [N]');
+ const pts=[];for(let i=0;i<=200;i++){const v=vmx*i/200;pts.push([v,R(v/3.6)])}line(c,pts,F.X,F.Y,css('--acc'),2.5);const vs=Math.max(0,v0-F0/k)*3.6,ve=Math.min(vmx,(v0+(Fm-F0)/k)*3.6);line(c,[[vs,F0+k*(vs/3.6-v0)],[ve,F0+k*(ve/3.6-v0)]],F.X,F.Y,css('--acc2'),2,[6,4]);dot(c,F.X(v0*3.6),F.Y(F0),css('--acc2'));
+ hover(cv,box,mx=>Math.max(0,Math.min(vmx,(mx-box.l)/(box.r-box.l)*vmx)),(cc,v)=>{dot(cc,F.X(v),F.Y(R(v/3.6)),css('--acc'));return `<b>${v.toFixed(0)} km/h</b><br>本当 ${R(v/3.6).toFixed(0)} N<br>接線 ${(F0+k*(v/3.6-v0)).toFixed(0)} N`});
+ cv=$('cV2');P=prep(cv);c=P.c;box={l:52,t:12,r:P.w-12,b:P.h-38};const Tm=5*T,dt=0.05;let v=v0;const nl=[],li=[];for(let t=0;t<=Tm;t+=dt){nl.push([t,(v-v0)*3.6]);li.push([t,dvL*(1-Math.exp(-t/T))*3.6]);v+=(F0+dF-R(v))/m*dt}
+ const all=nl.concat(li).map(p=>p[1]),lo=Math.min(0,...all)*1.1,hi=Math.max(0,...all)*1.1||1;F=frame(c,box,[0,Tm],[lo,hi],'時間 [s]','速度の変化 [km/h]');line(c,li,F.X,F.Y,css('--acc2'),2,[6,4]);line(c,nl,F.X,F.Y,css('--acc'),2.5);
+ hover(cv,box,mx=>Math.max(0,Math.min(Tm,(mx-box.l)/(box.r-box.l)*Tm)),(cc,t)=>{const i=Math.min(nl.length-1,Math.round(t/dt));dot(cc,F.X(nl[i][0]),F.Y(nl[i][1]),css('--acc'));return `<b>${t.toFixed(1)} s</b><br>非線形 ${nl[i][1].toFixed(2)} km/h<br>線形 ${li[i][1].toFixed(2)} km/h`})}
+// 10章
+const TRUE=[{K:1.8,T:4.0,L:0.6},{K:0.75,T:7.5,L:2.2},{K:2.4,T:0.8,L:0.25}];
+function rng(seed){let s=seed>>>0;return()=>{s=(s*1664525+1013904223)>>>0;return s/4294967296}}
+function fopdt(t,K,T,L){const u=t-1-L;return u>0?K*(1-Math.exp(-u/Math.max(T,1e-6))):0}
+function idData(){const k=+$('iD').value,tr=TRUE[k],ns=+$('iN').value,r=rng(1234+k*77),Tm=1+tr.L+6*tr.T,n=120,d=[];for(let i=0;i<=n;i++){const t=Tm*i/n;const g=Math.sqrt(-2*Math.log(r()+1e-12))*Math.cos(TAU*r());d.push([t,fopdt(t,tr.K,tr.T,tr.L)+ns*tr.K*g])}return{d,Tm,tr}}
+function rms(D,K,T,L){let s=0;D.d.forEach(([t,y])=>{const e=y-fopdt(t,K,T,L);s+=e*e});return Math.sqrt(s/D.d.length)}
+function idRun(){const K=num('iK'),T=num('iT'),L=num('iL');if(![K,T,L].every(ok)||T<=0||L<0)return;const D=idData(),e=rms(D,K,T,L),ref=+$('iN').value*D.tr.K;
+ $('iKpi').innerHTML=`<div><small>今のモデル</small><b style="font-size:1.1em">${K.toFixed(2)}·e<sup>−${L.toFixed(2)}s</sup> / (${T.toFixed(2)}s ＋ 1)</b></div><div><small>RMS 誤差</small><b class="${e>ref*1.6?'warn':''}">${e.toFixed(4)}</b><small>雑音だけなら約 ${ref.toFixed(3)}</small></div><div><small>当てはまり</small><b>${e<ref*1.25?'よく合っている':e<ref*2.5?'もう少し':'合っていない'}</b></div>`;
+ const cv=$('cI'),{c,w,h}=prep(cv),box={l:46,t:12,r:w-12,b:h-38},ys=D.d.map(p=>p[1]),hi=Math.max(1.1,...ys)*1.08,lo=Math.min(-0.1,...ys),{X,Y}=frame(c,box,[0,D.Tm],[lo,hi],'時間 [s]','出力');
+ line(c,[[0,0],[1,0],[1,1],[D.Tm,1]],X,Y,css('--acc2'),1.5,[5,4]);c.fillStyle=css('--muted');D.d.forEach(([t,y])=>{c.beginPath();c.arc(X(t),Y(y),2.6,0,7);c.fill()});
+ const pts=[];for(let i=0;i<=400;i++){const t=D.Tm*i/400;pts.push([t,fopdt(t,K,T,L)])}line(c,pts,X,Y,css('--acc'),2.5);
+ hv(cv,box,D.Tm,(c,t)=>{dot(c,X(t),Y(fopdt(t,K,T,L)),css('--acc'));return `<b>${t.toFixed(2)} s</b><br>モデル ${fopdt(t,K,T,L).toFixed(3)}`})}
+function setI(K,T,L,msg){$('iK').value=K.toFixed(2);$('iT').value=T.toFixed(2);$('iL').value=L.toFixed(2);$('iMsg').textContent=msg;idRun()}
+$('iAuto').onclick=()=>{const D=idData(),n=D.d.length,tail=D.d.slice(Math.floor(n*0.8)),K0=tail.reduce((a,p)=>a+p[1],0)/tail.length;let best=[1e9,K0,1,0];
+ for(let T=0.1;T<=15;T*=1.04)for(let L=0;L<=4;L+=0.02){const e=rms(D,K0,T,L);if(e<best[0])best=[e,K0,T,L]}
+ let [e,K,T,L]=best;for(let it=0;it<3;it++){for(let k=K*0.9;k<=K*1.1;k+=K*0.004){const v=rms(D,k,T,L);if(v<e){e=v;K=k}}for(let t=T*0.9;t<=T*1.1;t+=T*0.004){const v=rms(D,K,t,L);if(v<e){e=v;T=t}}for(let l=Math.max(0,L-0.1);l<=L+0.1;l+=0.005){const v=rms(D,K,T,l);if(v<e){e=v;L=l}}}
+ setI(K,T,L,'最小二乗で探した結果です')};
+$('i2p').onclick=()=>{const D=idData(),n=D.d.length,tail=D.d.slice(Math.floor(n*0.8)),K=tail.reduce((a,p)=>a+p[1],0)/tail.length,cross=f=>{const p=D.d.find(([t,y])=>t>1&&y>=f*K);return p?p[0]-1:NaN},t28=cross(0.283),t63=cross(0.632),T=1.5*(t63-t28),L=Math.max(0,t63-T);
+ if(ok(T)&&T>0)setI(K,T,L,`28.3% → ${t28.toFixed(2)} s、63.2% → ${t63.toFixed(2)} s（入力から）。τ = 1.5 × (t₆₃ − t₂₈)、L = t₆₃ − τ`)};
+$('iAns').onclick=()=>{const tr=TRUE[+$('iD').value];setI(tr.K,tr.T,tr.L,'データを作ったときの本当の値です')};
+
+let tmr=null;const later=f=>{clearTimeout(tmr);tmr=setTimeout(f,120)};
+function all(){foRun();fbRun();motRun();vehRun();idRun();}
+document.querySelectorAll('input,select').forEach(e=>e.addEventListener('input',()=>{if(e.id==='iD'||e.id==='iN')$('iMsg').textContent='';later(all)}));
+addEventListener('resize',()=>later(all));dark.addEventListener('change',all);
+all();
+</script>
+</body>
+</html>

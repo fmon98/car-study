@@ -1,0 +1,348 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PID制御学習ノート</title>
+<style>
+:root{--bg:#fbfaf7;--fg:#1f2328;--muted:#5b6470;--line:#d9d5cc;--acc:#1f5fa8;--acc2:#b8561d;--acc3:#2f7d4a;--acc4:#7a4fb0;--box:#f1eee7;--eq:#eef3fa;--grid:#e4e0d8;--band:rgba(184,86,29,.13)}
+@media (prefers-color-scheme:dark){:root{--bg:#17191c;--fg:#e6e6e3;--muted:#a3a9b1;--line:#3a3d42;--acc:#79aef0;--acc2:#f0a06b;--acc3:#6cc58a;--acc4:#b896e8;--box:#212328;--eq:#1d2633;--grid:#2c2f34;--band:rgba(240,160,107,.16)}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.8 "Yu Gothic UI","Meiryo",sans-serif}
+.wrap{max-width:920px;margin:0 auto;padding:24px 16px 80px}
+h1{font-size:1.9em;margin:.2em 0 .1em}
+h2{font-size:1.4em;margin:2.2em 0 .6em;padding-bottom:.2em;border-bottom:2px solid var(--acc)}
+h3{font-size:1.12em;margin:1.6em 0 .4em;color:var(--acc)}
+.lead{color:var(--muted)}
+nav{background:var(--box);border:1px solid var(--line);border-radius:8px;padding:12px 18px;margin:20px 0}
+nav ol{margin:0;padding-left:1.4em;columns:2}
+nav a,.lead a{color:var(--acc);text-decoration:none}
+.eq{background:var(--eq);border-left:4px solid var(--acc);padding:10px 16px;margin:12px 0;font-family:"Cambria Math","Cambria","Times New Roman",serif;font-size:1.12em;overflow-x:auto;white-space:nowrap}
+.eq .c{font-family:"Yu Gothic UI",sans-serif;font-size:.8em;color:var(--muted);margin-left:1.2em}
+.var{font-size:.92em;color:var(--muted);margin:-4px 0 12px 4px}
+.ex{background:var(--box);border:1px solid var(--line);border-left:4px solid var(--acc2);border-radius:6px;padding:10px 16px;margin:14px 0}
+.ex b.t{color:var(--acc2)}
+table{border-collapse:collapse;width:100%;margin:10px 0;font-size:.95em}
+th,td{border:1px solid var(--line);padding:6px 10px;text-align:left;vertical-align:top}
+th{background:var(--box)}
+.tbl{overflow-x:auto}
+figure{margin:16px 0;text-align:center}
+figure svg{max-width:100%;height:auto}
+figcaption{font-size:.9em;color:var(--muted)}
+svg text{fill:var(--fg);font-family:"Yu Gothic UI",sans-serif}
+.s{stroke:var(--fg);fill:none;stroke-width:2}
+.f1{fill:var(--acc);opacity:.25;stroke:var(--acc);stroke-width:2}
+.f2{fill:var(--acc2);opacity:.25;stroke:var(--acc2);stroke-width:2}
+.f3{fill:var(--acc3);opacity:.25;stroke:var(--acc3);stroke-width:2}
+.f4{fill:var(--acc4);opacity:.25;stroke:var(--acc4);stroke-width:2}
+.calc{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px;background:var(--box);padding:14px;border-radius:8px;border:1px solid var(--line)}
+.calc label{font-size:.9em;color:var(--muted);display:block}
+.calc input,.calc select{width:100%;padding:5px 8px;font-size:1em;border:1px solid var(--line);border-radius:4px;background:var(--bg);color:var(--fg)}
+.num td:nth-child(n+2){text-align:right;font-variant-numeric:tabular-nums}
+.note{font-size:.9em;color:var(--muted)}
+.chart{position:relative;background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:8px;margin:12px 0}
+.chart h4{margin:0 0 4px;font-size:.95em}
+.chart canvas{width:100%;display:block}
+.tip{position:absolute;pointer-events:none;background:var(--box);border:1px solid var(--line);border-radius:6px;padding:4px 8px;font-size:.82em;line-height:1.5;display:none;white-space:nowrap;box-shadow:0 2px 6px rgba(0,0,0,.15);z-index:2}
+.legend{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:.82em;color:var(--muted);margin-top:4px;align-items:center}
+.legend i{display:inline-block;width:20px;height:0;margin-right:4px;vertical-align:middle}
+.legend b.sw{display:inline-block;width:12px;height:12px;border-radius:2px;margin-right:4px;vertical-align:-1px}
+.kpi{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin:12px 0}
+.kpi div{background:var(--box);border:1px solid var(--line);border-radius:8px;padding:8px 12px}
+.kpi small{display:block;color:var(--muted);font-size:.82em}
+.kpi b{font-size:1.5em;font-variant-numeric:tabular-nums}
+.warn{color:#d0402c;font-weight:bold}
+.eq .c{display:block;margin:4px 0 0;white-space:normal}
+</style>
+</head>
+<body>
+<div class="wrap">
+<div style="font-size:.9em;margin:0 0 4px"><a href="../index.html" style="color:var(--acc);text-decoration:none">← トップ（目次）へ戻る</a></div>
+<h1>制御工学 B6：PID 制御 学習ノート</h1>
+<p class="lead"><b>PID 制御</b>は、偏差の「今（P：比例）」「過去の積み重ね（I：積分）」「これからの変化（D：微分）」の 3 つを足して操作量を決める制御です。しくみが簡単で、モデルが正確でなくても調整でよく動くので、工場の制御の 9 割以上、クルマの ECU の中でも数多く使われています。このノートでは、P・I・D それぞれの働き、PID の形の違い、調整法（ジーグラ・ニコルス法など）、積分ワインドアップとその対策、マイコンへの実装までを学びます。最後に、<b>PID のゲインを調整して応答を見るシミュレーター</b>があります。<br>
+<b>▶ <a href="3d.html">3Dビューア</a></b>（モーターの回転数制御、ACC の車間距離制御、アイドル回転数制御を、P・I・D を切り替えながら立体的に動かして見られます）<br>
+前に読む：<b><a href="../control-intro/note.html">B1 制御とは</a></b>・<b><a href="../control-modeling/note.html">B2 モデリング</a></b>・<b><a href="../control-time-response/note.html">B3 時間応答</a></b></p>
+
+<nav><b>目次</b>
+<ol>
+<li><a href="#s1">PID 制御とは</a></li>
+<li><a href="#s2">P 動作：今の偏差に比例</a></li>
+<li><a href="#s3">I 動作：偏差を積み上げる</a></li>
+<li><a href="#s4">D 動作：変化を先読みする</a></li>
+<li><a href="#s5">PID の形：微分先行型・I-PD 型</a></li>
+<li><a href="#s6">調整法：ジーグラ・ニコルス法など</a></li>
+<li><a href="#s7">積分ワインドアップとその対策</a></li>
+<li><a href="#s8">マイコンへの実装</a></li>
+<li><a href="#s9">クルマの PID 制御</a></li>
+<li><a href="#s10">計算ツール：PID 調整シミュレーター</a></li>
+</ol></nav>
+
+<!-- ================= 1 ================= -->
+<h2 id="s1">1. PID 制御とは</h2>
+<div class="eq" style="white-space:normal">u(t) = K<sub>p</sub>·e(t) ＋ K<sub>i</sub>·∫e(t)dt ＋ K<sub>d</sub>·de(t)/dt　＝　K<sub>p</sub>·[ e ＋ (1/T<sub>i</sub>)∫e dt ＋ T<sub>d</sub>·de/dt ] <span class="c">e = r − y（偏差）。K<sub>p</sub>：比例ゲイン、K<sub>i</sub> = K<sub>p</sub>/T<sub>i</sub>：積分ゲイン（T<sub>i</sub>：積分時間）、K<sub>d</sub> = K<sub>p</sub>·T<sub>d</sub>：微分ゲイン（T<sub>d</sub>：微分時間）。伝達関数は C(s) = K<sub>p</sub> ＋ K<sub>i</sub>/s ＋ K<sub>d</sub>·s</span></div>
+<div class="tbl"><table>
+<tr><th>動作</th><th>何を見るか</th><th>働き</th><th>大きくしすぎると</th></tr>
+<tr><td><b>P</b>（比例）</td><td>今の偏差</td><td>ずれに比例して操作。速く目標へ近づける</td><td>行き過ぎ・振動。定常偏差は残る</td></tr>
+<tr><td><b>I</b>（積分）</td><td>過去の偏差の積み重ね</td><td>ずれが残る限り操作を増やし続け、<b>定常偏差を 0 にする</b></td><td>行き過ぎ・ゆっくりした振動、ワインドアップ</td></tr>
+<tr><td><b>D</b>（微分）</td><td>偏差の変化の速さ</td><td>近づく速さに応じてブレーキをかけ、<b>行き過ぎを抑える</b>（ダンパーの働き）</td><td>雑音を拾って操作量がガタガタする</td></tr>
+</table></div>
+<p>以下の 2〜4 章では、制御対象を「1 次遅れ ＋ むだ時間」G(s) = e<sup>−0.3s</sup>/(2s＋1)（ゲイン 1、時定数 2 秒、むだ時間 0.3 秒）とし、目標を 0 → 1 に変えたときの応答を見ます。</p>
+
+<!-- ================= 2 ================= -->
+<h2 id="s2">2. P 動作：今の偏差に比例</h2>
+<p>P 動作だけでは、B1 で学んだように<b>定常偏差</b>が残ります（e = 1/(1＋K<sub>p</sub>K)）。K<sub>p</sub> を大きくすると偏差は小さくなりますが、むだ時間があるので、行き過ぎて振動し、ついには<b>不安定</b>になります。</p>
+<div class="calc">
+<div><label>比例ゲイン K<sub>p</sub></label><input id="aP" type="number" step="0.5" value="3"></div>
+</div>
+<div class="kpi" id="aKpi"></div>
+<div class="chart"><h4>P 制御のステップ応答（K<sub>p</sub> を変えて比べる）</h4><canvas id="cA" height="240"></canvas><div class="tip"></div><div class="legend" id="aLeg"></div></div>
+
+<!-- ================= 3 ================= -->
+<h2 id="s3">3. I 動作：偏差を積み上げる</h2>
+<p>I 動作は、偏差を時間で積分（足し合わせ）した値に比例して操作します。偏差が少しでも残っていれば、積分値は増え続けるので、<b>偏差が 0 になるまで操作量が変わり続けます</b>。これで定常偏差がなくなります（系の型が 1 つ上がる、B3）。ただし、積分は「過去」を見るので遅れを生み、強くしすぎると行き過ぎてゆっくり振動します。</p>
+<div class="calc">
+<div><label>比例ゲイン K<sub>p</sub></label><input id="iP" type="number" step="0.1" value="1.5"></div>
+<div><label>積分時間 T<sub>i</sub> [s]（K<sub>i</sub> = K<sub>p</sub>/T<sub>i</sub>）</label><input id="iT" type="number" step="0.1" value="1.5"></div>
+</div>
+<div class="kpi" id="iKpi"></div>
+<div class="chart"><h4>P 制御と PI 制御（T<sub>i</sub> を変えて比べる）</h4><canvas id="cI" height="240"></canvas><div class="tip"></div><div class="legend" id="iLeg"></div></div>
+
+<!-- ================= 4 ================= -->
+<h2 id="s4">4. D 動作：変化を先読みする</h2>
+<p>D 動作は、偏差の<b>変化の速さ</b>に比例して操作します。目標に勢いよく近づいているとき（偏差が速く減っているとき）に、逆向きの操作を加えてブレーキをかけるので、<b>行き過ぎが減り、ゲインを上げられます</b>。いわば、数秒先の偏差を予測して操作する働きです。</p>
+<p>ただし、微分は<b>雑音（ノイズ）を大きくします</b>。センサーの値が細かく揺れると、その変化の速さは大きいので、操作量がガタガタになります。そのため、実際には微分に<b>ローパスフィルター</b>（速い変化を除く）を付けた<b>不完全微分</b> K<sub>d</sub>s/(1 ＋ T<sub>d</sub>s/N) を使います（N = 5〜20 程度）。</p>
+<div class="calc">
+<div><label>微分時間 T<sub>d</sub> [s]</label><input id="dT" type="number" step="0.05" value="0.15"></div>
+<div><label>センサーの雑音 [%]</label><input id="dN" type="number" step="0.1" value="0.5"></div>
+<div><label>微分のフィルター N</label><input id="dF" type="number" step="1" value="10"></div>
+</div>
+<div class="kpi" id="dKpi"></div>
+<div class="chart"><h4>PI 制御と PID 制御の出力（K<sub>p</sub> = 5、T<sub>i</sub> = 1.2 s）</h4><canvas id="cD" height="230"></canvas><div class="tip"></div>
+<div class="legend"><span><i style="border-top:2px dashed var(--acc3)"></i>PI</span><span><i style="border-top:2.5px solid var(--acc)"></i>PID</span></div></div>
+<div class="chart"><h4>PID の操作量（雑音の影響）</h4><canvas id="cD2" height="200"></canvas><div class="tip"></div>
+<div class="legend"><span><i style="border-top:1.5px solid var(--acc2)"></i>フィルターなし（N = ∞）</span><span><i style="border-top:2px solid var(--acc)"></i>フィルターあり（今の N）</span></div></div>
+
+<!-- ================= 5 ================= -->
+<h2 id="s5">5. PID の形：微分先行型・I-PD 型</h2>
+<p>教科書どおりの PID（偏差 e に P・I・D をかける形）では、<b>目標値を急に変えると、偏差も急に変わる</b>ので、D 動作が一瞬とても大きな操作（<b>微分キック</b>）を出し、P 動作も操作量を跳ね上げます。そこで、実用では次の形がよく使われます。</p>
+<div class="tbl"><table>
+<tr><th>形</th><th>P にかけるもの</th><th>I にかけるもの</th><th>D にかけるもの</th><th>特徴</th></tr>
+<tr><td>PID（偏差形）</td><td>e = r − y</td><td>e</td><td>e</td><td>目標の変化に速く反応するが、キックが出る</td></tr>
+<tr><td><b>PI-D</b>（微分先行型）</td><td>e</td><td>e</td><td><b>−y</b>（出力だけ）</td><td>微分キックがない。最もよく使われる</td></tr>
+<tr><td><b>I-PD</b>（比例微分先行型）</td><td><b>−y</b></td><td>e</td><td>−y</td><td>目標の変化に穏やかに追従（行き過ぎにくい）。外乱への強さは同じ</td></tr>
+</table></div>
+<p>3 つの形は、<b>外乱に対する応答は同じ</b>で、目標値の変化に対する応答だけが違います（2 自由度 PID：外乱への強さと、目標への追従のしかたを別々に決められる）。</p>
+<div class="calc">
+<div><label>比例ゲイン K<sub>p</sub></label><input id="fP" type="number" step="0.1" value="2.5"></div>
+<div><label>積分時間 T<sub>i</sub> [s]</label><input id="fI" type="number" step="0.1" value="1.6"></div>
+<div><label>微分時間 T<sub>d</sub> [s]</label><input id="fD" type="number" step="0.05" value="0.15"></div>
+</div>
+<div class="kpi" id="fKpi"></div>
+<div class="chart"><h4>出力（目標 0 → 1、10 秒で外乱 −0.5）</h4><canvas id="cF" height="230"></canvas><div class="tip"></div>
+<div class="legend"><span><i style="border-top:2.5px solid var(--acc2)"></i>PID</span><span><i style="border-top:2.5px solid var(--acc)"></i>PI-D</span><span><i style="border-top:2.5px solid var(--acc3)"></i>I-PD</span></div></div>
+<div class="chart"><h4>操作量（最初の 2 秒）</h4><canvas id="cF2" height="200"></canvas><div class="tip"></div></div>
+
+<!-- ================= 6 ================= -->
+<h2 id="s6">6. 調整法：ジーグラ・ニコルス法など</h2>
+<p>PID のゲインの決め方（<b>チューニング</b>）には、昔から使われている経験則があります。どれも、制御対象を<b>1 次遅れ ＋ むだ時間</b>（K、τ、L、B2 の 10 章）で近似するか、限界のゲインを実験で求めて使います。</p>
+<div class="tbl"><table>
+<tr><th>方法</th><th>使う情報</th><th>PID のゲイン</th><th>性格</th></tr>
+<tr><td>ジーグラ・ニコルス（<b>ステップ応答法</b>）</td><td>K、τ、L</td><td>K<sub>p</sub> = 1.2τ/(KL)、T<sub>i</sub> = 2L、T<sub>d</sub> = 0.5L</td><td>速いが、行き過ぎが大きい（減衰比 1/4 が目標）</td></tr>
+<tr><td>ジーグラ・ニコルス（<b>限界感度法</b>）</td><td>P 制御で振動し続ける限界のゲイン K<sub>u</sub> と周期 P<sub>u</sub></td><td>K<sub>p</sub> = 0.6K<sub>u</sub>、T<sub>i</sub> = 0.5P<sub>u</sub>、T<sub>d</sub> = 0.125P<sub>u</sub></td><td>実物で試せるが、限界まで振動させる必要がある</td></tr>
+<tr><td>CHR 法（行き過ぎ 0%）</td><td>K、τ、L</td><td>K<sub>p</sub> = 0.6τ/(KL)、T<sub>i</sub> = τ、T<sub>d</sub> = 0.5L</td><td>穏やか</td></tr>
+<tr><td>SIMC 法（IMC の考え方）</td><td>K、τ、L、目標の速さ λ</td><td>PI：K<sub>p</sub> = τ/(K(λ＋L))、T<sub>i</sub> = min(τ, 4(λ＋L))</td><td>λ で速さと頑丈さを選べる。現代の定番</td></tr>
+</table></div>
+<div class="calc">
+<div><label>対象のゲイン K</label><input id="zK" type="number" step="0.1" value="1"></div>
+<div><label>時定数 τ [s]</label><input id="zT" type="number" step="0.1" value="2"></div>
+<div><label>むだ時間 L [s]</label><input id="zL" type="number" step="0.05" value="0.3"></div>
+</div>
+<div class="kpi" id="zKpi"></div>
+<div class="tbl"><table id="zTbl"></table></div>
+<div class="chart"><h4>各方法の応答（目標 0 → 1、半分の時刻で外乱 −0.5）</h4><canvas id="cZ" height="250"></canvas><div class="tip"></div>
+<div class="legend"><span><i style="border-top:2.5px solid var(--acc2)"></i>ZN ステップ応答法</span><span><i style="border-top:2.5px solid var(--acc4)"></i>ZN 限界感度法</span><span><i style="border-top:2.5px solid var(--acc3)"></i>CHR</span><span><i style="border-top:2.5px solid var(--acc)"></i>SIMC（PI、λ = L）</span></div></div>
+<p class="note">経験則は出発点です。実際には、ここから<b>実機やシミュレーションで少しずつ調整</b>します。目安：振動的なら K<sub>p</sub> を下げる・T<sub>i</sub> を長くする、遅いなら K<sub>p</sub> を上げる、行き過ぎが大きいなら T<sub>d</sub> を少し入れる。</p>
+
+<!-- ================= 7 ================= -->
+<h2 id="s7">7. 積分ワインドアップとその対策</h2>
+<p>実際の操作量には<b>上限・下限</b>（エンジンの最大トルク、バルブの全開など）があります。目標を大きく変えて、操作量が上限に張り付いている間も積分を続けると、積分値が必要以上に大きく溜まり（<b>ワインドアップ</b> = 巻き上がり）、目標に着いた後も操作量が下がらず、<b>大きく行き過ぎます</b>。</p>
+<div class="tbl"><table>
+<tr><th>対策（アンチワインドアップ）</th><th>しくみ</th></tr>
+<tr><td><b>積分の停止</b>（クランプ）</td><td>操作量が上限・下限に張り付いている間は、積分を止める（張り付きを強める向きのときだけ）</td></tr>
+<tr><td><b>バックカリキュレーション</b></td><td>「計算した操作量 − 実際に出せた操作量」の差を、積分に戻して減らす</td></tr>
+<tr><td>積分値の上限</td><td>積分の値そのものに上限・下限を設ける（簡単だが調整が要る）</td></tr>
+</table></div>
+<div class="calc">
+<div><label>操作量の上限</label><input id="wU" type="number" step="0.1" value="1.4"></div>
+<div><label>目標値の大きさ</label><input id="wR" type="number" step="0.1" value="1"></div>
+</div>
+<div class="kpi" id="wKpi"></div>
+<div class="chart"><h4>出力（PI 制御、K<sub>p</sub> = 2、T<sub>i</sub> = 1.5 s）</h4><canvas id="cW" height="230"></canvas><div class="tip"></div>
+<div class="legend"><span><i style="border-top:2px dashed var(--muted)"></i>上限なし（理想）</span><span><i style="border-top:2.5px solid var(--acc2)"></i>上限あり・対策なし</span><span><i style="border-top:2.5px solid var(--acc)"></i>積分の停止</span><span><i style="border-top:2.5px solid var(--acc3)"></i>バックカリキュレーション</span></div></div>
+<div class="chart"><h4>積分の値（I の分）</h4><canvas id="cW2" height="200"></canvas><div class="tip"></div></div>
+
+<!-- ================= 8 ================= -->
+<h2 id="s8">8. マイコンへの実装</h2>
+<p>ECU は、一定の周期 T<sub>s</sub>（例：10 ms）ごとにセンサーを読み、操作量を計算します。積分は「足し算」、微分は「前回との差」で近似します（<b>差分化</b>、B8 ディジタル制御）。</p>
+<pre style="background:var(--box);border:1px solid var(--line);border-radius:6px;padding:12px 16px;overflow-x:auto;font-size:.9em;line-height:1.6">/* 周期 Ts ごとに呼ばれる PI-D 制御（不完全微分・積分停止つき） */
+e   = r - y;
+P   = Kp * e;
+D   = (Tf * D_prev - Kd * (y - y_prev)) / (Tf + Ts);   /* 出力の微分（微分先行型） */
+u_c = P + I + D;                                         /* 計算した操作量 */
+u   = limit(u_c, U_MIN, U_MAX);                          /* 上限・下限 */
+if (u == u_c || (u_c &gt; U_MAX &amp;&amp; e &lt; 0) || (u_c &lt; U_MIN &amp;&amp; e &gt; 0)) {
+    I += Ki * Ts * e;                                    /* 張り付いていなければ積分 */
+}
+y_prev = y;  D_prev = D;
+output(u);</pre>
+<div class="tbl"><table>
+<tr><th>実装の注意</th><th>内容</th></tr>
+<tr><td>制御周期</td><td>閉ループの応答時間の 1/10〜1/20 以下が目安。遅すぎると遅れが増えて不安定に</td></tr>
+<tr><td>固定小数点</td><td>浮動小数点の計算器がないマイコンでは、整数で計算する。積分の桁あふれ・丸め誤差に注意</td></tr>
+<tr><td>速度形（増分形）</td><td>u そのものではなく、前回からの変化 Δu を計算する形。切り替え時に操作量が跳ねにくい</td></tr>
+<tr><td>バンプレス切り替え</td><td>手動 → 自動、制御モードの切り替えで操作量が急に変わらないよう、積分値を合わせておく</td></tr>
+<tr><td>ゲインスケジューリング</td><td>回転数・車速・温度などの運転条件ごとに、ゲインをマップ（表）で切り替える。エンジン制御で多用</td></tr>
+</table></div>
+
+<!-- ================= 9 ================= -->
+<h2 id="s9">9. クルマの PID 制御</h2>
+<div class="tbl"><table>
+<tr><th>制御</th><th>制御量 ← 操作量</th><th>使われ方</th></tr>
+<tr><td>アイドル回転数制御</td><td>エンジン回転数 ← スロットル・点火時期</td><td>PI ＋ フィードフォワード（エアコン・電気負荷が入る瞬間に先回り）</td></tr>
+<tr><td>空燃比制御</td><td>空燃比 ← 燃料の噴射量</td><td>PI（むだ時間が大きいので穏やかに）＋ 吸入空気量からのフィードフォワード</td></tr>
+<tr><td>モーターの電流制御（EV・EPS）</td><td>d 軸・q 軸の電流 ← インバーターの電圧</td><td>PI（周期 0.1 ms 程度）。その外側に速度・トルクのループ</td></tr>
+<tr><td>AT・CVT の油圧制御</td><td>クラッチの油圧 ← ソレノイドバルブの電流</td><td>PID ＋ 学習補正</td></tr>
+<tr><td>クルーズコントロール・ACC</td><td>車速・車間距離 ← 駆動力・ブレーキ</td><td>PI（車速）、車間距離と相対速度の PD 的な制御</td></tr>
+<tr><td>電動ウォーターポンプ・ファン</td><td>冷却水の温度 ← 回転数</td><td>PI（ゆっくり）</td></tr>
+<tr><td>ABS</td><td>スリップ率 ← ブレーキ圧</td><td>PID に近いしきい値制御（非線形）</td></tr>
+</table></div>
+
+<!-- ================= 10 ================= -->
+<h2 id="s10">10. 計算ツール：PID 調整シミュレーター</h2>
+<p>制御対象を選び、PID のゲインを調整してください。1 秒で目標を変え、途中で外乱（負荷）が入ります。ボタンで調整法の値を入れることもできます。</p>
+<div class="calc">
+<div><label>制御対象</label><select id="sPl"><option value="0">車速（K = 1、τ = 8 s、L = 0.3 s）</option><option value="1" selected>モーターの回転数（K = 1、τ = 0.5 s、L = 0.02 s、2 次）</option><option value="2">冷却水の温度（K = 1、τ = 30 s、L = 6 s）</option><option value="3">空燃比（K = 1、τ = 0.15 s、L = 0.25 s）</option></select></div>
+<div><label>形</label><select id="sFm"><option value="pid">PID（偏差形）</option><option value="pid_d" selected>PI-D（微分先行型）</option><option value="ipd">I-PD</option></select></div>
+<div><label>比例ゲイン K<sub>p</sub></label><input id="sP" type="number" step="0.1" value="2"></div>
+<div><label>積分時間 T<sub>i</sub> [s]（0 = I なし）</label><input id="sI" type="number" step="0.01" value="0.5"></div>
+<div><label>微分時間 T<sub>d</sub> [s]</label><input id="sD" type="number" step="0.005" value="0.02"></div>
+<div><label>微分のフィルター N</label><input id="sN" type="number" step="1" value="10"></div>
+<div><label>操作量の上限（下限はその −1 倍）</label><input id="sU" type="number" step="0.1" value="3"></div>
+<div><label>アンチワインドアップ</label><select id="sAW"><option value="clamp">積分の停止</option><option value="none">なし</option></select></div>
+<div><label>外乱の大きさ</label><input id="sDi" type="number" step="0.1" value="-0.5"></div>
+<div><label>センサーの雑音 [%]</label><input id="sNs" type="number" step="0.1" value="0"></div>
+</div>
+<div style="margin:10px 0 14px"><button id="bZN" style="font:inherit;padding:4px 12px">ZN ステップ応答法</button> <button id="bCHR" style="font:inherit;padding:4px 12px">CHR（行き過ぎ 0%）</button> <button id="bSIMC" style="font:inherit;padding:4px 12px">SIMC（PI）</button> <span id="sMsg" style="color:var(--muted)"></span></div>
+<div class="kpi" id="sKpi"></div>
+<div class="chart"><h4>目標値（点線）と出力</h4><canvas id="cS" height="260"></canvas><div class="tip"></div></div>
+<div class="chart"><h4>操作量と P・I・D の内訳</h4><canvas id="cS2" height="230"></canvas><div class="tip"></div>
+<div class="legend"><span><i style="border-top:2.5px solid var(--fg)"></i>操作量（上限・下限の後）</span><span><i style="border-top:1.8px solid var(--acc)"></i>P</span><span><i style="border-top:1.8px solid var(--acc2)"></i>I</span><span><i style="border-top:1.8px solid var(--acc3)"></i>D</span></div></div>
+</div>
+
+<script>
+const $=id=>document.getElementById(id);
+const dark=matchMedia('(prefers-color-scheme: dark)');
+const css=n=>getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+const G=9.81;
+function prep(cv){const dpr=window.devicePixelRatio||1,w=cv.clientWidth,h=+cv.getAttribute('height');cv.width=w*dpr;cv.height=h*dpr;cv.style.height=h+'px';const c=cv.getContext('2d');c.setTransform(dpr,0,0,dpr,0,0);c.clearRect(0,0,w,h);c.font='12px "Yu Gothic UI",sans-serif';return {c,w,h};}
+const ticks=(lo,hi,n)=>{const st=Math.pow(10,Math.floor(Math.log10((hi-lo)/n)));const s=[1,2,2.5,5,10].map(m=>m*st).find(s=>(hi-lo)/s<=n)||st*10;const a=[];for(let x=Math.ceil(lo/s)*s;x<=hi+1e-9;x+=s)a.push(+x.toFixed(6));return a;};
+function frame(c,box,xr,yr,xl,yl,noGrid){
+  const {l,t,r,b}=box,X=x=>l+(x-xr[0])/(xr[1]-xr[0])*(r-l),Y=y=>b-(y-yr[0])/(yr[1]-yr[0])*(b-t);
+  c.strokeStyle=css('--grid');c.lineWidth=1;c.fillStyle=css('--muted');c.textAlign='right';c.textBaseline='middle';
+  ticks(yr[0],yr[1],5).forEach(y=>{if(!noGrid){c.beginPath();c.moveTo(l,Y(y));c.lineTo(r,Y(y));c.stroke();}c.fillText(y,l-5,Y(y));});
+  c.textAlign='center';c.textBaseline='top';ticks(xr[0],xr[1],7).forEach(x=>c.fillText(x,X(x),b+5));
+  c.strokeStyle=css('--muted');c.beginPath();c.moveTo(l,b);c.lineTo(r,b);c.stroke();
+  c.fillText(xl,(l+r)/2,b+20);c.save();c.translate(12,(t+b)/2);c.rotate(-Math.PI/2);c.fillText(yl,0,-6);c.restore();
+  return {X,Y};
+}
+function tip(cv,html,x,y){const t=cv.parentNode.querySelector('.tip');if(!html){t.style.display='none';return;}t.innerHTML=html;t.style.display='block';const pw=cv.parentNode.clientWidth;t.style.left=Math.max(4,Math.min(x+14,pw-t.offsetWidth-4))+'px';t.style.top=(y+10)+'px';}
+function line(c,pts,X,Y,col,w,dash){c.strokeStyle=col;c.lineWidth=w;c.lineJoin='round';c.setLineDash(dash||[]);c.beginPath();pts.forEach(([x,y],k)=>k?c.lineTo(X(x),Y(y)):c.moveTo(X(x),Y(y)));c.stroke();c.setLineDash([]);}
+function dot(c,x,y,col){c.fillStyle=col;c.strokeStyle=css('--bg');c.lineWidth=2;c.beginPath();c.arc(x,y,5,0,7);c.fill();c.stroke();}
+const num=id=>parseFloat($(id).value);
+function hover(cv,box,pick,draw){const c=cv.getContext('2d'),snap=c.getImageData(0,0,cv.width,cv.height);
+  cv.onmousemove=e=>{const rc=cv.getBoundingClientRect(),mx=e.clientX-rc.left,my=e.clientY-rc.top;if(mx<box.l||mx>box.r){c.putImageData(snap,0,0);tip(cv);return;}
+    c.putImageData(snap,0,0);const h=draw(c,pick(mx,my),mx,my);tip(cv,h,mx,my);};
+  cv.onmouseleave=()=>{c.putImageData(snap,0,0);tip(cv);};}
+const rpm=w=>w*60/(2*Math.PI);
+const ok=x=>Number.isFinite(x),TAU=2*Math.PI;
+function rng(seed){let s=seed>>>0;return()=>{s=(s*1664525+1013904223)>>>0;return s/4294967296}}
+// ---- PID シミュレーション ----
+// pl:{K,T,L,T2}, c:{Kp,Ti,Td,N,form:'pid'|'pid_d'|'ipd',umax,umin,aw:'none'|'clamp'|'back',P:true}
+function pidSim(pl,c,o){const dt=o.dt||0.002,Tend=o.T,nD=Math.round((pl.L||0)/dt),buf=new Array(nD+1).fill(0);let x1=0,x2=0,I=0,D=0,yp=0,ep=0,rp=0;const r_=o.r||(t=>t>=(o.t0||0)?1:0),d_=o.d||(t=>0),R=rng(99),ns=o.noise||0;
+ const Ki=c.Ti>0?c.Kp/c.Ti:0,Kd=c.Kp*(c.Td||0),Tf=c.N>0&&Kd>0?Math.max(dt,(c.Td||0)/c.N):dt,log=[];let iae=0,umaxA=0,du=0,up=0,first=true;const every=Math.max(1,Math.round((o.logdt||0.01)/dt));
+ for(let k=0,t=0;t<=Tend;k++,t=k*dt){const y=pl.T2?x2:x1,ym=y+ns*Math.sqrt(-2*Math.log(R()+1e-12))*Math.cos(TAU*R()),r=r_(t),e=r-ym;
+  const pe=c.form==='ipd'?-ym:e,de=c.form==='pid'?e:-ym;let P=c.Kp*pe+(c.form==='ipd'?c.Kp*0:0);if(c.form==='ipd')P=c.Kp*(-ym);
+  D=Kd>0?(Tf*D+Kd*(de-ep))/(Tf+dt):0;let uc=P+I+D+(c.form==='ipd'?0:0);
+  const u=Math.max(c.umin??-1e9,Math.min(c.umax??1e9,uc)),sat=u!==uc;
+  if(Ki){if(c.aw==='clamp'){if(!sat||(uc>u&&e<0)||(uc<u&&e>0))I+=Ki*e*dt}else if(c.aw==='back'){I+=Ki*e*dt+(u-uc)*dt/Math.max(c.Ti*0.5,dt)}else I+=Ki*e*dt}
+  ep=de;buf.push(u+d_(t));const ud=buf.shift();x1+=(pl.K*ud-x1)*dt/pl.T;if(pl.T2)x2+=(x1-x2)*dt/pl.T2;
+  iae+=Math.abs(r-y)*dt;umaxA=Math.max(umaxA,Math.abs(u));if(k)du+=Math.abs(u-up);up=u;if(!ok(x1)||Math.abs(x1)>1e6)break;
+  if(k%every===0)log.push({t,r,y,u,P,I,D,e:r-y})}
+ return{log,iae,umax:umaxA,tv:du}}
+function info(log,r0,tS,tE){const seg=log.filter(q=>q.t>=tS&&q.t<=tE);let mx=-1e9,ts=tS;seg.forEach(q=>{mx=Math.max(mx,q.y);if(Math.abs(q.y-r0)>0.02*Math.abs(r0))ts=q.t});const last=seg[seg.length-1];return{os:Math.max(0,(mx-r0)/Math.abs(r0)*100),ts:ts-tS,settled:ts<tE-0.02*(tE-tS),ess:last?r0-last.y:NaN}}
+function plot(id,series,T,yl,yr,extra,xl){const cv=$(id),{c,w,h}=prep(cv),box={l:50,t:12,r:w-12,b:h-38};let lo=Infinity,hi=-Infinity;series.forEach(s=>s.d.forEach(p=>{if(ok(p[1])){lo=Math.min(lo,p[1]);hi=Math.max(hi,p[1])}}));
+ if(yr){lo=yr[0];hi=yr[1]}else{const m=(hi-lo)*0.08||0.5;lo-=m;hi+=m}const {X,Y}=frame(c,box,[series.t0||0,T],[lo,hi],xl||'時間 [s]',yl);c.save();c.beginPath();c.rect(box.l,box.t,box.r-box.l,box.b-box.t);c.clip();if(extra)extra(c,X,Y);
+ series.forEach(s=>line(c,s.d.map(p=>[p[0],Math.max(lo-1e3,Math.min(hi+1e3,p[1]))]),X,Y,s.col,s.w||2.5,s.dash));c.restore();
+ hover(cv,box,mx=>Math.max(0,Math.min(T,(mx-box.l)/(box.r-box.l)*T)),(cc,t)=>{let html=`<b>${t.toFixed(2)} s</b>`;series.forEach(s=>{if(!s.name)return;let best=s.d[0];for(const p of s.d){if(Math.abs(p[0]-t)<Math.abs(best[0]-t))best=p}if(!best)return;if(best[1]>=lo&&best[1]<=hi)dot(cc,X(best[0]),Y(best[1]),s.col);html+=`<br>${s.name} ${best[1].toFixed(3)}`});return html})}
+const C=n=>css(n),PL0={K:1,T:2,L:0.3};
+const ref=(c,X,Y,T,v)=>line(c,[[0,v],[T,v]],X,Y,C('--muted'),1,[4,4]);
+// 2章
+function aRun(){const Kp=num('aP');if(!ok(Kp)||Kp<0)return;const Ku=ultimate(1,2,0.3).Ku,list=[1,3,Kp,9].filter((v,i,a)=>a.indexOf(v)===i).sort((a,b)=>a-b),cols=['--acc3','--acc4','--acc2','--muted'],T=12;
+ const ser=list.map((k,i)=>{const R=pidSim(PL0,{Kp:k,Ti:0,Td:0,form:'pid'},{T});return{d:R.log.map(q=>[q.t,q.y]),col:k===Kp?C('--acc'):C(cols[i%4]),w:k===Kp?3:1.5,name:'Kp='+k}});
+ const R=pidSim(PL0,{Kp,Ti:0,Td:0,form:'pid'},{T}),I=info(R.log,1,0,T);$('aKpi').innerHTML=`<div><small>理論の定常偏差 1/(1＋K<sub>p</sub>)</small><b>${(1/(1+Kp)*100).toFixed(1)}%</b></div><div><small>最後の偏差（計算）</small><b>${(I.ess*100).toFixed(1)}%</b></div><div><small>行き過ぎ（最終値に対して）</small><b class="${Kp>5?'warn':''}">${(()=>{const fv=Kp/(1+Kp),mx=Math.max(...R.log.map(q=>q.y));return Math.max(0,(mx/fv-1)*100).toFixed(1)})()}%</b></div><div><small>判定</small><b class="${Kp>=Ku*0.6?'warn':''}">${Kp>=Ku?'不安定':Kp>Ku*0.45?'振動的':'安定'}</b><small>この対象の限界 K<sub>u</sub> ≈ ${Ku.toFixed(1)}</small></div>`;
+ plot('cA',ser,T,'出力',[-0.2,1.8],(c,X,Y)=>ref(c,X,Y,T,1));$('aLeg').innerHTML=ser.map(s=>`<span><i style="border-top:${s.w}px solid ${s.col}"></i>${s.name.replace('Kp','K<sub>p</sub> ')}</span>`).join('')}
+// 3章
+function iRun(){const Kp=num('iP'),Ti=num('iT');if(![Kp,Ti].every(ok)||Kp<=0||Ti<=0)return;const T=14,list=[[0,'P だけ'],[Ti*3,'T_i = '+(Ti*3).toFixed(1)],[Ti,'T_i = '+Ti+'（今）'],[Ti/3,'T_i = '+(Ti/3).toFixed(2)]],cols=[C('--muted'),C('--acc3'),C('--acc'),C('--acc2')];
+ const ser=list.map(([ti,n],i)=>({d:pidSim(PL0,{Kp,Ti:ti,Td:0,form:'pid'},{T}).log.map(q=>[q.t,q.y]),col:cols[i],w:i===2?3:1.6,dash:i===0?[6,4]:null,name:n}));const R=pidSim(PL0,{Kp,Ti,Td:0,form:'pid'},{T}),I=info(R.log,1,0,T);
+ $('iKpi').innerHTML=`<div><small>積分ゲイン K<sub>i</sub> = K<sub>p</sub>/T<sub>i</sub></small><b>${(Kp/Ti).toFixed(2)}</b></div><div><small>行き過ぎ</small><b class="${I.os>25?'warn':''}">${I.os.toFixed(1)}%</b></div><div><small>整定時間（2%）</small><b>${I.settled?I.ts.toFixed(2)+' s':'範囲外'}</b></div><div><small>最後の偏差</small><b>${(I.ess*100).toFixed(2)}%</b><small>P だけなら ${(1/(1+Kp)*100).toFixed(1)}%</small></div>`;
+ plot('cI',ser,T,'出力',[-0.2,1.8],(c,X,Y)=>ref(c,X,Y,T,1));$('iLeg').innerHTML=ser.map(s=>`<span><i style="border-top:${s.w}px ${s.dash?'dashed':'solid'} ${s.col}"></i>${s.name.replace('T_i','T<sub>i</sub>')}</span>`).join('')}
+// 4章
+function dRun(){const Td=num('dT'),ns=num('dN')/100,N=num('dF');if(![Td,ns,N].every(ok)||Td<0||N<=0)return;const T=10,c0={Kp:5,Ti:1.2,form:'pid_d'};const Rpi=pidSim(PL0,{...c0,Td:0},{T}),Rpid=pidSim(PL0,{...c0,Td,N:1e6},{T}),Rn0=pidSim(PL0,{...c0,Td,N:1e6},{T,noise:ns}),Rn1=pidSim(PL0,{...c0,Td,N},{T,noise:ns});
+ const a=info(Rpi.log,1,0,T),b=info(Rpid.log,1,0,T);const sd=R=>{const s=R.log.filter(q=>q.t>6).map(q=>q.u),m=s.reduce((x,y)=>x+y,0)/s.length;return Math.sqrt(s.reduce((x,y)=>x+(y-m)**2,0)/s.length)};
+ $('dKpi').innerHTML=`<div><small>行き過ぎ（PI → PID）</small><b>${a.os.toFixed(1)}% → ${b.os.toFixed(1)}%</b></div><div><small>整定時間（PI → PID）</small><b>${a.settled?a.ts.toFixed(2):'—'} → ${b.settled?b.ts.toFixed(2):'—'} s</b></div><div><small>操作量の揺れ（雑音、フィルターなし）</small><b class="${sd(Rn0)>0.2?'warn':''}">±${sd(Rn0).toFixed(3)}</b></div><div><small>同（フィルター N = ${N}）</small><b>±${sd(Rn1).toFixed(3)}</b></div>`;
+ plot('cD',[{d:Rpi.log.map(q=>[q.t,q.y]),col:C('--acc3'),w:2,dash:[6,4],name:'PI'},{d:Rpid.log.map(q=>[q.t,q.y]),col:C('--acc'),name:'PID'}],T,'出力',[-0.1,1.6],(c,X,Y)=>ref(c,X,Y,T,1));
+ const um=Math.max(3,...Rn1.log.map(q=>Math.abs(q.u)))*1.1;plot('cD2',[{d:Rn0.log.map(q=>[q.t,q.u]),col:C('--acc2'),w:1.2,name:'N=∞'},{d:Rn1.log.map(q=>[q.t,q.u]),col:C('--acc'),w:2,name:'N='+N}],T,'操作量',[-um*0.4,um])}
+// 5章
+function fRun(){const Kp=num('fP'),Ti=num('fI'),Td=num('fD');if(![Kp,Ti,Td].every(ok)||Kp<=0||Ti<=0||Td<0)return;const T=18,d=t=>t>=10?-0.5:0,forms=[['pid','PID',C('--acc2')],['pid_d','PI-D',C('--acc')],['ipd','I-PD',C('--acc3')]];
+ const R=forms.map(([f])=>pidSim(PL0,{Kp,Ti,Td,N:10,form:f},{T,d,logdt:0.005}));const I=R.map(r=>info(r.log,1,0,9.9)),um=R.map(r=>Math.max(...r.log.map(q=>Math.abs(q.u))));
+ $('fKpi').innerHTML=forms.map(([f,n],i)=>`<div><small>${n}：行き過ぎ／操作量の最大</small><b>${I[i].os.toFixed(1)}% ／ ${um[i].toFixed(1)}</b></div>`).join('');
+ plot('cF',R.map((r,i)=>({d:r.log.map(q=>[q.t,q.y]),col:forms[i][2],w:2.2,name:forms[i][1]})),T,'出力',[-0.1,1.6],(c,X,Y)=>{ref(c,X,Y,T,1);line(c,[[10,-1],[10,3]],X,Y,C('--muted'),1,[3,3])});
+ const mx=Math.max(...um)*1.1;plot('cF2',R.map((r,i)=>({d:r.log.filter(q=>q.t<=2).map(q=>[q.t,q.u]),col:forms[i][2],w:2,name:forms[i][1]})),2,'操作量',[-0.5,Math.min(mx,60)])}
+// 6章
+function ultimate(K,T,L){let lo=1e-4,hi=Math.PI/Math.max(L,1e-6)*0.999;for(let i=0;i<80;i++){const w=(lo+hi)/2,ph=Math.atan(w*T)+w*L;ph<Math.PI?lo=w:hi=w}const w=(lo+hi)/2;return{Ku:Math.sqrt(1+(w*T)**2)/K,Pu:TAU/w}}
+function tunings(K,T,L){const u=ultimate(K,T,L),lam=L;return[['ZN ステップ応答法',1.2*T/(K*L),2*L,0.5*L],['ZN 限界感度法',0.6*u.Ku,0.5*u.Pu,0.125*u.Pu],['CHR（行き過ぎ 0%）',0.6*T/(K*L),T,0.5*L],['SIMC（PI、λ = L）',T/(K*(lam+L)),Math.min(T,4*(lam+L)),0]]}
+function zRun(){const K=num('zK'),T=num('zT'),L=num('zL');if(![K,T,L].every(ok)||K<=0||T<=0||L<=0)return;const u=ultimate(K,T,L),tn=tunings(K,T,L),Tend=Math.max(10,(T+L)*8),cols=[C('--acc2'),C('--acc4'),C('--acc3'),C('--acc')];
+ const R=tn.map(([n,kp,ti,td])=>pidSim({K,T,L},{Kp:kp,Ti:ti,Td:td,N:10,form:'pid_d'},{T:Tend,d:t=>t>=Tend/2?-0.5:0,dt:Math.min(0.002,L/20,T/200)}));
+ $('zKpi').innerHTML=`<div><small>L/τ（制御の難しさ）</small><b>${(L/T).toFixed(2)}</b></div><div><small>限界ゲイン K<sub>u</sub>（計算）</small><b>${u.Ku.toFixed(2)}</b></div><div><small>限界周期 P<sub>u</sub></small><b>${u.Pu.toFixed(2)} s</b></div>`;
+ $('zTbl').innerHTML='<tr><th>方法</th><th>K<sub>p</sub></th><th>T<sub>i</sub> [s]</th><th>T<sub>d</sub> [s]</th><th>行き過ぎ</th><th>整定時間（2%）</th><th>IAE（偏差の面積）</th></tr>'+tn.map(([n,kp,ti,td],i)=>{const I=info(R[i].log,1,0,Tend/2-0.01);return`<tr><td style="color:${cols[i]}"><b>${n}</b></td><td>${kp.toFixed(2)}</td><td>${ti.toFixed(2)}</td><td>${td.toFixed(3)}</td><td>${I.os.toFixed(1)}%</td><td>${I.settled?I.ts.toFixed(2)+' s':'範囲外'}</td><td>${R[i].iae.toFixed(2)}</td></tr>`}).join('');
+ plot('cZ',R.map((r,i)=>({d:r.log.map(q=>[q.t,q.y]),col:cols[i],w:2.2,name:tn[i][0]})),Tend,'出力',[-0.1,1.7],(c,X,Y)=>{ref(c,X,Y,Tend,1);line(c,[[Tend/2,-1],[Tend/2,3]],X,Y,C('--muted'),1,[3,3])})}
+// 7章
+function wRun(){const U=num('wU'),r=num('wR');if(![U,r].every(ok)||U<=0)return;const T=16,c0={Kp:2,Ti:1.5,Td:0,form:'pid'},rf=t=>t>=1?r:0;
+ const R=[pidSim(PL0,{...c0},{T,r:rf}),pidSim(PL0,{...c0,umax:U,umin:-U,aw:'none'},{T,r:rf}),pidSim(PL0,{...c0,umax:U,umin:-U,aw:'clamp'},{T,r:rf}),pidSim(PL0,{...c0,umax:U,umin:-U,aw:'back'},{T,r:rf})],nm=['上限なし','対策なし','積分の停止','バックカリキュレーション'],cols=[C('--muted'),C('--acc2'),C('--acc'),C('--acc3')];
+ const I=R.map(x=>info(x.log,r,1,T));$('wKpi').innerHTML=nm.map((n,i)=>`<div><small>${n}</small><b class="${i===1&&I[i].os>30?'warn':''}">行き過ぎ ${I[i].os.toFixed(0)}%</b><small>整定 ${I[i].settled?I[i].ts.toFixed(1)+' s':'範囲外'}</small></div>`).join('');
+ plot('cW',R.map((x,i)=>({d:x.log.map(q=>[q.t,q.y]),col:cols[i],w:i?2.4:1.8,dash:i?null:[6,4],name:nm[i]})),T,'出力',[-0.1,Math.max(1.8,r*1.9)],(c,X,Y)=>ref(c,X,Y,T,r));
+ plot('cW2',R.slice(1).map((x,i)=>({d:x.log.map(q=>[q.t,q.I]),col:cols[i+1],w:2,name:nm[i+1]})),T,'積分の値',null,(c,X,Y)=>ref(c,X,Y,T,r/1))}
+// 10章
+const PLS=[{K:1,T:8,L:0.3,g:[4,6,0.1]},{K:1,T:0.5,L:0.02,T2:0.05,g:[2,0.5,0.02]},{K:1,T:30,L:6,g:[2,30,0]},{K:1,T:0.15,L:0.25,g:[0.3,0.2,0]}];
+function sRun(){const pl=PLS[+$('sPl').value],Kp=num('sP'),Ti=num('sI'),Td=num('sD'),N=num('sN'),U=num('sU'),Di=num('sDi'),ns=num('sNs')/100;if(![Kp,Ti,Td,N,U,Di,ns].every(ok))return;
+ const Teff=pl.T+(pl.T2||0)+pl.L,Tend=Math.max(4,Teff*7),td=1+Tend*0.55,c={Kp,Ti:Math.max(0,Ti),Td:Math.max(0,Td),N:N>0?N:1e6,form:$('sFm').value,umax:U,umin:-U,aw:$('sAW').value};
+ const R=pidSim(pl,c,{T:Tend,t0:1,d:t=>t>=td?Di:0,noise:ns,dt:Math.min(0.002,Teff/2000),logdt:Tend/1500});const I=info(R.log,1,1,td-0.001),dis=R.log.filter(q=>q.t>=td),dmax=Math.max(...dis.map(q=>Math.abs(q.r-q.y)));
+ const unstable=!ok(R.log[R.log.length-1].y)||Math.abs(R.log[R.log.length-1].y)>10||R.log[R.log.length-1].t<Tend*0.99;
+ $('sKpi').innerHTML=`<div><small>行き過ぎ</small><b class="${I.os>20?'warn':''}">${unstable?'—':I.os.toFixed(1)+'%'}</b></div><div><small>整定時間（2%）</small><b>${unstable?'不安定':I.settled?I.ts.toFixed(2)+' s':'範囲外'}</b></div><div><small>外乱での最大のずれ</small><b>${unstable?'—':dmax.toFixed(3)}</b></div><div><small>IAE／操作量の最大</small><b>${R.iae.toFixed(2)} ／ ${R.umax.toFixed(2)}</b><small>${R.umax>=U*0.999?'上限に達した':''}</small></div>`;
+ plot('cS',[{d:R.log.map(q=>[q.t,q.r]),col:C('--muted'),w:1.5,dash:[5,4],name:'目標'},{d:R.log.map(q=>[q.t,q.y]),col:C('--acc'),name:'出力'}],Tend,'出力',[-0.3,unstable?3:Math.max(1.6,Math.min(3,Math.max(...R.log.map(q=>q.y))+0.1))],(c,X,Y)=>line(c,[[td,-10],[td,10]],X,Y,C('--acc2'),1,[3,3]));
+ const um=U*1.15;plot('cS2',[{d:R.log.map(q=>[q.t,q.P]),col:C('--acc'),w:1.6,name:'P'},{d:R.log.map(q=>[q.t,q.I]),col:C('--acc2'),w:1.6,name:'I'},{d:R.log.map(q=>[q.t,q.D]),col:C('--acc3'),w:1.6,name:'D'},{d:R.log.map(q=>[q.t,q.u]),col:C('--fg'),w:2.4,name:'操作量'}],Tend,'操作量',[-um,um],(c,X,Y)=>{line(c,[[0,U],[Tend,U]],X,Y,C('--acc2'),1,[4,4]);line(c,[[0,-U],[Tend,-U]],X,Y,C('--acc2'),1,[4,4])})}
+function setS(kp,ti,td,msg){$('sP').value=+kp.toFixed(3);$('sI').value=+ti.toFixed(3);$('sD').value=+td.toFixed(4);$('sMsg').textContent=msg;sRun()}
+const plFOPDT=()=>{const p=PLS[+$('sPl').value];return{K:p.K,T:p.T,L:p.L+(p.T2||0)}};
+$('bZN').onclick=()=>{const p=plFOPDT(),t=tunings(p.K,p.T,p.L)[0];setS(t[1],t[2],t[3],'ZN ステップ応答法（2 次の対象は、小さい時定数をむだ時間に足して近似）')};
+$('bCHR').onclick=()=>{const p=plFOPDT(),t=tunings(p.K,p.T,p.L)[2];setS(t[1],t[2],t[3],'CHR（行き過ぎ 0%）')};
+$('bSIMC').onclick=()=>{const p=plFOPDT(),t=tunings(p.K,p.T,p.L)[3];setS(t[1],t[2],0,'SIMC の PI（λ = L）')};
+$('sPl').onchange=()=>{const g=PLS[+$('sPl').value].g;setS(g[0],g[1],g[2],'この対象の初期値')};
+
+let tmr=null;const later=f=>{clearTimeout(tmr);tmr=setTimeout(f,150)};
+function all(){aRun();iRun();dRun();fRun();zRun();wRun();sRun();}
+document.querySelectorAll('input,select').forEach(e=>e.addEventListener('input',()=>{if(e.id.startsWith('s')&&e.id!=='sPl')$('sMsg').textContent='';later(all)}));
+addEventListener('resize',()=>later(all));dark.addEventListener('change',all);
+all();
+</script>
+</body>
+</html>

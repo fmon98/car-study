@@ -153,7 +153,7 @@ const ccM={name:'① クルーズコントロールと坂道',live:true,st:{mode
  grade(x){const u=((x%1200)+1200)%1200;return u>=300&&u<600?this.st.g:u>=900?-this.st.g:0},
  hgt(x){const g=this.st.g/100,n=Math.floor(x/1200),u=x-n*1200;let h=0;if(u>300)h+=g*Math.min(300,u-300);if(u>900)h-=g*(u-900);return h},
  F0(){return 0.5*1.2*0.65*this.vr*this.vr+0.01*this.st.m*GV},
- reset(){Object.assign(this.st,{t:0,s:0,v:this.vr,F:this.F0(),I:0,hist:[],emax:0})},
+ reset(){Object.assign(this.st,{t:0,s:0,v:this.vr,F:this.F0(),I:0,hist:[],hk:0,emax:0})},
  step(dt){const s=this.st,th=Math.atan(this.grade(s.s)/100),e=(this.vr-s.v)*3.6;let Fc=this.F0();
   if(s.mode!=='off'){Fc+=400*e+(s.mode==='pi'?s.I:0)}const sat=Fc>5000||Fc<-6000;Fc=Math.max(-6000,Math.min(5000,Fc));if(s.mode==='pi'&&!(sat&&Math.sign(e)===Math.sign(Fc-this.F0())))s.I+=60*e*dt;
   s.F+=(Fc-s.F)*dt/0.3;s.Fg=s.m*GV*Math.sin(th);const a=(s.F-0.5*1.2*0.65*s.v*s.v-0.01*s.m*GV-s.Fg)/s.m;s.v=Math.max(1,s.v+a*dt);s.s+=s.v*dt;s.t+=dt;if(s.t>5)s.emax=Math.max(s.emax,Math.abs(e));
@@ -183,7 +183,7 @@ const ccM={name:'① クルーズコントロールと坂道',live:true,st:{mode
 const LKM={off:'なし（ハンドル固定）',p:'位置だけ見る（P）',pd:'位置と動きを見る（PD）'};
 const lkM={name:'② 横風の中でまっすぐ走る',live:true,st:{mode:'pd',w:1},cam:{yaw:PI/2,pitch:0.45,dist:300},target:[50,0,0],
  V:100/3.6,L:2.7,
- reset(){Object.assign(this.st,{t:0,s:0,z:0,psi:0,d:0,hist:[],out:false,tout:0,zmax:0})},
+ reset(){Object.assign(this.st,{t:0,s:0,z:0,psi:0,d:0,hist:[],hk:0,out:false,tout:0,zmax:0})},
  wind(){const s=this.st,ph=s.t%10;return ph>=3&&ph<7?s.w:0},
  step(dt){const s=this.st,vw=this.wind(),zd=this.V*s.psi+vw;let dc=0;if(s.mode==='p')dc=-0.012*s.z;else if(s.mode==='pd')dc=-0.012*s.z-0.009*zd;dc=Math.max(-0.05,Math.min(0.05,dc));
   s.d+=(dc-s.d)*dt/0.15;s.psi+=this.V/this.L*s.d*dt;s.z+=zd*dt;s.s+=this.V*dt;s.t+=dt;s.vw=vw;if(s.t>2)s.zmax=Math.max(s.zmax,Math.abs(s.z));
@@ -209,7 +209,7 @@ const lkM={name:'② 横風の中でまっすぐ走る',live:true,st:{mode:'pd',
 
 // ================= モデル3：オン・オフ制御の暖房 =================
 const ooM={name:'③ オン・オフ制御で部屋を暖める',live:true,st:{T:25,H:1,D:20},cam:{yaw:-0.6,pitch:0.35,dist:160},target:[0,14,0],
- reset(){Object.assign(this.st,{t:0,Tr:18,on:false,buf:[],n:0,hist:[]})},
+ reset(){Object.assign(this.st,{t:0,Tr:18,on:false,buf:[],n:0,hist:[],hk:0})},
  sens(){const s=this.st,k=Math.round(s.D/0.5);return s.buf.length?s.buf[Math.max(0,s.buf.length-1-k)]:s.Tr},
  step(dt){const s=this.st;s.buf.push(s.Tr);if(s.buf.length>400)s.buf.shift();const Ts=this.sens();if(!s.on&&Ts<s.T-s.H/2){s.on=true;s.n++}else if(s.on&&Ts>s.T+s.H/2)s.on=false;
   s.Tr+=dt*((10-s.Tr)/600+(s.on?30/600:0));s.t+=dt;if(!s.hk||s.t>=s.hk){s.hist.push({t:s.t/60,T:s.Tr,S:Ts,on:s.on?1:0});s.hk=s.t+5;if(s.hist.length>500)s.hist.shift()}},

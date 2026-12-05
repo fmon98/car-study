@@ -149,7 +149,7 @@ const SPR=[160,168,182],DMP=[232,128,48],MASS=[66,128,214];
 // 1 単位 = 5 mm（変位を拡大表示）
 const smM={name:'① ばね・質量・ダンパー',live:true,st:{mode:'free',z:0.1,f:1.0},cam:{yaw:0.5,pitch:0.25,dist:95},target:[0,18,0],
  fn:1.0,
- reset(){Object.assign(this.st,{t:0,x:this.st.mode==='free'?60:0,v:0,hist:[]})},
+ reset(){Object.assign(this.st,{t:0,x:this.st.mode==='free'?60:0,v:0,hist:[],hk:0})},
  step(dt){const s=this.st,w=TAU*this.fn,F=s.mode==="force"?8*w*w*Math.sin(TAU*s.f*s.t):0,a=F-2*s.z*w*s.v-w*w*s.x;s.v+=a*dt;s.x+=s.v*dt;s.t+=dt;
   if(!s.hk||s.t>=s.hk){s.hist.push({t:s.t,x:s.x,F:F/(w*w)});s.hk=s.t+0.03;if(s.hist.length>400)s.hist.shift()}},
  build(){const me=this,P=[],Y0=22;
@@ -175,7 +175,7 @@ const smM={name:'① ばね・質量・ダンパー',live:true,st:{mode:'free',z
 // ================= モデル2：共振（固有振動数の違う 3 つの系） =================
 const BA=1.2,FN=[0.8,1.6,2.4],RCOL=[[66,128,214],[70,190,110],[150,110,200]];
 const reM={name:'② 共振：揺れる台と 3 つの振り子',live:true,st:{f:1.6},cam:{yaw:0.35,pitch:0.2,dist:120},target:[0,18,0],
- reset(){Object.assign(this.st,{t:0,x:[0,0,0],v:[0,0,0],amp:[0,0,0],hist:[]})},
+ reset(){Object.assign(this.st,{t:0,x:[0,0,0],v:[0,0,0],amp:[0,0,0],hist:[],hk:0})},
  step(dt){const s=this.st,A=BA,yb=A*Math.sin(TAU*s.f*s.t),vb=A*TAU*s.f*Math.cos(TAU*s.f*s.t);s.yb=yb;
   for(let i=0;i<3;i++){const w=TAU*FN[i],z=0.04,a=-w*w*(s.x[i]-yb)-2*z*w*(s.v[i]-vb);s.v[i]+=a*dt;s.x[i]+=s.v[i]*dt;s.amp[i]=Math.max(Math.abs(s.x[i]),s.amp[i]*(1-dt*0.4))}
   s.t+=dt;if(!s.hk||s.t>=s.hk){s.hist.push({t:s.t,b:yb,a:s.x[0],c:s.x[1],d:s.x[2]});s.hk=s.t+0.03;if(s.hist.length>400)s.hist.shift()}},
@@ -201,7 +201,7 @@ const reM={name:'② 共振：揺れる台と 3 つの振り子',live:true,st:{f
 const DMPC={soft:[1000,'柔らかい'],mid:[2000,'ふつう'],hard:[4500,'固い']};
 const qcM={name:'③ クォーターカー（2 自由度）',live:true,st:{f:1.2,d:'mid'},cam:{yaw:0.45,pitch:0.2,dist:115},target:[0,20,0],
  P:{ms:400,mu:40,ks:25000,kt:250000},
- reset(){Object.assign(this.st,{t:0,xs:0,vs:0,xu:0,vu:0,ph:0,hist:[],as:0,au:0,at:0})},
+ reset(){Object.assign(this.st,{t:0,xs:0,vs:0,xu:0,vu:0,ph:0,hist:[],hk:0,as:0,au:0,at:0})},
  step(dt){const s=this.st,p=this.P,cs=DMPC[s.d][0],A=0.01;s.ph+=TAU*s.f*dt;const xr=A*Math.sin(s.ph);s.xr=xr;
   const Fs=p.ks*(s.xs-s.xu)+cs*(s.vs-s.vu),Ft=p.kt*(s.xu-xr);s.vs+=-Fs/p.ms*dt;s.vu+=(Fs-Ft)/p.mu*dt;s.xs+=s.vs*dt;s.xu+=s.vu*dt;s.t+=dt;
   const k=dt*0.5;s.as=Math.max(Math.abs(s.xs)/A,s.as*(1-k));s.au=Math.max(Math.abs(s.xu)/A,s.au*(1-k));s.at=Math.max(Math.abs(s.xu-xr)/A,s.at*(1-k));
