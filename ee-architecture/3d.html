@@ -1,0 +1,321 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>EEアーキテクチャ3D構造</title>
+<style>
+:root{--bg:#fbfaf7;--fg:#1f2328;--muted:#5b6470;--line:#d9d5cc;--acc:#1f5fa8;--acc2:#b8561d;--box:#f1eee7;--eq:#eef3fa;--cv:#e9edf2}
+@media (prefers-color-scheme:dark){:root{--bg:#17191c;--fg:#e6e6e3;--muted:#a3a9b1;--line:#3a3d42;--acc:#79aef0;--acc2:#f0a06b;--box:#212328;--eq:#1d2633;--cv:#101418}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:15px/1.7 "Yu Gothic UI","Meiryo",sans-serif}
+.wrap{max-width:1100px;margin:0 auto;padding:16px 16px 60px}
+h1{font-size:1.6em;margin:.2em 0}
+a{color:var(--acc)}
+.tabs{display:flex;flex-wrap:wrap;gap:6px;margin:12px 0}
+.tabs button,.ctl button{font:inherit;padding:6px 14px;border:1px solid var(--line);border-radius:6px;background:var(--box);color:var(--fg);cursor:pointer}
+.tabs button.on,.ctl button.on{background:var(--acc);color:#fff;border-color:var(--acc)}
+#cv{width:100%;height:62vh;min-height:360px;display:block;border-radius:10px;background:var(--cv);touch-action:none;cursor:grab}
+.bar{display:flex;flex-wrap:wrap;gap:14px;align-items:center;margin:10px 0;font-size:.92em;color:var(--muted)}
+.ctl{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;margin:8px 0}
+.ctl input[type=range]{width:220px}
+.row{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;width:100%}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+@media (max-width:800px){.grid{grid-template-columns:1fr}}
+.panel{background:var(--box);border:1px solid var(--line);border-radius:8px;padding:10px 16px}
+.panel h3{margin:.3em 0;color:var(--acc);font-size:1.05em}
+.eq{background:var(--eq);border-left:4px solid var(--acc);padding:6px 12px;margin:8px 0;font-family:"Cambria Math","Cambria","Times New Roman",serif;font-size:1.06em;overflow-x:auto;white-space:nowrap}
+table{border-collapse:collapse;width:100%;font-size:.92em}
+th,td{border:1px solid var(--line);padding:4px 8px;text-align:left}
+.warn{color:#d0402c;font-weight:bold}
+.lg span{display:inline-block;width:12px;height:12px;border-radius:2px;margin:0 4px 0 10px;vertical-align:-1px}
+</style>
+</head>
+<body>
+<div class="wrap">
+<h1>E/Eアーキテクチャ3D構造</h1>
+<div class="bar">ドラッグで回転／ホイールで拡大縮小（外部ライブラリなし・オフラインで動作）　<a href="note.html">← 学習ノートへ</a>　<a href="../driveline/3d.html">← ドライブライン3D構造へ</a></div>
+<div class="tabs" id="tabs"></div>
+<canvas id="cv"></canvas>
+<div class="bar">
+<button id="play" style="font:inherit;padding:4px 12px">一時停止</button>
+<label>動きの速さ <input id="spd" type="range" min="0.1" max="3" step="0.1" value="1"></label>
+<span class="lg">色：<span style="background:rgb(232,128,48)"></span>パワートレイン<span style="background:rgb(70,190,110)"></span>シャシー<span style="background:rgb(66,128,214)"></span>ボディ<span style="background:rgb(150,110,200)"></span>ADAS・基幹線<span style="background:rgb(80,170,230)"></span>情報系<span style="background:rgb(250,212,70)"></span>ゲートウェイ・受信済み</span>
+</div>
+<div class="ctl" id="ctl"></div>
+<div class="grid">
+<div class="panel" id="desc"></div>
+<div class="panel" id="info"></div>
+</div>
+<div class="panel" id="parts" style="margin-top:16px"></div>
+</div>
+<script>
+// ---------- 数学 ----------
+const PI=Math.PI,cos=Math.cos,sin=Math.sin;
+const I3=[[1,0,0],[0,1,0],[0,0,1]];
+function mm(A,B){const C=[[0,0,0],[0,0,0],[0,0,0]];for(let i=0;i<3;i++)for(let j=0;j<3;j++)for(let k=0;k<3;k++)C[i][j]+=A[i][k]*B[k][j];return C}
+function mv(A,v){return[A[0][0]*v[0]+A[0][1]*v[1]+A[0][2]*v[2],A[1][0]*v[0]+A[1][1]*v[1]+A[1][2]*v[2],A[2][0]*v[0]+A[2][1]*v[1]+A[2][2]*v[2]]}
+function Rx(a){const c=cos(a),s=sin(a);return[[1,0,0],[0,c,-s],[0,s,c]]}
+function Ry(a){const c=cos(a),s=sin(a);return[[c,0,s],[0,1,0],[-s,0,c]]}
+function Rz(a){const c=cos(a),s=sin(a);return[[c,-s,0],[s,c,0],[0,0,1]]}
+const Q1=[[0,1,0],[0,0,1],[1,0,0]];
+const O=[0,0,0],G=9.81,DEG=PI/180;
+const add=(a,b)=>[a[0]+b[0],a[1]+b[1],a[2]+b[2]],sub=(a,b)=>[a[0]-b[0],a[1]-b[1],a[2]-b[2]],scl=(a,k)=>[a[0]*k,a[1]*k,a[2]*k],nrm=a=>Math.hypot(a[0],a[1],a[2]);
+// ---------- 色 ----------
+const ORANGE=[232,128,48],BLUE=[66,128,214],STEEL=[160,168,182],DARK=[85,88,96],MARK=[250,212,70],GREEN=[70,190,110],TIRE=[60,60,66],PURPLE=[150,110,200],REDC=[220,60,50],CYAN=[80,170,230],COPPER=[200,120,70],SBLUE=[60,110,220];
+const PH=[[220,60,50],[70,170,90],[60,110,220]];  // U V W
+const lerpC=(a,b,t)=>{t=Math.max(0,Math.min(1,t));return a.map((x,i)=>x+(b[i]-x)*t)};
+// ---------- 形状生成 ----------
+function lathe(prof,n,c,stripes){const F=[];for(let i=0;i<n;i++){const a0=2*PI*i/n,a1=2*PI*(i+1)/n,d=(stripes&&Math.floor(i*stripes/n)%2)?0.72:1;
+ for(let j=0;j<prof.length-1;j++){const[r0,z0]=prof[j],[r1,z1]=prof[j+1];
+  F.push({v:[[r0*cos(a0),r0*sin(a0),z0],[r0*cos(a1),r0*sin(a1),z0],[r1*cos(a1),r1*sin(a1),z1],[r1*cos(a0),r1*sin(a0),z1]],c,d})}}return F}
+const cyl=(r,z0,z1,n,c,st)=>lathe([[0,z0],[r,z0],[r,z1],[0,z1]],n,c,st);
+const tube=(ri,ro,z0,z1,n,c,st)=>lathe([[ri,z0],[ro,z0],[ro,z1],[ri,z1],[ri,z0]],n,c,st);
+function tr(F,t){return F.map(f=>({...f,v:f.v.map(p=>[p[0]+t[0],p[1]+t[1],p[2]+t[2]])}))}
+function xf(F,R,T){return F.map(f=>({...f,v:f.v.map(p=>{const q=mv(R,p);return[q[0]+T[0],q[1]+T[1],q[2]+T[2]]})}))}
+function box(x0,x1,y0,y1,z0,z1,c){const p=(i,j,k)=>[[x0,x1][i],[y0,y1][j],[z0,z1][k]];
+ return[[p(0,0,0),p(1,0,0),p(1,1,0),p(0,1,0)],[p(0,0,1),p(1,0,1),p(1,1,1),p(0,1,1)],[p(0,0,0),p(1,0,0),p(1,0,1),p(0,0,1)],[p(0,1,0),p(1,1,0),p(1,1,1),p(0,1,1)],[p(0,0,0),p(0,1,0),p(0,1,1),p(0,0,1)],[p(1,0,0),p(1,1,0),p(1,1,1),p(1,0,1)]].map(v=>({v,c}))}
+function orientY(u){const ax=[u[2],0,-u[0]],s=Math.hypot(...ax),c=u[1];if(s<1e-6)return c<0?Rx(PI):I3;
+ const k=ax.map(x=>x/s),a=Math.atan2(s,c),C=cos(a),S=sin(a),V=1-C;
+ return[[C+k[0]*k[0]*V,k[0]*k[1]*V-k[2]*S,k[0]*k[2]*V+k[1]*S],[k[1]*k[0]*V+k[2]*S,C+k[1]*k[1]*V,k[1]*k[2]*V-k[0]*S],[k[2]*k[0]*V-k[1]*S,k[2]*k[1]*V+k[0]*S,C+k[2]*k[2]*V]]}
+function rod(P,Q,r,c,n){const d=sub(Q,P),len=nrm(d);if(len<0.05)return[];return xf(xf(cyl(r,0,len,n||8,c),Q1,O),orientY(scl(d,1/len)),P)}
+function arrow(P,d,w){const len=nrm(d);if(len<0.5)return[];const hd=Math.min(len*0.45,w*3.2),M=orientY(scl(d,1/len));
+ return xf(xf(cyl(w/2,0,len-hd,8),Q1,O).concat(xf(lathe([[0,len-hd],[w*1.6,len-hd],[0,len]],10),Q1,O)),M,P)}
+function tireMesh(r,w){const h=w/2;return lathe([[r*0.6,-h*0.8],[r*0.63,-h],[r*0.9,-h],[r*0.98,-h*0.85],[r,-h*0.55],[r,h*0.55],[r*0.98,h*0.85],[r*0.9,h],[r*0.63,h],[r*0.6,h*0.8]],36,TIRE,18)}
+function wheelMesh(r,w){const h=w/2;return tireMesh(r,w).concat(lathe([[0,-h*0.75],[r*0.6,-h*0.75],[r*0.6,h*0.75],[0,h*0.75]],18,STEEL,5),box(r*0.3,r*0.55,-r*0.06,r*0.06,h*0.75,h*0.8,MARK))}
+// エネルギーの流れ（折れ線に沿って動く粒）
+function flow(path,ph,n,sz,c){const seg=[],F=[];let L=0;for(let i=0;i<path.length-1;i++){const l=nrm(sub(path[i+1],path[i]));seg.push(l);L+=l}
+ for(let k=0;k<n;k++){let s=((ph+k/n)%1+1)%1*L,i=0;while(i<seg.length-1&&s>seg[i]){s-=seg[i];i++}const p=add(path[i],scl(sub(path[i+1],path[i]),s/seg[i]));F.push(...box(p[0]-sz,p[0]+sz,p[1]-sz,p[1]+sz,p[2]-sz,p[2]+sz,c))}return F}
+
+// ---------- 描画エンジン（ペインタ法：トランスミッション3D構造と共通） ----------
+const cv=document.getElementById('cv'),ctx=cv.getContext('2d');
+const cam={yaw:0.5,pitch:0.4,dist:100};let RC=I3,W=0,H=0,FL=1,cur=null;
+const LT=(()=>{const v=[-0.4,0.6,0.7],n=Math.hypot(...v);return v.map(x=>x/n)})();
+function project(p){const q=mv(RC,[p[0]-cur.target[0],p[1]-cur.target[1],p[2]-cur.target[2]]);const d=cam.dist-q[2];return d<5?null:[W/2+FL*q[0]/d,H/2-FL*q[1]/d]}
+function render(){
+ const dpr=window.devicePixelRatio||1,cw=cv.clientWidth,ch=cv.clientHeight;
+ if(cv.width!==Math.round(cw*dpr)||cv.height!==Math.round(ch*dpr)){cv.width=Math.round(cw*dpr);cv.height=Math.round(ch*dpr)}
+ ctx.setTransform(dpr,0,0,dpr,0,0);W=cw;H=ch;FL=Math.min(W,H)*1.25;ctx.clearRect(0,0,W,H);
+ RC=mm(Rx(cam.pitch),Ry(cam.yaw));const tg=cur.target,list=[];
+ for(const pt of cur.parts){if(pt.hide)continue;
+  let R=I3,T=O,faces=pt.mesh;if(pt.dyn)faces=pt.dyn();else if(pt.M){const M=pt.M();R=M.R;T=M.T}
+  const RR=mm(RC,R),TT=mv(RC,[T[0]-tg[0],T[1]-tg[1],T[2]-tg[2]]),al=pt.alpha||1;
+  for(const f of faces){const n=f.v.length,q=new Array(n);let z=0,bad=false;
+   for(let i=0;i<n;i++){const p=f.v[i],a=mv(RR,p);a[0]+=TT[0];a[1]+=TT[1];a[2]=cam.dist-(a[2]+TT[2]);if(a[2]<5){bad=true;break}q[i]=a;z+=a[2]}
+   if(bad)continue;
+   let nx=0,ny=0,nz=0;for(let i=0;i<n;i++){const a=q[i],b=q[(i+1)%n];nx+=(a[1]-b[1])*(-a[2]-b[2]);ny+=(-a[2]+b[2])*(a[0]+b[0]);nz+=(a[0]-b[0])*(a[1]+b[1])}
+   const ln=Math.hypot(nx,ny,nz);if(ln<1e-9)continue;
+   const k=(0.3+0.7*Math.abs((nx*LT[0]+ny*LT[1]+nz*LT[2])/ln))*(f.d||1),c=f.c||pt.col;
+   list.push({p:q.map(a=>[W/2+FL*a[0]/a[2],H/2-FL*a[1]/a[2]]),z:z/n,s:`rgb(${c[0]*k|0},${c[1]*k|0},${c[2]*k|0})`,al,L:pt.bg||0})}}
+ list.sort((a,b)=>a.L!==b.L?b.L-a.L:b.z-a.z);ctx.lineJoin='round';ctx.lineWidth=0.6;
+ for(const f of list){ctx.beginPath();ctx.moveTo(f.p[0][0],f.p[0][1]);for(let i=1;i<f.p.length;i++)ctx.lineTo(f.p[i][0],f.p[i][1]);ctx.closePath();
+  ctx.globalAlpha=f.al;ctx.fillStyle=f.s;ctx.fill();if(f.al===1){ctx.strokeStyle=f.s;ctx.stroke()}}
+ ctx.globalAlpha=1;ctx.font='13px "Yu Gothic UI",sans-serif';
+ for(const lb of (cur.labels?cur.labels():[])){const s=project(lb.p);if(!s)continue;const w=ctx.measureText(lb.t).width+10;
+  ctx.fillStyle=lb.warn?'rgba(200,50,40,.85)':'rgba(20,24,30,.72)';ctx.fillRect(s[0]-w/2,s[1]-11,w,20);ctx.fillStyle='#fff';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(lb.t,s[0],s[1])}
+ if(cur.hud)cur.hud(ctx,W,H);
+}
+let drag=null;cv.addEventListener('pointerdown',e=>{drag=[e.clientX,e.clientY];cv.setPointerCapture(e.pointerId);cv.style.cursor='grabbing'});
+cv.addEventListener('pointermove',e=>{if(!drag)return;cam.yaw+=(e.clientX-drag[0])*0.008;cam.pitch=Math.max(-1.5,Math.min(1.5,cam.pitch+(e.clientY-drag[1])*0.008));drag=[e.clientX,e.clientY]});
+cv.addEventListener('pointerup',()=>{drag=null;cv.style.cursor='grab'});
+cv.addEventListener('wheel',e=>{e.preventDefault();cam.dist=Math.max(30,Math.min(2000,cam.dist*(e.deltaY>0?1.1:1/1.1)))},{passive:false});
+const f1=x=>x.toFixed(1),f2=x=>x.toFixed(2),f0=x=>x.toFixed(0),$=id=>document.getElementById(id);
+function hudBox(c,x,y,w,h){c.fillStyle='rgba(20,24,30,.8)';c.fillRect(x,y,w,h);c.font='12px "Yu Gothic UI",sans-serif';c.textBaseline='middle'}
+function hudBar(c,x,y,w,label,val,min,max,col,txt){c.fillStyle='rgba(255,255,255,.8)';c.textAlign='left';c.fillText(label,x,y);
+ const bx=x+96,bw=w-160,z=bx+bw*(-min)/(max-min);c.fillStyle='rgba(255,255,255,.15)';c.fillRect(bx,y-6,bw,12);c.fillStyle=col;const vx=bx+bw*(Math.max(min,Math.min(max,val))-min)/(max-min);c.fillRect(Math.min(z,vx),y-6,Math.abs(vx-z),12);
+ c.fillStyle='#fff';c.textAlign='right';c.fillText(txt,x+w-6,y)}
+const btns=(key,list,curv)=>list.map(([v,n])=>`<button data-${key}="${v}" class="${String(v)===String(curv)?'on':''}">${n}</button>`).join('');
+
+// ---------- 共通：車体 ----------
+const HARN=[205,175,95],GOLD=[250,212,70];
+function carParts(P,a){a=a||0.08;P.push({mesh:box(-260,260,-1,0,-150,150),col:[150,154,150],bg:2},{mesh:box(-222,222,22,72,-84,84),col:[120,150,200],alpha:a},{mesh:box(-125,95,72,118,-74,74),col:[120,150,200],alpha:a});
+ [[135,-80],[135,80],[-135,-80],[-135,80]].forEach(([x,z])=>P.push({mesh:tr(wheelMesh(28,18),[x,28,z]),col:TIRE}))}
+const ecuMesh=(p,s,c)=>box(p[0]-s,p[0]+s,p[1]-s*0.6,p[1]+s*0.6,p[2]-s,p[2]+s,c);
+function polyRods(pts,r,c,n){let F=[];for(let i=0;i<pts.length-1;i++)F=F.concat(rod(pts[i],pts[i+1],r,c,n||6));return F}
+
+// ================= モデル1：ECU とネットワークの配置 =================
+const N1={GW:[40,32,0,'ゲートウェイ',GOLD],ENG:[172,72,-35,'エンジン ECU',ORANGE],TM:[125,45,42,'変速機 ECU',ORANGE],BRK:[158,60,58,'ブレーキ ECU',GREEN],EPS:[110,45,-56,'EPS ECU',GREEN],SUS:[-150,40,0,'サスペンション ECU',GREEN],
+ BODY:[70,45,-62,'ボディ ECU',BLUE],LF:[205,52,-55,'前照灯',BLUE],LR:[-212,58,-55,'尾灯',BLUE],DFL:[60,58,-80,'ドア',SBLUE],DFR:[60,58,80,'ドア',SBLUE],DRL:[-50,58,-80,'',SBLUE],DRR:[-50,58,80,'',SBLUE],
+ ADAS:[15,40,38,'ADAS ECU',PURPLE],CAM:[95,114,0,'前方カメラ',PURPLE],RAD:[222,44,0,'レーダー',PURPLE],NAV:[82,80,10,'ナビ',CYAN],MET:[80,84,-42,'メーター',CYAN],TCU:[-110,114,0,'通信モジュール（TCU）',CYAN]};
+const NET1=[
+ {k:'pt',n:'CAN（パワートレイン）',sp:'500 kbps',col:ORANGE,paths:[['GW','TM','ENG']],r:1.6,np:4,v:0.35,msg:'エンジン回転数・トルク、変速段、アクセル開度'},
+ {k:'ch',n:'CAN FD（シャシー）',sp:'2 Mbps',col:GREEN,paths:[['GW','EPS','BRK'],['GW','SUS']],r:1.6,np:5,v:0.5,msg:'車輪速、ブレーキ圧、操舵角、ヨーレート'},
+ {k:'bd',n:'CAN（ボディ）',sp:'125〜500 kbps',col:BLUE,paths:[['GW','BODY','LF'],['BODY','LR']],r:1.4,np:3,v:0.3,msg:'ライト・ワイパー・エアコンの状態'},
+ {k:'lin',n:'LIN（ドア）',sp:'20 kbps',col:[150,160,210],paths:[['BODY','DFL'],['BODY','DFR'],['BODY','DRL'],['BODY','DRR']],r:0.9,np:1,v:0.12,msg:'窓・ミラー・ドアロックのスイッチ'},
+ {k:'adas',n:'車載 Ethernet（ADAS）',sp:'1 Gbps',col:PURPLE,paths:[['GW','ADAS','CAM'],['ADAS','RAD']],r:2.4,np:12,v:1.2,msg:'カメラ映像、物体の位置、車線'},
+ {k:'info',n:'車載 Ethernet（情報系）',sp:'100 Mbps〜1 Gbps',col:CYAN,paths:[['GW','NAV','MET'],['GW','TCU']],r:2.2,np:8,v:0.9,msg:'地図、画面表示、OTA の更新データ'}];
+const pt3=k=>N1[k].slice(0,3);
+const net1={name:'① ECU とネットワーク',live:false,st:{sel:'all',ph:0},cam:{yaw:0.55,pitch:0.62,dist:640},target:[0,50,0],
+ build(){const me=this,P=[];carParts(P);
+  for(const k in N1){const nets=NET1.filter(n=>n.paths.some(p=>p.includes(k))).map(n=>n.k),p={mesh:ecuMesh(pt3(k),k==='GW'?11:k[0]==='D'?6:8),col:N1[k][4],nets};P.push(p)}
+  NET1.forEach(n=>{P.push({mesh:n.paths.reduce((F,p)=>F.concat(polyRods(p.map(pt3),n.r,n.col)),[]),col:n.col,nets:[n.k]});
+   P.push({dyn:()=>{if(me.st.sel!=='all'&&me.st.sel!==n.k)return[];return n.paths.reduce((F,p)=>F.concat(flow(p.map(pt3),me.st.ph*n.v,n.np,2.8,n.col)),[])},col:n.col,bg:-1})});
+  this.parts=P;this.dim()},
+ dim(){const s=this.st.sel;this.parts.forEach(p=>{if(p.nets)p.alpha=s==='all'||p.nets.includes(s)?1:0.18})},
+ update(dt,w){this.st.ph+=dt*w*0.6},
+ ctrl(){return`<div class="row"><span>ネットワークを選ぶ：</span>${btns('nk',[['all','すべて']].concat(NET1.map(n=>[n.k,n.n])),this.st.sel)}</div>`},
+ bind(){document.querySelectorAll('[data-nk]').forEach(b=>b.onclick=()=>{this.st.sel=b.dataset.nk;this.dim();$('ctl').innerHTML=this.ctrl();this.bind();updInfo()})},
+ desc:`<h3>見どころ</h3>今の一般的な車（分散型〜ドメイン型の途中）の ECU とネットワークを、車体を透かして見ています。小さな箱が ECU、線が通信線で、線の上を流れる粒がメッセージです。粒の数と速さは、通信の速さの違いを表します。<br>
+ <b>色の意味</b>：オレンジ＝パワートレイン、緑＝シャシー、青＝ボディ、薄い青＝LIN（ドア）、紫＝ADAS、水色＝情報系。中央の黄色い箱が<b>ゲートウェイ</b>で、性質の違うネットワークの間で、必要なメッセージだけを中継し、外部とつながる情報系から制御系を守る役目もあります。<br>
+ ボタンでネットワークを 1 つ選ぶと、そのネットワークだけが強調され、右の欄に使われ方が出ます。`,
+ info(){const s=this.st.sel;if(s==='all')return`<h3>ネットワークの一覧</h3><table><tr><th>ネットワーク</th><th>速さ</th><th>主な情報</th></tr>${NET1.map(n=>`<tr><td>${n.n}</td><td>${n.sp}</td><td>${n.msg}</td></tr>`).join('')}</table>`;
+  const n=NET1.find(x=>x.k===s),ks=[...new Set(n.paths.flat())];return`<h3>${n.n}</h3><div class="eq">速さ ${n.sp}</div><div class="eq" style="white-space:normal">つながる ECU：${ks.map(k=>N1[k][3]||'ドア').join('、')}</div><div class="eq" style="white-space:normal">流れる情報：${n.msg}</div>`},
+ labels(){const s=this.st.sel;return Object.keys(N1).filter(k=>N1[k][3]&&(s==='all'?['GW','ENG','BRK','EPS','BODY','ADAS','CAM','NAV','TCU','SUS'].includes(k):NET1.find(n=>n.k===s).paths.some(p=>p.includes(k)))).map(k=>({p:add(pt3(k),[0,18,0]),t:N1[k][3]}))},
+ hud(c,W,H){const w=Math.min(300,W-20),h=18*NET1.length+14,x=W-w-10,y=H-h-10;hudBox(c,x,y,w,h);NET1.forEach((n,i)=>{const yy=y+16+i*18;c.fillStyle=`rgb(${n.col.join(',')})`;c.fillRect(x+10,yy-5,14,10);c.fillStyle='#fff';c.textAlign='left';c.fillText(n.n,x+32,yy);c.textAlign='right';c.fillText(n.sp,x+w-8,yy)})}};
+
+// ================= モデル2：アーキテクチャの変遷 =================
+const EP=[[135,18,-72,'brake'],[135,18,72,'brake'],[-135,18,-72,'brake'],[-135,18,72,'brake'],[212,50,-60,'lightF'],[212,50,60,'lightF'],[-216,55,-60,'lightR'],[-216,55,60,'lightR'],
+ [60,55,-84,'door'],[60,55,84,'door'],[-50,55,-84,'door'],[-50,55,84,'door'],[170,58,-10,'eng'],[185,45,30,'eng'],[130,35,20,'tm'],[110,62,-40,'eps'],
+ [95,110,0,'adas'],[224,40,0,'adas'],[-224,60,0,'adas'],[-195,40,-76,'adas'],[-195,40,76,'adas'],[-20,40,-40,'seat'],[-20,40,40,'seat'],[92,55,0,'hvac'],[80,76,-22,'info'],[-120,110,0,'info']];
+const ALLF=['brake','lightF','lightR','door','eng','tm','eps','adas','seat','hvac','info'];
+const ARCH={
+ dist:{n:'① 分散型',col:BLUE,ecu:[[165,72,-42,['eng'],'エンジン'],[125,45,44,['tm'],'変速機'],[152,55,58,['brake'],'ブレーキ'],[112,42,-58,['eps'],'EPS'],[72,40,-58,['lightF','hvac'],'ボディ'],[62,40,-68,['door'],''],[62,40,68,['door'],''],[-48,40,-68,['door'],''],[-48,40,68,['door'],'ドア ×4'],
+  [-185,50,-48,['lightR'],'リヤボディ'],[-20,24,0,['seat'],'シート'],[96,98,0,['adas'],'前方カメラ'],[-172,45,0,['adas'],'後方センサー'],[80,62,12,['info'],'ナビ']],gw:[40,30,0]},
+ dom:{n:'② ドメイン型',col:ORANGE,ecu:[[150,62,0,['eng','tm'],'PT ドメイン'],[105,30,45,['brake','eps'],'シャシー ドメイン'],[70,40,-55,['lightF','lightR','door','seat','hvac'],'ボディ ドメイン'],[10,35,30,['adas'],'ADAS ドメイン'],[78,66,12,['info'],'コックピット']],gw:[40,30,0]},
+ zone:{n:'③ ゾーン型',col:GREEN,ecu:[[150,45,-55,ALLF,'ゾーン（前左）'],[150,45,55,ALLF,'ゾーン（前右）'],[-150,45,-55,ALLF,'ゾーン（後左）'],[-150,45,55,ALLF,'ゾーン（後右）'],[10,35,0,['adas','info'],'中央コンピュータ']],central:4}};
+const route=(p,e)=>[p,[p[0],12,p[2]],[e[0],12,p[2]],[e[0],12,e[2]],e];
+const plen=pts=>pts.reduce((s,q,i)=>i?s+nrm(sub(q,pts[i-1])):0,0);
+function archWires(a){const A=ARCH[a],W=[];EP.forEach(p=>{let best=null,bd=1e9;A.ecu.forEach((e,i)=>{if(!e[3].includes(p[3]))return;const d=Math.abs(p[0]-e[0])+Math.abs(p[2]-e[2]);if(d<bd){bd=d;best=i}});const e=A.ecu[best];W.push(route(p.slice(0,3),e.slice(0,3)))});
+ const B=[];if(A.gw)A.ecu.forEach(e=>B.push(route(e.slice(0,3),A.gw)));if(A.central!==undefined)A.ecu.forEach((e,i)=>{if(i!==A.central)B.push(route(e.slice(0,3),A.ecu[A.central].slice(0,3)))});
+ return{W,B,lw:W.reduce((s,p)=>s+plen(p),0),lb:B.reduce((s,p)=>s+plen(p),0)}}
+const AW={};for(const a in ARCH)AW[a]=archWires(a);
+function partial(pts,f){const L=plen(pts)*f,o=[pts[0]];let acc=0;for(let i=1;i<pts.length;i++){const l=nrm(sub(pts[i],pts[i-1]));if(acc+l>=L){o.push(add(pts[i-1],scl(sub(pts[i],pts[i-1]),(L-acc)/Math.max(l,1e-6))));return o}acc+=l;o.push(pts[i])}return o}
+const arch={name:'② アーキテクチャの変遷',live:false,st:{a:'dist',k:1},cam:{yaw:0.5,pitch:0.75,dist:640},target:[0,40,0],
+ build(){const me=this,P=[];carParts(P,0.06);
+  P.push({mesh:EP.reduce((F,p)=>F.concat(box(p[0]-4,p[0]+4,p[1]-4,p[1]+4,p[2]-4,p[2]+4)),[]),col:[200,200,206]});
+  P.push({dyn:()=>{const s=me.st,A=AW[s.a];return A.W.reduce((F,p)=>F.concat(polyRods(partial(p,Math.min(1,s.k*1.4)),0.9,HARN,4)),[])},col:HARN});
+  P.push({dyn:()=>{const s=me.st,A=AW[s.a],f=Math.max(0,Math.min(1,s.k*1.4-0.3));return f>0?A.B.reduce((F,p)=>F.concat(polyRods(partial(p,f),ARCH[s.a].central!==undefined?2.4:1.4,ARCH[s.a].central!==undefined?PURPLE:[150,110,200],6)),[]):[]},col:PURPLE});
+  P.push({dyn:()=>{const s=me.st,A=ARCH[s.a],g=Math.min(1,s.k*2);let F=[];A.ecu.forEach((e,i)=>{F=F.concat(ecuMesh(e,(i===A.central?16:A.ecu.length>8?7:11)*g,i===A.central?PURPLE:A.col))});if(A.gw)F=F.concat(ecuMesh(A.gw,10*g,GOLD));return F},col:BLUE});
+  this.parts=P},
+ update(dt,w){const s=this.st;if(s.k<1)s.k=Math.min(1,s.k+dt*w*0.5)},
+ ctrl(){return`<div class="row"><span>アーキテクチャ：</span>${btns('ar',Object.keys(ARCH).map(k=>[k,ARCH[k].n]),this.st.a)}<button id="arr">もう一度配線する</button></div>`},
+ bind(){document.querySelectorAll('[data-ar]').forEach(b=>b.onclick=()=>{this.st.a=b.dataset.ar;this.st.k=0;$('ctl').innerHTML=this.ctrl();this.bind();updInfo()});$('arr').onclick=()=>{this.st.k=0}},
+ desc:`<h3>見どころ</h3>車の各部にあるセンサーやアクチュエーター（灰色の小さな箱：車輪速センサー、ライト、ドア、カメラ、レーダー、シートなど 26 か所）を、どの ECU（色付きの箱）に配線するかを比べます。黄土色の細い線が<b>ワイヤーハーネス</b>（配線）、紫の線が ECU どうしの<b>基幹の通信線</b>です。<br>
+ <b>分散型</b>は機能ごとに ECU があり、数が多くなります。<b>ドメイン型</b>は ECU を機能の領域ごとに 5 個にまとめますが、例えば後ろの尾灯の線が前のボディ ドメインまで伸びるなど、配線は短くなりません。<b>ゾーン型</b>は車の四隅のゾーン ECU が近くの機器をまとめ、中央コンピュータとは太い Ethernet でつなぐので、配線がいちばん短くなります。<br>
+ 右下に ECU の数と配線の長さ（分散型を 100% とした比）が出ます。`,
+ info(){const s=this.st,A=ARCH[s.a],W=AW[s.a],D=AW.dist,tot=W.lw+W.lb,dt=D.lw+D.lb;
+  return`<h3>${A.n}</h3><div class="eq">ECU の数 <b>${A.ecu.length+(A.gw?1:0)}</b> 個（${A.gw?'ゲートウェイ込み':'中央コンピュータ込み'}）</div>
+  <div class="eq">機器への配線 ${f0(W.lw/D.lw*100)}%　基幹の通信線 ${f0(W.lb/Math.max(1,D.lb)*100)}%　合計 <b>${f0(tot/dt*100)}%</b>（分散型 = 100%）</div>
+  <div class="eq" style="white-space:normal">${s.a==='dist'?'機能を足すたびに ECU を足す。ECU は機器の近くにあるが、ECU の数だけ通信線と電源線が要る':s.a==='dom'?'ECU は減るが、各機器から領域の ECU まで車を横断・縦断する線が残る':'機器は近くのゾーンへ。ゾーンは電源の分配（電子ヒューズ）も受け持つ。計算は中央に集めるので、ソフトの更新がしやすい（SDV の土台）'}</div>
+  <div class="eq" style="font-size:.9em;white-space:normal">配線の長さは、床に沿って直角に曲げて引いたときの長さの合計（簡単なモデル）。実際の車では 1 か所に何本もの線が要るので総延長は 3〜5 km になる</div>`},
+ labels(){const A=ARCH[this.st.a];return A.ecu.filter(e=>e[4]).map(e=>({p:add(e.slice(0,3),[0,20,0]),t:e[4]})).concat(A.gw?[{p:add(A.gw,[0,22,0]),t:'ゲートウェイ'}]:[])},
+ hud(c,W,H){const s=this.st,A=ARCH[s.a],Wd=AW[s.a],D=AW.dist,w=Math.min(330,W-20),x=W-w-10,y=H-70;hudBox(c,x,y,w,60);
+  hudBar(c,x+10,y+18,w-10,'ECU の数',A.ecu.length+(A.gw?1:0),0,16,'rgb(100,150,230)',(A.ecu.length+(A.gw?1:0))+' 個');
+  hudBar(c,x+10,y+42,w-10,'配線の長さ',(Wd.lw+Wd.lb)/(D.lw+D.lb)*100,0,120,'rgb(205,175,95)',f0((Wd.lw+Wd.lb)/(D.lw+D.lb)*100)+'%')}};
+
+// ================= モデル3：CAN の調停 =================
+const PRE3=[{n:'エンジン 0x0A0／ブレーキ 0x0C0／ボディ 0x400',ids:[0x0A0,0x0C0,0x400],nm:['エンジン ECU','ブレーキ ECU','ボディ ECU']},
+ {n:'車輪速 0x0B0／ブレーキ圧 0x0C0／ヨーレート 0x120',ids:[0x0C0,0x0B0,0x120],nm:['ブレーキ ECU','車輪速','ESC センサー']},
+ {n:'近い ID：0x1F0／0x1E8／0x1EC',ids:[0x1F0,0x1E8,0x1EC],nm:['ECU A','ECU B','ECU C']}];
+const bitsOf=id=>[0].concat([...Array(11)].map((_,i)=>(id>>(10-i))&1));
+const NX=[-140,0,140],BD=0.75,NB=12,ND=8;
+const can={name:'③ CAN の調停',live:true,st:{p:0,t:0},cam:{yaw:0.2,pitch:0.3,dist:580},target:[0,55,0],
+ arb(i){const P=PRE3[this.st.p],B=P.ids.map(bitsOf),act=[true,true,true],lost=[-1,-1,-1],bus=[];
+  for(let j=0;j<=Math.min(i,NB-1);j++){const b=Math.min(...B.filter((_,k)=>act[k]).map(x=>x[j]));bus.push(b);B.forEach((x,k)=>{if(act[k]&&x[j]!==b){act[k]=false;lost[k]=j}})}
+  const win=act.indexOf(true);if(i>=NB){const d=P.ids[win]*37%256;for(let j=NB;j<=Math.min(i,NB+ND-1);j++)bus.push((d>>(NB+ND-1-j))&1)}
+  return{B,act,lost,bus,win}},
+ bi(){return Math.floor(this.st.t/BD)},
+ build(){const me=this,P=[];P.push({mesh:box(-260,260,-31,-30,-90,90),col:[150,154,150],bg:2});
+  // バス（CAN-H／CAN-L）と終端抵抗
+  const lv=()=>{const i=me.bi();if(i>=NB+ND)return 1;const a=me.arb(i);return a.bus[a.bus.length-1]};
+  const H={dyn:()=>{const d=lv()===0;H.col=d?[245,140,60]:[160,120,90];return rod([-230,d?6:1,-4],[230,d?6:1,-4],2,H.col,8)},col:ORANGE},L={dyn:()=>{const d=lv()===0;L.col=d?[70,130,240]:[90,100,130];return rod([-230,d?-6:-1,4],[230,d?-6:-1,4],2,L.col,8)},col:BLUE};P.push(H,L);
+  P.push({mesh:box(-245,-232,-10,10,-8,8).concat(box(232,245,-10,10,-8,8)),col:DARK});
+  NX.forEach((x,k)=>{const nb={dyn:()=>{const a=me.arb(Math.min(me.bi(),NB-1));nb.col=a.act[k]?(me.bi()>=NB?[110,200,120]:[120,150,210]):[120,122,128];return box(x-30,x+30,40,70,-20,20)},col:BLUE};P.push(nb,{mesh:rod([x,40,-4],[x,4,-4],1.2,STEEL).concat(rod([x,40,4],[x,-4,4],1.2,STEEL)),col:STEEL});
+   // ID のビット列
+   P.push({dyn:()=>{const i=me.bi(),a=me.arb(Math.min(i,NB-1)),F=[];a.B[k].forEach((b,j)=>{const x0=x-54+j*9,up=(j===i&&i<NB)?8:0,past=j<=i;const c=!past?[200,200,205]:(a.lost[k]>=0&&j>a.lost[k])?[150,150,150]:b?[235,235,235]:[60,60,70];F.push(...box(x0,x0+8,82+up,92+up,-6,6,(a.lost[k]===j)?[230,60,50]:c))});return F},col:STEEL})});
+  // データ部（勝者）
+  P.push({dyn:()=>{const i=me.bi();if(i<NB)return[];const a=me.arb(Math.min(i,NB+ND-1)),x=NX[a.win],F=[];for(let j=NB;j<=Math.min(i,NB+ND-1);j++){const x0=x-36+(j-NB)*9;F.push(...box(x0,x0+8,100,110,-6,6,a.bus[j]?[235,235,235]:[60,140,70]))}return F},col:GREEN});
+  this.parts=P},
+ update(dt,w){const s=this.st;s.t+=dt*w;if(s.t>BD*(NB+ND+3))s.t=0},
+ ctrl(){return`<div class="row"><span>送信する 3 台の ID：</span>${btns('cp',PRE3.map((p,i)=>[i,p.n]),this.st.p)}<button id="cr">最初から</button></div>`},
+ bind(){document.querySelectorAll('[data-cp]').forEach(b=>b.onclick=()=>{this.st.p=+b.dataset.cp;this.st.t=0;$('ctl').innerHTML=this.ctrl();this.bind();updInfo()});$('cr').onclick=()=>{this.st.t=0}},
+ desc:`<h3>見どころ</h3>1 本の CAN バス（オレンジ＝CAN-H、青＝CAN-L の 2 本の線、両端の黒い箱は 120 Ω の終端抵抗）に、3 台の ECU が<b>同時に</b>送信を始めた場面です。各 ECU の上の列が、送ろうとしている<b>ID のビット</b>（先頭は開始ビット SOF。黒＝0＝ドミナント、白＝1＝レセッシブ）で、持ち上がっているのが今送っているビットです。<br>
+ バスは、1 台でも 0 を出せば 0 になります（線の間が開く）。自分が 1 を出したのにバスが 0 だった ECU は<b>負け</b>（赤いビット）を知り、すぐに送信をやめて受信に回ります（ECU が灰色になる）。最後に残った 1 台（ID が最も小さい＝優先度が最も高い）が緑になり、続けて<b>データ</b>（緑の列）を送ります。負けた ECU のメッセージは壊れず、バスが空いたら送り直します。`,
+ info(){const i=this.bi(),P=PRE3[this.st.p],a=this.arb(Math.min(i,NB+ND-1)),cur=Math.min(i,NB-1);
+  const row=k=>a.B[k].map((b,j)=>j>Math.min(i,NB-1)?'·':(a.lost[k]>=0&&j===a.lost[k])?`<span class="warn">${b}</span>`:(a.lost[k]>=0&&j>a.lost[k])?'-':b).join(' ');
+  return`<h3>${i<NB?(i===0?'開始ビット（SOF）':'ID の '+i+' ビット目'):i<NB+ND?'勝った ECU がデータを送信中':'送信完了'}</h3>
+  <table><tr><th>ECU</th><th>ID</th><th>送ったビット（SOF＋ID 11 ビット）</th><th>状態</th></tr>${P.ids.map((id,k)=>`<tr><td>${P.nm[k]}</td><td>0x${id.toString(16).toUpperCase().padStart(3,'0')}</td><td style="font-family:monospace">${row(k)}</td><td>${a.lost[k]>=0?'<span class="warn">'+a.lost[k]+' ビット目で負け → 受信</span>':i>=NB-1?'<b>勝ち（送信を続ける）</b>':'送信中'}</td></tr>`).join('')}</table>
+  <div class="eq">バスの値 = ${a.bus.slice(0,NB).join(' ')}${i>=NB?'｜データ '+a.bus.slice(NB).join(''):''}</div>`},
+ labels(){const i=this.bi(),a=this.arb(Math.min(i,NB-1)),P=PRE3[this.st.p];return NX.map((x,k)=>({p:[x,125,0],t:P.nm[k]+' 0x'+P.ids[k].toString(16).toUpperCase().padStart(3,'0'),warn:a.lost[k]>=0})).concat([{p:[-200,24,0],t:'CAN-H / CAN-L'},{p:[238,24,0],t:'終端 120 Ω'}])},
+ hud(c,W,H){const i=this.bi(),a=this.arb(Math.min(i,NB+ND-1)),w=Math.min(420,W-20),h=120,x=W-w-10,y=H-h-10;hudBox(c,x,y,w,h);
+  const N=NB+ND,px=x+40,pw=w-50,X=j=>px+j/N*pw,V=v=>y+h-18-(v-1)/3*(h-40);
+  c.fillStyle='rgba(255,255,255,.8)';c.textAlign='left';c.fillText('バスの電圧 [V]（オレンジ CAN-H／青 CAN-L）',x+10,y+12);c.textAlign='right';[1.5,2.5,3.5].forEach(v=>c.fillText(v,px-4,V(v)));
+  c.fillStyle='rgba(255,255,255,.08)';c.fillRect(X(NB),y+20,pw-(X(NB)-px),h-32);
+  [[3.5,'rgb(245,140,60)'],[1.5,'rgb(70,130,240)']].forEach(([vd,col])=>{c.strokeStyle=col;c.lineWidth=2;c.beginPath();a.bus.forEach((b,j)=>{const v=b?2.5:vd;j?c.lineTo(X(j),V(v)):c.moveTo(X(j),V(v));c.lineTo(X(j+1),V(v))});c.stroke()});
+  c.fillStyle='rgba(255,255,255,.6)';c.textAlign='center';c.fillText('SOF＋ID',X(NB/2),y+h-6);c.fillText('データ',X(NB+ND/2),y+h-6)}};
+
+// ================= モデル4：ブレーキを踏んだときの連携 =================
+const N4={PED:[150,40,-30,'ブレーキペダル'],BRK:[158,60,58,'ブレーキ ECU'],GW:[40,32,0,'ゲートウェイ'],MOT:[170,40,0,'モーター・インバーター'],BODY:[70,45,-62,'ボディ ECU'],LRL:[-216,58,-58,''],LRR:[-216,58,58,''],ADAS:[15,40,38,'ADAS ECU（ACC）'],MET:[80,84,-42,'メーター'],TCU:[-110,114,0,'TCU（記録・通信）']};
+const MS4=[{t:0,d:1,p:['PED','BRK'],n:'ペダルの踏み込み信号（センサー → ECU）',c:STEEL},
+ {t:2,d:3,p:['BRK','GW','MOT'],n:'回生ブレーキの要求（シャシー → パワートレイン）',c:GREEN},
+ {t:4,d:4,p:['BRK','GW','ADAS'],n:'ブレーキ操作を通知 → ACC を解除',c:PURPLE},
+ {t:4,d:6,p:['BRK','GW','BODY'],n:'ブレーキランプ点灯の要求（ボディ CAN）',c:BLUE},
+ {t:10,d:3,p:['BODY','LRL'],n:'ランプを点灯（ボディ ECU → ランプ）',c:BLUE},{t:10,d:3,p:['BODY','LRR'],n:'',c:BLUE},
+ {t:20,d:10,p:['GW','MET'],n:'メーターに回生量を表示（50 ms 周期）',c:CYAN},
+ {t:40,d:20,p:['GW','TCU'],n:'走行データを記録',c:CYAN}];
+const T4E=70;
+const brk={name:'④ ブレーキを踏んだときの連携',live:true,st:{t:0,slow:40},cam:{yaw:0.6,pitch:0.68,dist:620},target:[0,50,0],
+ ms(){return this.st.t/this.st.slow*1000},
+ build(){const me=this,P=[];carParts(P);
+  for(const k in N4){const e={dyn:()=>{const tm=me.ms(),hit=MS4.some(m=>m.p[m.p.length-1]===k&&tm>=m.t+m.d)||(k==='PED'&&tm>=0);e.col=k==='LRL'||k==='LRR'?(hit?[255,40,30]:[120,50,50]):hit?[250,212,70]:[120,150,210];return ecuMesh(N4[k].slice(0,3),k.startsWith('LR')?6:k==='GW'?11:9)},col:BLUE};P.push(e)}
+  const lines=[['PED','BRK'],['BRK','GW'],['GW','MOT'],['GW','ADAS'],['GW','BODY'],['BODY','LRL'],['BODY','LRR'],['GW','MET'],['GW','TCU']];
+  P.push({mesh:lines.reduce((F,[a,b])=>F.concat(rod(N4[a].slice(0,3),N4[b].slice(0,3),0.9,[150,150,160],6)),[]),col:STEEL});
+  P.push({dyn:()=>{const tm=me.ms();let F=[];MS4.forEach(m=>{if(tm<m.t||tm>m.t+m.d)return;const pts=m.p.map(k=>N4[k].slice(0,3)),q=partial(pts,(tm-m.t)/m.d),h=q[q.length-1];F=F.concat(box(h[0]-5,h[0]+5,h[1]-5,h[1]+5,h[2]-5,h[2]+5,m.c))});return F},col:GREEN,bg:-1});
+  // 回生（緑）と油圧（赤）でブレーキがかかる前輪
+  P.push({dyn:()=>{const tm=me.ms();if(tm<5)return[];return tr(cyl(20,-3,3,16,tm<15?[70,190,110]:[230,80,60]),[135,28,-100]).concat(tr(cyl(20,-3,3,16,tm<15?[70,190,110]:[230,80,60]),[135,28,100]))},col:GREEN,bg:-1});
+  this.parts=P},
+ update(dt,w){const s=this.st;s.t+=dt*w;if(this.ms()>T4E+40)s.t=0},
+ ctrl(){return`<div class="row"><label>スロー倍率：1 ms を <input id="bs" type="range" min="10" max="100" step="5" value="${this.st.slow}"> <b id="bsv">${this.st.slow}</b> ms で表示</label><button id="br">最初から</button></div>`},
+ bind(){$('bs').oninput=e=>{const m=this.ms();this.st.slow=+e.target.value;this.st.t=m*this.st.slow/1000;$('bsv').textContent=this.st.slow};$('br').onclick=()=>{this.st.t=0}},
+ desc:`<h3>見どころ</h3>EV でブレーキペダルを踏んだ瞬間から約 70 ms の間に、ECU の間でどんなメッセージが流れるかを、スローモーションで見ています。動く小さな箱がメッセージで、届いた ECU は黄色に光ります。<br>
+ ペダルの信号を受けたブレーキ ECU は、まず<b>回生ブレーキ</b>をモーターに頼み（前輪の緑の円盤）、足りない分を<b>油圧</b>で補います（赤に変わる）。同時に、ゲートウェイを通して ADAS（ACC の解除）とボディ ECU（<b>ブレーキランプ</b>の点灯）に知らせます。急ぎでない表示や記録は、後から遅い周期で送られます。<br>
+ 右下の線表（ガントチャート）で、メッセージごとの送信のタイミングと、今の時刻（白線）を確認してください。`,
+ info(){const tm=this.ms(),done=MS4.filter(m=>m.n&&tm>=m.t+m.d),now=MS4.filter(m=>m.n&&tm>=m.t&&tm<m.t+m.d);
+  return`<h3>踏んでから ${f1(Math.min(tm,T4E))} ms</h3>${now.map(m=>`<div class="eq">送信中：${m.n}</div>`).join('')}
+  <div class="eq" style="white-space:normal">届いたもの：${done.length?done.map(m=>m.n.split('（')[0]).join('、'):'まだなし'}</div>
+  <div class="eq" style="font-size:.9em;white-space:normal">時間は ECU の制御周期と CAN の送信待ちを含めた目安。ブレーキランプは法規でペダル操作に遅れなく点灯することが求められ、このように数十 ms 以内に点く。回生と油圧の配分は、ブレーキとシャシー制御学習ノートの回生協調ブレーキを参照</div>`},
+ labels(){return Object.keys(N4).filter(k=>N4[k][3]).map(k=>({p:add(N4[k].slice(0,3),[0,20,0]),t:N4[k][3]})).concat(this.ms()>=13?[{p:[-216,90,0],t:'ブレーキランプ点灯'}]:[])},
+ hud(c,W,H){const tm=this.ms(),L=MS4.filter(m=>m.n),w=Math.min(420,W-20),h=L.length*16+34,x=W-w-10,y=H-h-10;hudBox(c,x,y,w,h);
+  const px=x+150,pw=w-160,X=t=>px+t/T4E*pw;c.textAlign='left';
+  L.forEach((m,i)=>{const yy=y+14+i*16;c.fillStyle='rgba(255,255,255,.8)';c.fillText(m.n.split('（')[0].slice(0,12),x+8,yy);c.fillStyle=`rgb(${m.c.join(',')})`;c.fillRect(X(m.t),yy-5,Math.max(2,X(m.t+m.d)-X(m.t)),10)});
+  c.fillStyle='rgba(255,255,255,.6)';c.textAlign='center';[0,10,20,30,40,50,60,70].forEach(t=>c.fillText(t,X(t),y+h-8));c.textAlign='left';c.fillText('[ms]',x+8,y+h-8);
+  c.strokeStyle='#fff';c.lineWidth=1.5;c.beginPath();c.moveTo(X(Math.min(tm,T4E)),y+4);c.lineTo(X(Math.min(tm,T4E)),y+h-16);c.stroke()}};
+
+// ---------- 部品の説明 ----------
+const PARTS=[
+ [['ゲートウェイ','中央の黄色い箱','異なるネットワークの間でメッセージを中継・変換する。','外部とつながる情報系から制御系への不正なメッセージを止める関所の役目もある。'],
+  ['CAN（パワートレイン・ボディ）','オレンジ・青の線','ECU 間の基本の通信線。2 本の線で 500 kbps など。','メッセージは 8 バイトずつ、優先度の高い順に送られる。'],
+  ['CAN FD（シャシー）','緑の線','データ部を速く送れる CAN。','ブレーキ・ステアリングは安全上重要なので、E2E 保護（CRC とカウンター）を付けることが多い。'],
+  ['LIN','薄い青の細い線','ドアのスイッチなど、遅くてよい部品用の安い通信。','ボディ ECU が親になって順番に問い合わせる。'],
+  ['車載 Ethernet','紫・水色の太い線','カメラ映像や地図などの大量のデータを運ぶ。','スイッチでつなぎ、TSN で遅れを保証する。']],
+ [['センサー・アクチュエーター','灰色の小さな箱（26 か所）','車輪速センサー、ライト、ドア、カメラ、レーダー、シートなど。','場所は変わらない。どこに配線するかだけが変わる。'],
+  ['ECU','青（分散型）・オレンジ（ドメイン）・緑（ゾーン）の箱','機器から信号を受けて計算し、指令を出す。','ゾーン ECU は計算よりも、配線と電源の集約が主な役目。'],
+  ['ワイヤーハーネス','黄土色の細い線','機器と ECU を結ぶ電線の束。','車で 3 番目に重い部品と言われ、組み立ても手作業が多い。'],
+  ['基幹の通信線','紫の線','ECU どうしを結ぶ通信線。','ゾーン型では Ethernet で中央コンピュータとつなぐ。'],
+  ['中央コンピュータ','ゾーン型の中央の紫の大きな箱','車全体の機能の計算をまとめて行う。','高性能な SoC。故障に備えて二重化することもある。']],
+ [['CAN-H／CAN-L','オレンジと青の 2 本の線','0（ドミナント）では H が 3.5 V、L が 1.5 V に開き、1（レセッシブ）ではどちらも 2.5 V。','差を見るので、2 本に同じように乗る雑音は打ち消される。'],
+  ['終端抵抗','両端の黒い箱','120 Ω。信号が線の端で反射するのを防ぐ。','2 個並列で 60 Ω になる。'],
+  ['ID のビット列','各 ECU の上の列（黒＝0、白＝1、赤＝負けたビット）','先頭から 1 ビットずつ送り、同時にバスの値を聞く。','ID が小さいほど 0 が先に来るので勝つ。'],
+  ['データ','勝った ECU の上の緑の列','調停に勝った ECU だけがデータを送る。','実際は制御ビット・データ・CRC・ACK が続く（学習ノート図 2）。']],
+ [['ブレーキ ECU','右前の箱','ペダルの踏み込みを読み、回生と油圧の配分を決めて各所に知らせる。','ESC／回生協調ブレーキの中心。'],
+  ['モーター・インバーター','前の中央の箱','回生ブレーキの要求を受けてモーターで発電する。','前輪の緑の円盤が回生、赤が油圧ブレーキ。'],
+  ['ボディ ECU・ランプ','左前の箱と、後ろの 2 個の箱','ブレーキランプを点灯させる。','点灯は数十 ms 以内。'],
+  ['メッセージ','線の上を動く小さな箱','色はドメイン（緑＝シャシー、紫＝ADAS、青＝ボディ、水色＝情報系）。','右下の線表が時刻の一覧。']]];
+function partsHTML(k){return'<h3>部品・記号の説明</h3><div style="overflow-x:auto"><table><tr><th>名称</th><th>図での色・位置</th><th>役割</th><th>ポイント</th></tr>'+PARTS[k].map(r=>`<tr><td><b>${r[0]}</b></td><td>${r[1]}</td><td>${r[2]}</td><td>${r[3]}</td></tr>`).join('')+'</table></div>'}
+// ---------- アプリ ----------
+const models=[net1,arch,can,brk];let playing=true;
+function updInfo(){$('info').innerHTML=cur.info()}
+function setModel(k){cur=models[k];Object.assign(cam,cur.cam);cur.build();cur.update(0,0);
+ $('ctl').innerHTML=cur.ctrl();cur.bind();$('desc').innerHTML=cur.desc;$('parts').innerHTML=partsHTML(k);updInfo();
+ document.querySelectorAll('#tabs button').forEach((b,i)=>b.classList.toggle('on',i===k))}
+$('tabs').innerHTML=models.map((m,k)=>`<button>${m.name}</button>`).join('');
+document.querySelectorAll('#tabs button').forEach((b,k)=>b.onclick=()=>setModel(k));
+$('play').onclick=e=>{playing=!playing;e.target.textContent=playing?'一時停止':'再生'};
+let last=performance.now(),acc=0;
+function loop(now){const dt=Math.min(0.05,(now-last)/1000);last=now;
+ if(playing)cur.update(dt,+$('spd').value);render();
+ if(cur.live&&(acc+=dt)>0.25){acc=0;updInfo()}requestAnimationFrame(loop)}
+setModel(Math.min(models.length-1,+location.hash.slice(1)||0));requestAnimationFrame(loop);
+</script>
+</body>
+</html>

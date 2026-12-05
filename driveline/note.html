@@ -1,0 +1,453 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ドライブライン学習ノート</title>
+<style>
+:root{--bg:#fbfaf7;--fg:#1f2328;--muted:#5b6470;--line:#d9d5cc;--acc:#1f5fa8;--acc2:#b8561d;--acc3:#2f7d4a;--acc4:#7a4fb0;--box:#f1eee7;--eq:#eef3fa;--grid:#e4e0d8;--band:rgba(184,86,29,.13)}
+@media (prefers-color-scheme:dark){:root{--bg:#17191c;--fg:#e6e6e3;--muted:#a3a9b1;--line:#3a3d42;--acc:#79aef0;--acc2:#f0a06b;--acc3:#6cc58a;--acc4:#b896e8;--box:#212328;--eq:#1d2633;--grid:#2c2f34;--band:rgba(240,160,107,.16)}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.8 "Yu Gothic UI","Meiryo",sans-serif}
+.wrap{max-width:920px;margin:0 auto;padding:24px 16px 80px}
+h1{font-size:1.9em;margin:.2em 0 .1em}
+h2{font-size:1.4em;margin:2.2em 0 .6em;padding-bottom:.2em;border-bottom:2px solid var(--acc)}
+h3{font-size:1.12em;margin:1.6em 0 .4em;color:var(--acc)}
+.lead{color:var(--muted)}
+nav{background:var(--box);border:1px solid var(--line);border-radius:8px;padding:12px 18px;margin:20px 0}
+nav ol{margin:0;padding-left:1.4em;columns:2}
+nav a,.lead a{color:var(--acc);text-decoration:none}
+.eq{background:var(--eq);border-left:4px solid var(--acc);padding:10px 16px;margin:12px 0;font-family:"Cambria Math","Cambria","Times New Roman",serif;font-size:1.12em;overflow-x:auto;white-space:nowrap}
+.eq .c{font-family:"Yu Gothic UI",sans-serif;font-size:.8em;color:var(--muted);margin-left:1.2em}
+.var{font-size:.92em;color:var(--muted);margin:-4px 0 12px 4px}
+.ex{background:var(--box);border:1px solid var(--line);border-left:4px solid var(--acc2);border-radius:6px;padding:10px 16px;margin:14px 0}
+.ex b.t{color:var(--acc2)}
+table{border-collapse:collapse;width:100%;margin:10px 0;font-size:.95em}
+th,td{border:1px solid var(--line);padding:6px 10px;text-align:left;vertical-align:top}
+th{background:var(--box)}
+.tbl{overflow-x:auto}
+figure{margin:16px 0;text-align:center}
+figure svg{max-width:100%;height:auto}
+figcaption{font-size:.9em;color:var(--muted)}
+svg text{fill:var(--fg);font-family:"Yu Gothic UI",sans-serif}
+.s{stroke:var(--fg);fill:none;stroke-width:2}
+.f1{fill:var(--acc);opacity:.25;stroke:var(--acc);stroke-width:2}
+.f2{fill:var(--acc2);opacity:.25;stroke:var(--acc2);stroke-width:2}
+.f3{fill:var(--acc3);opacity:.25;stroke:var(--acc3);stroke-width:2}
+.f4{fill:var(--acc4);opacity:.25;stroke:var(--acc4);stroke-width:2}
+.calc{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px;background:var(--box);padding:14px;border-radius:8px;border:1px solid var(--line)}
+.calc label{font-size:.9em;color:var(--muted);display:block}
+.calc input,.calc select{width:100%;padding:5px 8px;font-size:1em;border:1px solid var(--line);border-radius:4px;background:var(--bg);color:var(--fg)}
+.num td:nth-child(n+2){text-align:right;font-variant-numeric:tabular-nums}
+.note{font-size:.9em;color:var(--muted)}
+.chart{position:relative;background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:8px;margin:12px 0}
+.chart h4{margin:0 0 4px;font-size:.95em}
+.chart canvas{width:100%;display:block}
+.tip{position:absolute;pointer-events:none;background:var(--box);border:1px solid var(--line);border-radius:6px;padding:4px 8px;font-size:.82em;line-height:1.5;display:none;white-space:nowrap;box-shadow:0 2px 6px rgba(0,0,0,.15);z-index:2}
+.legend{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:.82em;color:var(--muted);margin-top:4px;align-items:center}
+.legend i{display:inline-block;width:20px;height:0;margin-right:4px;vertical-align:middle}
+.legend b.sw{display:inline-block;width:12px;height:12px;border-radius:2px;margin-right:4px;vertical-align:-1px}
+.kpi{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin:12px 0}
+.kpi div{background:var(--box);border:1px solid var(--line);border-radius:8px;padding:8px 12px}
+.kpi small{display:block;color:var(--muted);font-size:.82em}
+.kpi b{font-size:1.5em;font-variant-numeric:tabular-nums}
+.warn{color:#d0402c;font-weight:bold}
+</style>
+</head>
+<body>
+<div class="wrap">
+<h1>ドライブライン学習ノート</h1>
+<p class="lead">変速機を出た回転を、左右・前後のタイヤに配る仕組み（ドライブライン：駆動系の後半部分）を、図と物理式でまとめます。中心は<b>デフ（差動装置）</b>で、「左右のタイヤの回転差を吸収する」ことと「滑りやすい路面で駆動力を失う」ことの両面を扱います。最後に、左右で路面の滑りやすさが違うときの発進を、デフの種類ごとに比べるシミュレーションがあります。ブラウザでそのまま開けます（オフライン可）。<br>
+<b>▶ <a href="3d.html">3D構造ビューア</a></b>（デフの中のギヤの動き、オープンデフと LSD の違い、4WD の方式ごとのトルクの流れ、トルクベクタリングで曲がる様子を立体的に動かして見られます）<br>
+関連：<b><a href="../transmission/note.html">トランスミッション学習ノート</a></b>（入力側：変速比と終減速比）／<b><a href="../vehicle-dynamics/note.html">タイヤと車両運動学習ノート</a></b>（出力側：μ-s 曲線と荷重移動）／<b><a href="../brake-chassis/note.html">ブレーキとシャシー制御学習ノート</a></b>（TCS・ESC）</p>
+
+<nav><b>目次</b>
+<ol>
+<li><a href="#s1">ドライブラインの全体像</a></li>
+<li><a href="#s2">終減速機（ファイナルドライブ）</a></li>
+<li><a href="#s3">デフ（差動装置）の原理</a></li>
+<li><a href="#s4">オープンデフの弱点</a></li>
+<li><a href="#s5">LSD（差動制限装置）</a></li>
+<li><a href="#s6">ドライブシャフトと等速ジョイント</a></li>
+<li><a href="#s7">4WD の方式</a></li>
+<li><a href="#s8">前後の駆動配分と加速の限界</a></li>
+<li><a href="#s9">トルクベクタリング</a></li>
+<li><a href="#s10">計算ツール：左右で路面が違うときの発進</a></li>
+</ol></nav>
+
+<!-- ================= 1 ================= -->
+<h2 id="s1">1. ドライブラインの全体像</h2>
+<p>エンジン（またはモーター）と変速機をまとめて<b>パワートレイン</b>、そこから先、タイヤまで回転を届ける部分を<b>ドライブライン</b>（駆動系）と呼びます。役割は次の 3 つです。</p>
+<ul>
+<li><b>減速する</b>：変速機の出力をさらに 3〜4 分の 1 に落とし、トルクを増やす（終減速機、2 章）。</li>
+<li><b>左右に分ける</b>：曲がるときに外側のタイヤが速く回れるようにする（デフ、3 章）。</li>
+<li><b>離れた場所へ伝える</b>：サスペンションで上下に動くタイヤや、ハンドルで向きが変わるタイヤへ、角度がついたまま回転を伝える（ドライブシャフト、6 章）。4WD では前後にも分ける（7 章）。</li>
+</ul>
+<figure>
+<svg viewBox="0 0 860 305" width="860">
+<defs><marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" style="fill:var(--fg)"/></marker></defs>
+<text x="20" y="24" font-size="14" font-weight="bold">FR（前エンジン・後輪駆動）を上から見た図</text>
+<rect x="40" y="228" width="50" height="32" rx="6" style="fill:none;stroke:var(--muted)"/><text x="65" y="278" text-anchor="middle" font-size="12" style="fill:var(--muted)">前輪（駆動しない）</text>
+<rect x="110" y="115" width="110" height="60" rx="8" class="f2"/><text x="165" y="150" text-anchor="middle">エンジン</text>
+<rect x="225" y="120" width="120" height="50" rx="8" class="f1"/><text x="285" y="150" text-anchor="middle">変速機</text>
+<path d="M345,145 H560" class="s" style="stroke-width:5"/><text x="452" y="135" text-anchor="middle" font-size="13">プロペラシャフト</text>
+<circle cx="390" cy="145" r="6" class="f4"/><circle cx="515" cy="145" r="6" class="f4"/><text x="452" y="168" text-anchor="middle" font-size="12" style="fill:var(--muted)">● 自在継手</text>
+<rect x="560" y="115" width="80" height="60" rx="8" class="f3"/><text x="600" y="140" text-anchor="middle" font-size="13">終減速機</text><text x="600" y="158" text-anchor="middle" font-size="13">＋デフ</text>
+<path d="M600,115 V62" class="s" style="stroke-width:4"/><path d="M600,175 V228" class="s" style="stroke-width:4"/>
+<text x="610" y="92" font-size="13">ドライブシャフト</text>
+<rect x="575" y="30" width="50" height="32" rx="6" class="f2"/><rect x="575" y="228" width="50" height="32" rx="6" class="f2"/>
+<text x="660" y="50" font-size="13">後輪（左）</text><text x="660" y="250" font-size="13">後輪（右）</text>
+<rect x="40" y="30" width="50" height="32" rx="6" style="fill:none;stroke:var(--muted)"/><text x="65" y="80" text-anchor="middle" font-size="12" style="fill:var(--muted)">前輪（駆動しない）</text>
+<path d="M120,292 H800" class="s" marker-end="url(#ar)" style="stroke:var(--muted);stroke-width:1.2"/><text x="450" y="287" text-anchor="middle" font-size="12" style="fill:var(--muted)">後ろ →</text>
+</svg>
+<figcaption>図1　FR 車のドライブライン。FF 車は、変速機・終減速機・デフが 1 つのケース（トランスアクスル）にまとまり、プロペラシャフトがない</figcaption>
+</figure>
+<div class="tbl"><table>
+<tr><th>駆動方式</th><th>構成</th><th>長所</th><th>短所</th></tr>
+<tr><td><b>FF</b>（前エンジン・前輪駆動）</td><td>エンジン横置き＋トランスアクスル。左右のドライブシャフトで前輪へ</td><td>部品が少なく軽い。室内が広い。直進安定性が高い</td><td>前輪が「駆動」と「操舵」の両方を受け持つ。加速時に前輪の荷重が減り、駆動力の限界が低い（8 章）</td></tr>
+<tr><td><b>FR</b>（前エンジン・後輪駆動）</td><td>エンジン縦置き。プロペラシャフトで後ろのデフへ</td><td>前後の重量配分を 50:50 に近づけやすい。加速時に後輪の荷重が増える</td><td>プロペラシャフトの分だけ重く、床に出っ張り（センタートンネル）ができる</td></tr>
+<tr><td><b>4WD</b>（四輪駆動）</td><td>前後に分ける装置（センターデフ・カップリング）を追加。EV は前後に別のモーター</td><td>4 輪すべての摩擦を駆動に使える。滑りやすい路面に強い</td><td>重い・高い・損失が増える。前後の回転差の扱いが必要（7 章）</td></tr>
+<tr><td><b>EV</b></td><td>モーター＋1 段減速機＋デフが一体（e-Axle）。車軸ごとにモーターを置ける</td><td>プロペラシャフト不要。左右に 1 個ずつモーターを置けば、デフも不要になる</td><td>モーターごとにインバーターが要る</td></tr>
+</table></div>
+
+<!-- ================= 2 ================= -->
+<h2 id="s2">2. 終減速機（ファイナルドライブ）</h2>
+<p>変速機の出力軸は、まだタイヤよりずっと速く回っています。デフの手前の歯車（<b>終減速機</b>）で、さらに回転を落としてトルクを増やします。この減速比を<b>終減速比</b>（ファイナルギヤ比）i<sub>f</sub> と呼びます。</p>
+<div class="eq">F = T<sub>e</sub> · i<sub>g</sub> · i<sub>f</sub> · η / r 　，　V = (N<sub>e</sub> / (i<sub>g</sub> · i<sub>f</sub>)) · 2πr / 60 <span class="c">i<sub>g</sub>：変速比、η：伝達効率、r：タイヤ半径</span></div>
+<div class="ex"><b class="t">例</b>　エンジントルク 200 N·m、1 速 i<sub>g</sub> = 3.5、終減速比 i<sub>f</sub> = 4.1、効率 0.9、タイヤ半径 0.30 m → 駆動力 = 200 × 3.5 × 4.1 × 0.9 / 0.30 = <b>8,610 N</b>。車軸のトルク（左右合計）は 200 × 3.5 × 4.1 × 0.9 = <b>2,583 N·m</b>。10 章のシミュレーションの「駆動トルク」はこの値に相当します。</div>
+<p>終減速比を大きくすると、どのギヤでも加速が良くなる代わりに、同じ車速でエンジン回転数が上がり、燃費が悪くなります。変速機の全ギヤに一律に効くので、車の性格を決める重要な値です（トランスミッション学習ノートの駆動力線図）。</p>
+<h3>歯車の種類</h3>
+<div class="tbl"><table>
+<tr><th>方式</th><th>使われる車</th><th>特徴</th></tr>
+<tr><td><b>はすば歯車</b>（平行な 2 軸）</td><td>FF 車・EV（横置き）</td><td>変速機の出力軸とデフが平行なので、普通の歯車で減速できる。効率が高い（約 98%）</td></tr>
+<tr><td><b>ハイポイドギヤ</b>（直交する 2 軸）</td><td>FR 車・4WD の後ろのデフ</td><td>縦に来るプロペラシャフトの回転を、横の車軸へ 90° 曲げる。小歯車の軸を大歯車の中心から下にずらす（オフセット）ので、床を低くでき、歯のかみ合いも長く静か。代わりに歯面がすべり合うので、専用の油（ハイポイドギヤ油）が必要</td></tr>
+</table></div>
+
+<!-- ================= 3 ================= -->
+<h2 id="s3">3. デフ（差動装置）の原理</h2>
+<h3>なぜ回転差が必要か</h3>
+<p>カーブを曲がるとき、外側のタイヤは内側より大きな円を描くので、同じ時間に長い距離を進みます。左右のタイヤを 1 本の軸でつなぐと、どちらかが路面を引きずって滑ることになり、タイヤが減り、曲がりにくくなります。</p>
+<div class="eq">ω<sub>外</sub> = (V / r) · (1 + b / (2R)) 　，　ω<sub>内</sub> = (V / r) · (1 − b / (2R)) <span class="c">V：車速、R：旋回半径（車軸の中心）、b：トレッド（左右のタイヤの間隔）</span></div>
+<h3>デフの構造</h3>
+<figure>
+<svg viewBox="0 0 860 290" width="860">
+<rect x="300" y="40" width="260" height="210" rx="16" style="fill:none;stroke:var(--muted);stroke-width:2;stroke-dasharray:6 4"/><text x="430" y="32" text-anchor="middle" font-size="13" style="fill:var(--muted)">デフケース（リングギヤと一緒に回る）</text>
+<rect x="545" y="30" width="22" height="230" rx="4" class="f2"/><text x="556" y="278" text-anchor="middle" font-size="13">リングギヤ</text>
+<path d="M660,145 H800" class="s" style="stroke-width:5"/><polygon points="660,125 610,135 610,155 660,165" class="f2"/><text x="730" y="130" text-anchor="middle" font-size="13">ドライブピニオン（入力）</text>
+<polygon points="400,145 340,95 340,195" class="f1"/><polygon points="460,145 520,95 520,195" class="f1"/>
+<text x="345" y="215" font-size="13">サイドギヤ（左）</text><text x="440" y="215" font-size="13">サイドギヤ（右）</text>
+<polygon points="430,120 400,70 460,70" class="f3"/><polygon points="430,170 400,220 460,220" class="f3"/>
+<path d="M430,70 V220" style="stroke:var(--acc3);stroke-width:3"/><text x="292" y="78" text-anchor="end" font-size="13">ピニオンギヤ（ケースと一緒に公転）</text><path d="M296,74 L398,80" style="stroke:var(--muted);stroke-width:1"/>
+<path d="M340,145 H60" class="s" style="stroke-width:5"/><text x="150" y="135" text-anchor="middle" font-size="13">左ドライブシャフト</text>
+<path d="M520,145 H545" class="s" style="stroke-width:5"/><path d="M567,145 H600" class="s" style="stroke-width:5;stroke-dasharray:2 3"/><text x="600" y="190" font-size="12" style="fill:var(--muted)">（右ドライブシャフトはリングギヤの中を通る）</text>
+<rect x="20" y="120" width="40" height="50" rx="6" class="f2"/><text x="40" y="190" text-anchor="middle" font-size="12">左輪</text>
+</svg>
+<figcaption>図2　デフの構造（断面）。ピニオンギヤはケースと一緒に公転しながら、左右に回転差があるときだけ自分の軸の周りに自転する</figcaption>
+</figure>
+<p>入力（ドライブピニオン）がリングギヤとデフケースを回し、ケースに付いた<b>ピニオンギヤ</b>が左右の<b>サイドギヤ</b>を押して回します。</p>
+<ul>
+<li><b>直進</b>：ピニオンギヤは自転せず、ケース・ピニオン・左右のサイドギヤが一体で回る。</li>
+<li><b>旋回</b>：内側のサイドギヤが遅れると、ピニオンギヤが自転し、その分だけ外側のサイドギヤを速く回す。</li>
+</ul>
+<p>この関係は、遊星歯車（電動パワートレイン学習ノート 11 章）と同じ形の式で書けます。</p>
+<div class="eq">ω<sub>L</sub> + ω<sub>R</sub> = 2 ω<sub>c</sub> 　，　T<sub>L</sub> = T<sub>R</sub> = T<sub>c</sub> / 2 <span class="c">ω<sub>c</sub>：デフケースの回転速度、T<sub>c</sub>：入力トルク（ピニオンの摩擦を無視したとき）</span></div>
+<p><b>回転は自由に分かれるが、トルクは必ず半分ずつ</b>。これがオープンデフ（普通のデフ）の性質で、4 章の弱点の原因になります。</p>
+<div class="calc">
+<div><label>車速 [km/h]</label><input id="wV" type="number" value="40"></div>
+<div><label>旋回半径 R [m]（車軸の中心）</label><input id="wR" type="number" value="15"></div>
+<div><label>トレッド b [m]</label><input id="wB" type="number" step="0.01" value="1.55"></div>
+<div><label>タイヤ半径 r [m]</label><input id="wr" type="number" step="0.01" value="0.30"></div>
+</div>
+<div class="kpi" id="wKpi"></div>
+<div class="chart"><h4>旋回半径と左右のタイヤの回転速度（直進時を 100% とする）</h4><canvas id="cW" height="280"></canvas><div class="tip"></div>
+<div class="legend"><span><i style="border-top:2.5px solid var(--acc2)"></i>外側のタイヤ</span><span><i style="border-top:2.5px solid var(--acc)"></i>内側のタイヤ</span><span><i style="border-top:2px dashed var(--muted)"></i>デフケース（左右の平均）</span></div></div>
+<p class="note">ピニオンギヤ 10 歯、サイドギヤ 16 歯とします。ピニオンギヤの自転速度 = (ω<sub>外</sub> − ω<sub>内</sub>)/2 × 16/10。</p>
+
+<!-- ================= 4 ================= -->
+<h2 id="s4">4. オープンデフの弱点</h2>
+<p>左のタイヤが氷の上、右のタイヤが乾いた舗装の上にあるとします。タイヤが路面に伝えられる力は、そのタイヤの <b>μ × 荷重</b> までです（タイヤと車両運動学習ノート 4 章）。</p>
+<p>オープンデフは左右に<b>同じトルク</b>しか送れないので、滑りやすい左輪が空転し始めると、左輪で受け止められるトルク（小さい）しか右輪にも送れません。余ったエンジンの力は、空転する左輪の回転を上げるだけで、車は進みません。</p>
+<div class="eq">F<sub>合計</sub> = 2 · μ<sub>低</sub> · N <span class="c">オープンデフの駆動力の上限（N：1 輪の荷重。路面が良い側の μ は効かない）</span></div>
+<div class="ex"><b class="t">例</b>　μ<sub>低</sub> = 0.1（氷）、μ<sub>高</sub> = 0.8、1 輪の荷重 4,000 N、r = 0.30 m → 左輪の限界トルク 0.1 × 4,000 × 0.30 = 120 N·m。右輪にも 120 N·m しか届かず、駆動力は合計 (120 + 120) / 0.30 = <b>800 N</b>。右輪 1 本だけでも 0.8 × 4,000 = 3,200 N 出せるのに、4 分の 1 しか使えません（ブレーキとシャシー制御学習ノートの TCS の例と同じ値です）。</div>
+<p>片輪が段差で浮いた（荷重 0）ときは、もう一方の輪にもトルクがまったく届かず、まったく進めなくなります。この弱点を補うのが、5 章の LSD と、ブレーキで空転輪を押さえる TCS（ブレーキ LSD）です。</p>
+
+<!-- ================= 5 ================= -->
+<h2 id="s5">5. LSD（差動制限装置）</h2>
+<p><b>LSD</b>（Limited Slip Differential：差動制限装置）は、左右の回転差に「抵抗」を加えて、<b>速く回る側から遅い側へトルクを移す</b>デフです。抵抗の分だけ、左右のトルクに差（ΔT）をつけられます。</p>
+<div class="eq">T<sub>遅い側</sub> = T<sub>c</sub>/2 + ΔT/2 　，　T<sub>速い側</sub> = T<sub>c</sub>/2 − ΔT/2 　，　ΔT ≤ 差動制限トルク <span class="c">トルクは必ず「速い側 → 遅い側」に移る</span></div>
+<div class="tbl"><table>
+<tr><th>種類</th><th>仕組み</th><th>差動制限トルクの決まり方</th><th>特徴</th></tr>
+<tr><td><b>機械式多板クラッチ</b></td><td>ケースとサイドギヤの間に摩擦板を重ね、ばね（イニシャルトルク）と、入力トルクで押し付けるカム機構で締める</td><td>ΔT = T<sub>イニシャル</sub> + k · T<sub>c</sub>（k：カムの効き、0.3〜0.6 程度）</td><td>効きが強く、競技車で定番。旋回中も効くので曲がりにくさ（アンダーステア）が出やすい。板が摩耗する</td></tr>
+<tr><td><b>トルク感応型</b>（トルセンなど）</td><td>ウォームギヤなどの歯車のかみ合いの摩擦を利用</td><td>T<sub>高</sub> / T<sub>低</sub> ≤ TBR（トルクバイアス比、2.5〜4 程度）</td><td>反応が速く摩耗しない。ただし入力トルク T<sub>c</sub> が小さいと ΔT も小さい。<b>片輪が浮く（T<sub>低</sub> = 0）と効かない</b></td></tr>
+<tr><td><b>回転差感応型</b>（ビスカスカップリング）</td><td>粘りのある油（シリコンオイル）の中で板が回る</td><td>ΔT ≈ c · Δω（回転差に比例）</td><td>構造が簡単。滑り始めてからしか効かず、反応が遅い。4WD のセンター用によく使われた</td></tr>
+<tr><td><b>電子制御 LSD</b></td><td>多板クラッチを、ECU（電子制御ユニット）がモーターや油圧で締める</td><td>ΔT を自由に指令できる</td><td>旋回中は弱く、立ち上がりで強く、と場面で変えられる。9 章のトルクベクタリングの土台</td></tr>
+<tr><td><b>ブレーキ LSD</b>（TCS）</td><td>オープンデフのまま、空転する輪だけにブレーキをかける</td><td>ΔT = 空転輪のブレーキトルク</td><td>部品の追加なし（ABS/ESC ユニットを流用）。ブレーキで熱を捨てるので、長く続けると効率が悪くブレーキが熱くなる</td></tr>
+</table></div>
+<p>左右の μ を変えたとき、デフの種類ごとに出せる駆動力の上限を比べます（車が止まった状態から発進するときの、左右が滑り切る直前の値）。</p>
+<div class="calc">
+<div><label>良い側の μ（右）</label><input id="lH" type="number" step="0.05" value="0.8"></div>
+<div><label>1 輪の荷重 N [N]</label><input id="lN" type="number" value="4000"></div>
+<div><label>多板 LSD：イニシャルトルク [N·m]</label><input id="lP" type="number" value="100"></div>
+<div><label>多板 LSD：カムの効き k</label><input id="lK" type="number" step="0.05" value="0.35"></div>
+<div><label>トルセン：TBR</label><input id="lT" type="number" step="0.1" value="3"></div>
+</div>
+<div class="chart"><h4>悪い側（左）の μ と、出せる駆動力の上限 [N]</h4><canvas id="cL" height="300"></canvas><div class="tip"></div>
+<div class="legend"><span><i style="border-top:2.5px solid var(--muted)"></i>オープンデフ</span><span><i style="border-top:2.5px solid var(--acc)"></i>トルセン</span><span><i style="border-top:2.5px solid var(--acc2)"></i>多板 LSD</span><span><i style="border-top:2.5px dashed var(--acc3)"></i>デフロック（直結）</span></div></div>
+<p class="note">計算の仮定：左輪の限界トルク T<sub>低</sub> = μ<sub>低</sub>·N·r で左輪が空転を始め、空転を続けるためにエンジンが出すトルク T<sub>c</sub> が決まるとする。オープンデフ：T<sub>c</sub> = 2T<sub>低</sub>。トルセン：T<sub>高</sub> = TBR · T<sub>低</sub>。多板：T<sub>高</sub> − T<sub>低</sub> = T<sub>イニシャル</sub> + k·T<sub>c</sub> を解く。いずれも右輪の限界（μ<sub>高</sub>·N·r）で頭打ち。r = 0.30 m。</p>
+<h3>LSD の副作用</h3>
+<p>LSD は、曲がるときに必要な回転差も妨げます。旋回中に効くと、遅い内輪にトルクが多く移り、外輪が少なくなるので、車を外へ押し出す向きのモーメント（ヨーモーメント：車の向きを変えようとする回転の力）が生まれ、<b>曲がりにくくなります</b>（アンダーステア）。逆に、内輪が浮くほどの急旋回の立ち上がりでは、空転を防いで加速を助けます。この「良い効き」と「悪い効き」の調整が、LSD のセッティングの中心です。</p>
+
+<!-- ================= 6 ================= -->
+<h2 id="s6">6. ドライブシャフトと等速ジョイント</h2>
+<p>デフとタイヤの間の軸を<b>ドライブシャフト</b>、FR・4WD で変速機と後ろのデフを結ぶ長い軸を<b>プロペラシャフト</b>と呼びます。タイヤはサスペンションで上下し、前輪はハンドルで向きを変えるので、軸と軸の間に<b>角度がついたまま回転を伝える継手</b>（ジョイント）が必要です。</p>
+<h3>自在継手（フックジョイント）の速度むら</h3>
+<p>十字の軸で 2 本の軸をつなぐ<b>自在継手</b>（ユニバーサルジョイント）は、角度 β がつくと、入力を一定の速さで回しても、出力の速さが 1 回転に 2 回、速くなったり遅くなったりします。</p>
+<div class="eq">ω<sub>2</sub> / ω<sub>1</sub> = cos β / (1 − sin<sup>2</sup>β · sin<sup>2</sup>θ) <span class="c">θ：入力軸の回転角。最大 1/cos β、最小 cos β</span></div>
+<div class="calc">
+<div><label>折れ角 β [°]</label><input id="uB" type="number" value="20"></div>
+<div><label>入力の回転数 [rpm]</label><input id="uN" type="number" value="1000"></div>
+</div>
+<div class="kpi" id="uKpi"></div>
+<div class="chart"><h4>1 回転のあいだの出力の速さ（入力に対する比）</h4><canvas id="cU" height="260"></canvas><div class="tip"></div>
+<div class="legend"><span><i style="border-top:2.5px solid var(--acc2)"></i>自在継手 1 個</span><span><i style="border-top:2.5px dashed var(--acc3)"></i>2 個を逆向きに組む／等速ジョイント（常に 1）</span></div></div>
+<p>プロペラシャフトは、両端の 2 個の自在継手の角度をそろえ、位相を合わせて組むことで、むらを打ち消します。ただし、2 本目の継手の後ろではむらが消えても、<b>真ん中の軸は速くなったり遅くなったりしている</b>ので、角度が大きいと振動の原因になります。</p>
+<h3>等速ジョイント（CVJ）</h3>
+<p>前輪のドライブシャフトは、ハンドルを切ると 40° 以上も曲がります。そこで、どんな角度でも速度むらが出ない<b>等速ジョイント</b>（Constant Velocity Joint）を使います。原理は、力を伝える点（ボール）を、常に 2 本の軸の角度の<b>二等分面</b>の上に置くことです。二等分面の上の点は、両方の軸から同じ距離にあるので、両方の軸は同じ速さで回ります。</p>
+<div class="tbl"><table>
+<tr><th>種類</th><th>使う場所</th><th>特徴</th></tr>
+<tr><td><b>ツェッパ型</b>（ボール型、バーフィールド型）</td><td>タイヤ側（アウター）</td><td>6 個のボールを溝とかご（ケージ）で二等分面に保つ。最大 45〜50° まで曲がる</td></tr>
+<tr><td><b>トリポード型</b></td><td>デフ側（インナー）</td><td>3 本の腕のローラーが筒の溝の中をすべる。軸の方向に伸び縮みでき、サスペンションの上下で軸の長さが変わるのを吸収する</td></tr>
+<tr><td><b>ダブルオフセット型</b></td><td>デフ側（インナー）</td><td>ボール型で伸び縮みもできる</td></tr>
+</table></div>
+<p>等速ジョイントはゴムの<b>ブーツ</b>で覆ってグリースを封じています。ブーツが破れると砂や水が入り、すぐに傷むので、車検の点検項目になっています。</p>
+<p class="note">FF 車で左右のドライブシャフトの長さが違うと、加速時に左右のジョイントの角度による力の差でハンドルが取られる（トルクステア）ことがあります。中間シャフトを入れて左右の長さをそろえるのが対策です。</p>
+
+<!-- ================= 7 ================= -->
+<h2 id="s7">7. 4WD の方式</h2>
+<p>4WD では、前後の車軸にも回転差が生じます。曲がるとき、<b>前輪は後輪より大きな円を描く</b>からです。</p>
+<div class="eq">R<sub>前</sub> = √(R<sub>後</sub><sup>2</sup> + L<sup>2</sup>) <span class="c">R<sub>後</sub>：後軸の中心の旋回半径、L：ホイールベース（前後の車軸の間隔）。低速でタイヤが横滑りしないとき</span></div>
+<div class="calc">
+<div><label>後軸の旋回半径 R [m]</label><input id="cR" type="number" step="0.5" value="6"></div>
+<div><label>ホイールベース L [m]</label><input id="cLw" type="number" step="0.05" value="2.7"></div>
+</div>
+<div class="kpi" id="cKpi"></div>
+<p>前後を直結すると、この回転差を逃がす場所がなく、タイヤが路面と突っ張り合って、<b>ブレーキがかかったように重くなります</b>（<b>タイトコーナーブレーキング現象</b>）。乾いた舗装の車庫入れなどで起き、駆動系に大きな力がかかります。どう回転差を逃がすかで、4WD の方式が分かれます。</p>
+<div class="tbl"><table>
+<tr><th>方式</th><th>前後をつなぐ装置</th><th>前後の配分</th><th>特徴</th></tr>
+<tr><td><b>パートタイム 4WD</b></td><td>直結（運転者が 2WD と切り替える）</td><td>回転が同じになるように、路面と荷重しだい</td><td>構造が簡単で強い。悪路専用。舗装路では 2WD にしないとタイトコーナーブレーキングが起きる</td></tr>
+<tr><td><b>フルタイム 4WD</b>（センターデフ式）</td><td>前後にも「デフ」を置く（多くは遊星歯車で前後のトルク配分を例えば 40:60 に固定）</td><td>トルク配分は一定</td><td>舗装路でも常に 4WD。ただし前後どちらかが空転すると、4 章と同じ理由で全体の駆動力が落ちるので、センターデフにも LSD やロックを付ける</td></tr>
+<tr><td><b>電子制御カップリング式</b>（オンデマンド 4WD）</td><td>電子制御の多板クラッチ</td><td>ふだんは FF（前 100:後 0）に近く、必要なときに後ろへ最大 50% 程度まで</td><td>現在の乗用車 4WD の主流。軽くて燃費が良い。発進時や前輪が滑りそうなときに先回りして締める</td></tr>
+<tr><td><b>e-4WD</b>（電動 4WD）</td><td>機械的なつながりなし。後輪を別のモーターで駆動</td><td>前後のモーターのトルクを自由に指令</td><td>プロペラシャフト不要。HEV の後輪モーター、EV の前後 2 モーター。反応が非常に速く、回生も 4 輪でできる</td></tr>
+</table></div>
+<p class="note">クラッチ式は、クラッチの入力側（前）と出力側（後ろ）の回転差がなければトルクを伝えられません（伝わる向きも速い側 → 遅い側）。前輪が先に滑ったときに後ろへ送るには好都合ですが、旋回中に後ろへ多く送るには工夫が要ります（9 章）。</p>
+
+<!-- ================= 8 ================= -->
+<h2 id="s8">8. 前後の駆動配分と加速の限界</h2>
+<p>加速すると、慣性力で荷重が後ろに移ります（タイヤと車両運動学習ノート 7 章）。駆動輪の荷重が減る FF は不利、増える FR は有利です。4WD は 4 輪すべての荷重を使えます。</p>
+<div class="eq">N<sub>前</sub> = m g · l<sub>r</sub>/L − m a · h/L 　，　N<sub>後</sub> = m g · l<sub>f</sub>/L + m a · h/L <span class="c">l<sub>f</sub>, l<sub>r</sub>：重心から前軸・後軸までの距離、h：重心の高さ</span></div>
+<p>駆動輪が μ × 荷重 で頭打ちになる条件から、加速度の上限が求まります。</p>
+<div class="eq">FF：a = μ g · (l<sub>r</sub>/L) / (1 + μ h/L) 　，　FR：a = μ g · (l<sub>f</sub>/L) / (1 − μ h/L) 　，　4WD（理想配分）：a = μ g</div>
+<p>前後の配分が固定（前 k<sub>f</sub>：後 1 − k<sub>f</sub>）のフルタイム 4WD では、先に滑る車軸で決まります。</p>
+<div class="eq">a = min( μ g · (l<sub>r</sub>/L) / (k<sub>f</sub> + μ h/L) ,  μ g · (l<sub>f</sub>/L) / (1 − k<sub>f</sub> − μ h/L) )</div>
+<div class="calc">
+<div><label>前輪の荷重の割合（静止時）[%]</label><input id="aF" type="number" value="60"></div>
+<div><label>重心の高さ h [m]</label><input id="aH" type="number" step="0.05" value="0.55"></div>
+<div><label>ホイールベース L [m]</label><input id="aL" type="number" step="0.05" value="2.7"></div>
+<div><label>固定配分 4WD の前輪の割合 k<sub>f</sub> [%]</label><input id="aK" type="number" value="50"></div>
+<div><label>路面の μ（下の表）</label><input id="aM" type="number" step="0.05" value="0.3"></div>
+</div>
+<div class="kpi" id="aKpi"></div>
+<div class="chart"><h4>路面の μ と加速度の上限 [G]</h4><canvas id="cA" height="300"></canvas><div class="tip"></div>
+<div class="legend"><span><i style="border-top:2.5px solid var(--acc)"></i>FF</span><span><i style="border-top:2.5px solid var(--acc2)"></i>FR</span><span><i style="border-top:2.5px solid var(--acc4)"></i>4WD（固定配分）</span><span><i style="border-top:2.5px dashed var(--acc3)"></i>4WD（理想配分）＝ μ</span></div></div>
+<p class="note">初期値（前 60%）では FR の方が上限が低くなります。荷重移動の効果より、もともと後輪の荷重が 40% しかない不利の方が大きいからです。実際の FR 車は前後 50:50 前後に作られることが多いので、「前輪の荷重の割合」を 50 にして比べてみてください。</p>
+<p>雪道（μ ≈ 0.3）では、FF でも 4WD でも上限そのものが小さく、<b>4WD の効果は「2 倍近く加速できる」</b>ことです。一方で、<b>止まる力と曲がる力は駆動方式で変わりません</b>（ブレーキはもともと 4 輪にかかる）。4WD でも雪道の下り坂やカーブでは過信しないことが大切です。</p>
+
+<!-- ================= 9 ================= -->
+<h2 id="s9">9. トルクベクタリング</h2>
+<p><b>トルクベクタリング</b>は、左右（や前後）の駆動トルクの配分を積極的に変えて、車の向きを変える力（ヨーモーメント）を作る技術です。外輪に多く、内輪に少なく送れば、ハンドルを切った方向へ車を回す向きのモーメントが生まれ、<b>よく曲がる</b>ようになります。</p>
+<div class="eq">M<sub>z</sub> = (F<sub>外</sub> − F<sub>内</sub>) · b / 2 <span class="c">F：左右のタイヤの駆動力、b：トレッド</span></div>
+<div class="tbl"><table>
+<tr><th>方式</th><th>仕組み</th><th>特徴</th></tr>
+<tr><td><b>ブレーキ式</b></td><td>内輪にだけ軽くブレーキをかける（ESC の応用）</td><td>追加部品なし。減速してしまうので効果は控えめ</td></tr>
+<tr><td><b>アクティブデフ</b>（増速機構＋クラッチ）</td><td>左右それぞれに電子制御クラッチを置き、片側は少し<b>増速</b>した歯車を通す</td><td>クラッチは「速い側 → 遅い側」にしかトルクを送れない。外輪は内輪より速く回るので、外輪へ送るには、クラッチの入力側を外輪より速く回しておく必要がある（増速比 5〜10% 程度）</td></tr>
+<tr><td><b>2 モーター式</b>（EV）</td><td>左右の輪を別のモーターで駆動</td><td>デフ不要。外輪を力行・内輪を回生、という配分も自由。反応も速い</td></tr>
+</table></div>
+<div class="calc">
+<div><label>後輪の駆動力の合計 [N]</label><input id="tF" type="number" value="2000"></div>
+<div><label>外輪への配分 [%]</label><input id="tS" type="number" value="75"></div>
+<div><label>トレッド b [m]</label><input id="tB" type="number" step="0.01" value="1.55"></div>
+<div><label>重心から前軸までの距離 l<sub>f</sub> [m]</label><input id="tL" type="number" step="0.05" value="1.08"></div>
+</div>
+<div class="kpi" id="tKpi"></div>
+<p>ESC（ブレーキとシャシー制御学習ノート 10 章）は「ブレーキで 1 輪を減速」してヨーモーメントを作るので、スピンなどの<b>緊急時の立て直し</b>に向きます。トルクベクタリングは「駆動力の配り直し」で作るので減速せず、ふだんの<b>曲がりやすさ</b>を高めるのに使えます。3D 構造ビューアの「④ トルクベクタリング」で、配分を変えると旋回の円が小さくなる様子を見られます。</p>
+
+<!-- ================= 10 ================= -->
+<h2 id="s10">10. 計算ツール：左右で路面が違うときの発進</h2>
+<p>FF 車が、左の前輪だけ滑りやすい路面（例：路肩の凍結）に乗った状態から、アクセルを一定に踏んで発進します。0.2 ミリ秒ごとに、デフの種類ごとの左右のトルク配分 → 各輪の回転の変化 → スリップ率 → タイヤの駆動力（μ-s 曲線）→ 車の加速、を計算します。空転した輪はエンジンの回転上限（レブリミッター）で頭打ちになります。値を変えるとすぐに再計算されます。</p>
+<div class="calc">
+<div><label>デフの種類</label><select id="sD"><option value="open">オープンデフ</option><option value="brake">オープンデフ＋ブレーキ LSD（TCS）</option><option value="torsen">トルセン（トルク感応型）</option><option value="plate" selected>多板クラッチ LSD</option><option value="lock">デフロック（直結）</option></select></div>
+<div><label>左前輪の路面の μ</label><select id="sL"><option value="0.1" selected>0.1（氷）</option><option value="0.3">0.3（圧雪）</option><option value="0.5">0.5（濡れた砂利）</option><option value="0.8">0.8（乾いた舗装）</option></select></div>
+<div><label>右前輪の路面の μ</label><select id="sR"><option value="0.1">0.1（氷）</option><option value="0.3">0.3（圧雪）</option><option value="0.5">0.5（濡れた砂利）</option><option value="0.8" selected>0.8（乾いた舗装）</option></select></div>
+<div><label>駆動トルク（車軸、左右合計）[N·m]</label><input id="sT" type="number" step="100" value="2500"></div>
+<div><label>多板 LSD：イニシャルトルク [N·m]</label><input id="sP" type="number" value="100"></div>
+<div><label>トルセン：TBR</label><input id="sB" type="number" step="0.1" value="3"></div>
+</div>
+<div class="kpi" id="sKpi"></div>
+<div class="chart"><h4>車速と、左右の前輪の回転（周速）[km/h]</h4><canvas id="cS" height="300"></canvas><div class="tip"></div>
+<div class="legend"><span><i style="border-top:2.5px solid var(--fg)"></i>車速</span><span><i style="border-top:2px solid var(--acc)"></i>左前輪（滑りやすい側）の周速</span><span><i style="border-top:2px solid var(--acc2)"></i>右前輪の周速</span></div></div>
+<div class="chart"><h4>左右の前輪の駆動トルク [N·m]（デフから送られるトルク）</h4><canvas id="cQ" height="220"></canvas><div class="tip"></div>
+<div class="legend"><span><i style="border-top:2px solid var(--acc)"></i>左</span><span><i style="border-top:2px solid var(--acc2)"></i>右</span><span><i style="border-top:2px dashed #d0402c"></i>ブレーキ LSD のブレーキトルク（左右の速い側）</span></div></div>
+<h3>デフの種類ごとの比較（同じ路面・同じ駆動トルク）</h3>
+<div class="tbl"><table class="num" id="sCmp"></table></div>
+<p class="note">モデルの仮定：車両質量 1,500 kg、前輪の荷重の割合 60%（加速による荷重移動あり、重心高 0.55 m、ホイールベース 2.7 m）、タイヤ半径 0.30 m、1 輪あたりの回転部分の慣性 1.2 kg·m²。μ-s 曲線は μ(s) = μ<sub>peak</sub>·sin(1.5·atan(12s))（スリップ率 約 14% で最大、空転時は最大の約 8 割）。レブリミッターは車輪の周速 50 km/h 相当（デフケースの回転で判定するので、片輪がほぼ止まっていると、空転輪はその約 2 倍まで回る）。多板 LSD のカムの効き k = 0.35。ブレーキ LSD は、左右の回転差 1 rad/s あたり 300 N·m（最大 1,500 N·m）のブレーキを速い側にかける。走行抵抗は転がり抵抗のみ。</p>
+</div>
+
+<script>
+const $=id=>document.getElementById(id);
+const dark=matchMedia('(prefers-color-scheme: dark)');
+const css=n=>getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+const G=9.81;
+function prep(cv){const dpr=window.devicePixelRatio||1,w=cv.clientWidth,h=+cv.getAttribute('height');cv.width=w*dpr;cv.height=h*dpr;cv.style.height=h+'px';const c=cv.getContext('2d');c.setTransform(dpr,0,0,dpr,0,0);c.clearRect(0,0,w,h);c.font='12px "Yu Gothic UI",sans-serif';return {c,w,h};}
+const ticks=(lo,hi,n)=>{const st=Math.pow(10,Math.floor(Math.log10((hi-lo)/n)));const s=[1,2,2.5,5,10].map(m=>m*st).find(s=>(hi-lo)/s<=n)||st*10;const a=[];for(let x=Math.ceil(lo/s)*s;x<=hi+1e-9;x+=s)a.push(+x.toFixed(6));return a;};
+function frame(c,box,xr,yr,xl,yl,noGrid){
+  const {l,t,r,b}=box,X=x=>l+(x-xr[0])/(xr[1]-xr[0])*(r-l),Y=y=>b-(y-yr[0])/(yr[1]-yr[0])*(b-t);
+  c.strokeStyle=css('--grid');c.lineWidth=1;c.fillStyle=css('--muted');c.textAlign='right';c.textBaseline='middle';
+  ticks(yr[0],yr[1],5).forEach(y=>{if(!noGrid){c.beginPath();c.moveTo(l,Y(y));c.lineTo(r,Y(y));c.stroke();}c.fillText(y,l-5,Y(y));});
+  c.textAlign='center';c.textBaseline='top';ticks(xr[0],xr[1],7).forEach(x=>c.fillText(x,X(x),b+5));
+  c.strokeStyle=css('--muted');c.beginPath();c.moveTo(l,b);c.lineTo(r,b);c.stroke();
+  c.fillText(xl,(l+r)/2,b+20);c.save();c.translate(12,(t+b)/2);c.rotate(-Math.PI/2);c.fillText(yl,0,-6);c.restore();
+  return {X,Y};
+}
+function tip(cv,html,x,y){const t=cv.parentNode.querySelector('.tip');if(!html){t.style.display='none';return;}t.innerHTML=html;t.style.display='block';const pw=cv.parentNode.clientWidth;t.style.left=Math.max(4,Math.min(x+14,pw-t.offsetWidth-4))+'px';t.style.top=(y+10)+'px';}
+function line(c,pts,X,Y,col,w,dash){c.strokeStyle=col;c.lineWidth=w;c.lineJoin='round';c.setLineDash(dash||[]);c.beginPath();pts.forEach(([x,y],k)=>k?c.lineTo(X(x),Y(y)):c.moveTo(X(x),Y(y)));c.stroke();c.setLineDash([]);}
+function dot(c,x,y,col){c.fillStyle=col;c.strokeStyle=css('--bg');c.lineWidth=2;c.beginPath();c.arc(x,y,5,0,7);c.fill();c.stroke();}
+const num=id=>parseFloat($(id).value);
+function hover(cv,box,pick,draw){const c=cv.getContext('2d'),snap=c.getImageData(0,0,cv.width,cv.height);
+  cv.onmousemove=e=>{const rc=cv.getBoundingClientRect(),mx=e.clientX-rc.left,my=e.clientY-rc.top;if(mx<box.l||mx>box.r){c.putImageData(snap,0,0);tip(cv);return;}
+    c.putImageData(snap,0,0);const h=draw(c,pick(mx,my),mx,my);tip(cv,h,mx,my);};
+  cv.onmouseleave=()=>{c.putImageData(snap,0,0);tip(cv);};}
+const rpm=w=>w*60/(2*Math.PI);
+
+// ================= 3章：旋回時の左右の回転差 =================
+function wheelCalc(){
+  const V=num('wV')/3.6,R=num('wR'),b=num('wB'),r=num('wr');if(!(R>b/2&&r>0))return;
+  const wc=V/r,wo=wc*(1+b/(2*R)),wi=wc*(1-b/(2*R)),wp=(wo-wi)/2*16/10;
+  $('wKpi').innerHTML=`<div><small>デフケース（直進と同じ）</small><b>${rpm(wc).toFixed(0)} rpm</b></div><div><small>外側のタイヤ</small><b>${rpm(wo).toFixed(0)} rpm</b><small>+${(b/(2*R)*100).toFixed(1)}%</small></div><div><small>内側のタイヤ</small><b>${rpm(wi).toFixed(0)} rpm</b><small>−${(b/(2*R)*100).toFixed(1)}%</small></div><div><small>ピニオンギヤの自転</small><b>${rpm(wp).toFixed(0)} rpm</b><small>直進では 0</small></div>`;
+  const cv=$('cW'),{c,w,h}=prep(cv),box={l:56,t:12,r:w-12,b:h-42},xr=[3,50],yr=[60,140],{X,Y}=frame(c,box,xr,yr,'旋回半径 R [m]','回転速度 [%]');
+  const o=[],i=[];for(let x=3;x<=50;x+=0.25){o.push([x,100*(1+b/(2*x))]);i.push([x,Math.max(0,100*(1-b/(2*x)))]);}
+  line(c,[[3,100],[50,100]],X,Y,css('--muted'),1.5,[6,4]);line(c,o,X,Y,css('--acc2'),2.5);line(c,i,X,Y,css('--acc'),2.5);
+  if(R>=3&&R<=50){dot(c,X(R),Y(100*(1+b/(2*R))),css('--acc2'));dot(c,X(R),Y(100*(1-b/(2*R))),css('--acc'));}
+  c.fillStyle=css('--fg');c.textAlign='left';c.textBaseline='bottom';c.fillText('最小旋回半径（約 5 m）付近では左右で ±15% 以上も違う',X(6),Y(135));
+  hover(cv,box,mx=>xr[0]+(mx-box.l)/(box.r-box.l)*(xr[1]-xr[0]),(c,x)=>{const a=100*(1+b/(2*x)),d=100*(1-b/(2*x));dot(c,X(x),Y(a),css('--acc2'));dot(c,X(x),Y(d),css('--acc'));
+    return `<b>R = ${x.toFixed(1)} m</b><br>外側 ${a.toFixed(1)}%<br>内側 ${d.toFixed(1)}%<br>差 ${(a-d).toFixed(1)}%`;});
+}
+
+// ================= 5章：デフの種類と駆動力の上限 =================
+function lsdLimit(muL,muH,N,P,k,TBR,r){
+  const TL=muL*N*r,TH=muH*N*r,cap=x=>Math.min(x,TH);
+  const open=2*Math.min(TL,TH),tor=Math.min(TL,TH)+cap(TBR*Math.min(TL,TH)),
+    // 多板：TH' − TL = P + k(TL + TH') → TH' = (TL(1+k) + P)/(1−k)
+    pl=TL+cap((TL*(1+k)+P)/(1-k)),lk=TL+TH;
+  return {open:open/r,torsen:tor/r,plate:Math.min(pl,lk)/r,lock:lk/r};}
+function lsdChart(){
+  const muH=num('lH'),N=num('lN'),P=num('lP'),k=Math.min(0.9,num('lK')),TBR=Math.max(1,num('lT')),r=0.3;if(!(muH>0&&N>0))return;
+  const cv=$('cL'),{c,w,h}=prep(cv),box={l:60,t:12,r:w-12,b:h-42},xr=[0,muH],ym=Math.ceil(2*muH*N/1000)*1000,{X,Y}=frame(c,box,xr,[0,ym],'左（悪い側）の μ','駆動力の上限 [N]');
+  const S={open:[],torsen:[],plate:[],lock:[]};for(let m=0;m<=muH+1e-9;m+=muH/200){const L=lsdLimit(m,muH,N,P,k,TBR,r);for(const key in S)S[key].push([m,L[key]]);}
+  line(c,S.lock,X,Y,css('--acc3'),2.5,[6,4]);line(c,S.plate,X,Y,css('--acc2'),2.5);line(c,S.torsen,X,Y,css('--acc'),2.5);line(c,S.open,X,Y,css('--muted'),2.5);
+  hover(cv,box,mx=>Math.max(0,Math.min(muH,(mx-box.l)/(box.r-box.l)*muH)),(c,m)=>{const L=lsdLimit(m,muH,N,P,k,TBR,r);[['open','--muted'],['torsen','--acc'],['plate','--acc2'],['lock','--acc3']].forEach(([q,col])=>dot(c,X(m),Y(L[q]),css(col)));
+    return `<b>左 μ = ${m.toFixed(2)}・右 μ = ${muH}</b><br>オープンデフ ${L.open.toFixed(0)} N<br>トルセン ${L.torsen.toFixed(0)} N<br>多板 LSD ${L.plate.toFixed(0)} N<br>デフロック ${L.lock.toFixed(0)} N`;});
+}
+
+// ================= 6章：自在継手 =================
+function ujChart(){
+  const b=num('uB')*Math.PI/180,N=num('uN');if(!(b>=0&&b<1.4))return;
+  const mx=1/Math.cos(b),mn=Math.cos(b);
+  $('uKpi').innerHTML=`<div><small>出力の最大</small><b>${(mx*100).toFixed(1)}%</b><small>${(N*mx).toFixed(0)} rpm</small></div><div><small>出力の最小</small><b>${(mn*100).toFixed(1)}%</b><small>${(N*mn).toFixed(0)} rpm</small></div><div><small>速度むらの幅</small><b>±${((mx-mn)/2*100).toFixed(1)}%</b><small>1 回転に 2 往復（${(N*2/60).toFixed(0)} Hz）</small></div>`;
+  const cv=$('cU'),{c,w,h}=prep(cv),box={l:56,t:12,r:w-12,b:h-42},lo=Math.min(0.6,Math.floor(mn*20)/20-0.05),hi=Math.max(1.4,Math.ceil(mx*20)/20+0.05),{X,Y}=frame(c,box,[0,360],[lo,hi],'入力軸の回転角 θ [°]','ω₂ / ω₁');
+  const f=th=>{const s=Math.sin(th*Math.PI/180);return Math.cos(b)/(1-Math.sin(b)**2*s*s);};const p=[];for(let th=0;th<=360;th+=1)p.push([th,f(th)]);
+  line(c,[[0,1],[360,1]],X,Y,css('--acc3'),2.5,[6,4]);line(c,p,X,Y,css('--acc2'),2.5);
+  hover(cv,box,mx=>Math.max(0,Math.min(360,(mx-box.l)/(box.r-box.l)*360)),(c,th)=>{dot(c,X(th),Y(f(th)),css('--acc2'));return `<b>θ = ${th.toFixed(0)}°</b><br>出力 ${(f(th)*100).toFixed(1)}%（${(N*f(th)).toFixed(0)} rpm）`;});
+}
+
+// ================= 7章：前後の回転差 =================
+function cornerCalc(){
+  const R=num('cR'),L=num('cLw');if(!(R>0&&L>0))return;const Rf=Math.hypot(R,L),d=(Rf/R-1)*100;
+  $('cKpi').innerHTML=`<div><small>前軸の中心の旋回半径</small><b>${Rf.toFixed(2)} m</b><small>後軸 ${R.toFixed(2)} m</small></div><div><small>前輪が後輪より多く回る割合</small><b>${d.toFixed(1)}%</b></div><div><small>1 周（後軸で ${(2*Math.PI*R).toFixed(1)} m）の距離の差</small><b>${(2*Math.PI*(Rf-R)).toFixed(2)} m</b><small>直結だとこの分をタイヤが滑って吸収</small></div>`;
+}
+
+// ================= 8章：加速の限界 =================
+function accLim(mu,fr,h,L,kf){const lr=fr*L,lf=L-lr,hl=h/L;
+  const ff=mu*(lr/L)/(1+mu*hl),d=1-mu*hl,fr_=d>0?mu*(lf/L)/d:mu;
+  const a1=mu*(lr/L)/(kf+mu*hl),d2=1-kf-mu*hl,a2=d2>0?mu*(lf/L)/d2:Infinity;
+  return {ff,fr:Math.min(fr_,mu*1.5),fix:Math.min(a1,a2,mu),ideal:mu};}
+function accChart(){
+  const fr=num('aF')/100,h=num('aH'),L=num('aL'),kf=num('aK')/100,mu=num('aM');if(!(fr>0&&fr<1&&L>0&&kf>=0&&kf<=1))return;
+  const A=accLim(mu,fr,h,L,kf),t100=a=>a>0?(100/3.6/(a*G)).toFixed(1)+' s':'—';
+  $('aKpi').innerHTML=[['FF',A.ff],['FR',A.fr],[`4WD（${(kf*100).toFixed(0)}:${(100-kf*100).toFixed(0)}）`,A.fix],['4WD（理想）',A.ideal]].map(([n,a])=>`<div><small>${n}・μ = ${mu}</small><b>${a.toFixed(2)} G</b><small>0-100 km/h の下限 ${t100(a)}</small></div>`).join('');
+  const cv=$('cA'),{c,w,h:hh}=prep(cv),box={l:56,t:12,r:w-12,b:hh-42},{X,Y}=frame(c,box,[0,1.2],[0,1.2],'路面の μ','加速度の上限 [G]');
+  const S={ff:[],fr:[],fix:[],ideal:[]};for(let m=0;m<=1.2001;m+=0.01){const a=accLim(m,fr,h,L,kf);for(const k in S)S[k].push([m,a[k]]);}
+  line(c,S.ideal,X,Y,css('--acc3'),2.5,[6,4]);line(c,S.fix,X,Y,css('--acc4'),2.5);line(c,S.fr,X,Y,css('--acc2'),2.5);line(c,S.ff,X,Y,css('--acc'),2.5);
+  c.strokeStyle=css('--muted');c.setLineDash([2,3]);c.beginPath();c.moveTo(X(mu),box.t);c.lineTo(X(mu),box.b);c.stroke();c.setLineDash([]);
+  hover(cv,box,mx=>Math.max(0,Math.min(1.2,(mx-box.l)/(box.r-box.l)*1.2)),(c,m)=>{const a=accLim(m,fr,h,L,kf);[['ff','--acc'],['fr','--acc2'],['fix','--acc4']].forEach(([k,col])=>dot(c,X(m),Y(a[k]),css(col)));
+    return `<b>μ = ${m.toFixed(2)}</b><br>FF ${a.ff.toFixed(2)} G<br>FR ${a.fr.toFixed(2)} G<br>4WD 固定配分 ${a.fix.toFixed(2)} G<br>4WD 理想 ${a.ideal.toFixed(2)} G`;});
+}
+
+// ================= 9章：トルクベクタリング =================
+function tvCalc(){
+  const F=num('tF'),s=num('tS')/100,b=num('tB'),lf=num('tL');if(!(F>=0&&b>0&&lf>0))return;
+  const Fo=F*s,Fi=F*(1-s),Mz=(Fo-Fi)*b/2;
+  $('tKpi').innerHTML=`<div><small>外輪・内輪の駆動力</small><b>${Fo.toFixed(0)} / ${Fi.toFixed(0)} N</b></div><div><small>ヨーモーメント M<sub>z</sub></small><b>${Mz.toFixed(0)} N·m</b><small>${Mz>=0?'曲がる向き（回頭を助ける）':'曲がりにくくする向き'}</small></div><div><small>前輪の横力に換算</small><b>${(Mz/lf).toFixed(0)} N</b><small>M<sub>z</sub> / l<sub>f</sub>（前輪だけで同じモーメントを作る場合）</small></div><div><small>ブレーキ式で同じ M<sub>z</sub> を作ると</small><b>${(2*Math.abs(Mz)/b).toFixed(0)} N</b><small>内輪のブレーキ力（その分減速する）</small></div>`;
+}
+
+// ================= 10章：発進シミュレーション =================
+const SIM={m:1500,fr:0.6,h:0.55,L:2.7,r:0.3,J:1.2,wlim:50/3.6/0.3,k:0.35,Kb:300,Tbmax:1500};
+const muS=(s,mp)=>mp*Math.sin(1.5*Math.atan(12*s));
+function launch(p){
+  const {m,fr,h,L,r,J,wlim}=SIM,dt=2e-4,T=6;let v=0,a=0,wL=0,wR=0,x=0,Eslip=0,Ebr=0;const log=[];let t5=null;
+  for(let n=0,t=0;t<T;n++,t=n*dt){
+    const Nf=Math.max(0,(m*G*fr-m*a*h/L))/2,vd=Math.max(Math.abs(wL*r),v,1);
+    const sL=(wL*r-v)/vd,sR=(wR*r-v)/vd,FL=muS(sL,p.muL)*Nf,FR=muS(sR,p.muR)*Nf;
+    const wc=(wL+wR)/2,Tin=p.T*Math.max(0,Math.min(1,(wlim-wc)/3));
+    let TL=Tin/2,TR=Tin/2,TbL=0,TbR=0,locked=false;
+    if(p.d==='brake'){const d=wL-wR,Tb=Math.min(SIM.Tbmax,SIM.Kb*Math.abs(d));if(d>0)TbL=Tb;else TbR=Tb;}
+    else if(p.d!=='open'){
+      const cap=p.d==='lock'?Infinity:p.d==='torsen'?Tin*(p.TBR-1)/(p.TBR+1):p.P+SIM.k*Tin;
+      const req=(FL-FR)*r; // ロック時：TL−TR
+      if(Math.abs(wL-wR)<1e-3&&Math.abs(req)<=cap){TL=Tin/2+req/2;TR=Tin/2-req/2;locked=true;}
+      else{const lf=Math.abs(wL-wR)<1e-3?req<0:wL>wR;TL=Tin/2+(lf?-cap/2:cap/2);TR=Tin-TL;}
+    }
+    const fb=(w,Tb)=>w>0?Tb:0;
+    wL=Math.max(0,wL+(TL-FL*r-fb(wL,TbL))/J*dt);wR=Math.max(0,wR+(TR-FR*r-fb(wR,TbR))/J*dt);
+    if(locked){const w=(wL+wR)/2;wL=w;wR=w;}
+    const Fres=v>0.01?0.012*m*G:0;a=Math.max(v>0?-5:0,(FL+FR-Fres)/(m*1.03));v=Math.max(0,v+a*dt);x+=v*dt;
+    Eslip+=(Math.max(0,wL*r-v)*FL+Math.max(0,wR*r-v)*FR)*dt;Ebr+=(TbL*wL+TbR*wR)*dt;
+    if(n%250===0)log.push({t,v:v*3.6,uL:wL*r*3.6,uR:wR*r*3.6,TL,TR,Tb:TbL+TbR,FL,FR});
+    if(t5===null&&t>=5)t5={v:v*3.6,x};
+  }
+  return {log,t5,Eslip,Ebr};}
+const DN={open:'オープンデフ',brake:'ブレーキ LSD（TCS）',torsen:'トルセン',plate:'多板クラッチ LSD',lock:'デフロック'};
+function simRun(){
+  const p={d:$('sD').value,muL:num('sL'),muR:num('sR'),T:num('sT'),P:num('sP'),TBR:Math.max(1,num('sB'))};if(!(p.T>0))return;
+  const S=launch(p),lg=S.log,avgF=lg.slice(-40).reduce((s,o)=>s+o.FL+o.FR,0)/40;
+  $('sKpi').innerHTML=`<div><small>5 秒後の車速</small><b>${S.t5.v.toFixed(1)} km/h</b></div><div><small>5 秒間に進んだ距離</small><b>${S.t5.x.toFixed(1)} m</b></div><div><small>後半の駆動力（左＋右）</small><b>${avgF.toFixed(0)} N</b><small>${(avgF/SIM.m/G).toFixed(2)} G</small></div><div><small>空転で捨てたエネルギー</small><b>${(S.Eslip/1000).toFixed(1)} kJ</b><small>ブレーキの熱 ${(S.Ebr/1000).toFixed(1)} kJ</small></div>`;
+  {const cv=$('cS'),{c,w,h}=prep(cv),box={l:50,t:12,r:w-12,b:h-42},ym=Math.ceil(Math.max(20,...lg.map(o=>Math.max(o.uL,o.uR)))/10)*10,{X,Y}=frame(c,box,[0,6],[0,ym],'時間 [s]','[km/h]');
+   line(c,lg.map(o=>[o.t,o.uL]),X,Y,css('--acc'),2);line(c,lg.map(o=>[o.t,o.uR]),X,Y,css('--acc2'),2);line(c,lg.map(o=>[o.t,o.v]),X,Y,css('--fg'),2.5);
+   hover(cv,box,mx=>Math.max(0,Math.min(6,(mx-box.l)/(box.r-box.l)*6)),(c,t)=>{const o=lg.reduce((u,b)=>Math.abs(b.t-t)<Math.abs(u.t-t)?b:u);dot(c,X(o.t),Y(o.v),css('--fg'));
+     const sl=u=>o.v>1?((u-o.v)/Math.max(u,o.v)*100).toFixed(0)+'%':'—';return `<b>t = ${o.t.toFixed(2)} s</b><br>車速 ${o.v.toFixed(1)} km/h<br>左輪 ${o.uL.toFixed(1)} km/h（スリップ ${sl(o.uL)}）<br>右輪 ${o.uR.toFixed(1)} km/h（スリップ ${sl(o.uR)}）<br>駆動力 左 ${o.FL.toFixed(0)} N・右 ${o.FR.toFixed(0)} N`;});}
+  {const cv=$('cQ'),{c,w,h}=prep(cv),box={l:50,t:12,r:w-12,b:h-42},ym=Math.ceil(Math.max(200,...lg.map(o=>Math.max(o.TL,o.TR,o.Tb)))/200)*200,{X,Y}=frame(c,box,[0,6],[0,ym],'時間 [s]','[N·m]');
+   line(c,lg.map(o=>[o.t,o.TL]),X,Y,css('--acc'),2);line(c,lg.map(o=>[o.t,o.TR]),X,Y,css('--acc2'),2);if(p.d==='brake')line(c,lg.map(o=>[o.t,o.Tb]),X,Y,'#d0402c',1.8,[5,3]);
+   hover(cv,box,mx=>Math.max(0,Math.min(6,(mx-box.l)/(box.r-box.l)*6)),(c,t)=>{const o=lg.reduce((u,b)=>Math.abs(b.t-t)<Math.abs(u.t-t)?b:u);dot(c,X(o.t),Y(o.TL),css('--acc'));dot(c,X(o.t),Y(o.TR),css('--acc2'));
+     return `<b>t = ${o.t.toFixed(2)} s</b><br>左 ${o.TL.toFixed(0)} N·m<br>右 ${o.TR.toFixed(0)} N·m${p.d==='brake'?`<br>ブレーキ ${o.Tb.toFixed(0)} N·m`:''}`;});}
+  const rows=Object.keys(DN).map(d=>{const R=d===p.d?S:launch({...p,d});return `<tr${d===p.d?' style="font-weight:bold"':''}><td>${DN[d]}</td><td>${R.t5.v.toFixed(1)}</td><td>${R.t5.x.toFixed(1)}</td><td>${(R.Eslip/1000).toFixed(1)}</td><td>${(R.Ebr/1000).toFixed(1)}</td></tr>`;}).join('');
+  $('sCmp').innerHTML=`<tr><th>デフの種類</th><th>5 秒後の車速 [km/h]</th><th>5 秒間の距離 [m]</th><th>空転の損失 [kJ]</th><th>ブレーキの熱 [kJ]</th></tr>${rows}`;
+}
+
+let tmr=null;const later=f=>{clearTimeout(tmr);tmr=setTimeout(f,150)};
+function all(){wheelCalc();lsdChart();ujChart();cornerCalc();accChart();tvCalc();simRun();}
+document.querySelectorAll('.calc input,.calc select').forEach(e=>e.addEventListener('input',()=>{const k=e.id[0];
+  if(k==='w')wheelCalc();else if(k==='l')lsdChart();else if(k==='u')ujChart();else if(k==='c')cornerCalc();else if(k==='a')accChart();else if(k==='t')tvCalc();else later(simRun);}));
+addEventListener('resize',()=>later(all));dark.addEventListener('change',all);
+all();
+</script>
+</body>
+</html>

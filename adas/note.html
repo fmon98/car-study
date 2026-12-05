@@ -1,0 +1,387 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ADAS・自動運転学習ノート</title>
+<style>
+:root{--bg:#fbfaf7;--fg:#1f2328;--muted:#5b6470;--line:#d9d5cc;--acc:#1f5fa8;--acc2:#b8561d;--acc3:#2f7d4a;--acc4:#7a4fb0;--box:#f1eee7;--eq:#eef3fa;--grid:#e4e0d8;--band:rgba(184,86,29,.13)}
+@media (prefers-color-scheme:dark){:root{--bg:#17191c;--fg:#e6e6e3;--muted:#a3a9b1;--line:#3a3d42;--acc:#79aef0;--acc2:#f0a06b;--acc3:#6cc58a;--acc4:#b896e8;--box:#212328;--eq:#1d2633;--grid:#2c2f34;--band:rgba(240,160,107,.16)}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.8 "Yu Gothic UI","Meiryo",sans-serif}
+.wrap{max-width:920px;margin:0 auto;padding:24px 16px 80px}
+h1{font-size:1.9em;margin:.2em 0 .1em}
+h2{font-size:1.4em;margin:2.2em 0 .6em;padding-bottom:.2em;border-bottom:2px solid var(--acc)}
+h3{font-size:1.12em;margin:1.6em 0 .4em;color:var(--acc)}
+.lead{color:var(--muted)}
+nav{background:var(--box);border:1px solid var(--line);border-radius:8px;padding:12px 18px;margin:20px 0}
+nav ol{margin:0;padding-left:1.4em;columns:2}
+nav a,.lead a{color:var(--acc);text-decoration:none}
+.eq{background:var(--eq);border-left:4px solid var(--acc);padding:10px 16px;margin:12px 0;font-family:"Cambria Math","Cambria","Times New Roman",serif;font-size:1.12em;overflow-x:auto;white-space:nowrap}
+.eq .c{font-family:"Yu Gothic UI",sans-serif;font-size:.8em;color:var(--muted);margin-left:1.2em}
+.var{font-size:.92em;color:var(--muted);margin:-4px 0 12px 4px}
+.ex{background:var(--box);border:1px solid var(--line);border-left:4px solid var(--acc2);border-radius:6px;padding:10px 16px;margin:14px 0}
+.ex b.t{color:var(--acc2)}
+table{border-collapse:collapse;width:100%;margin:10px 0;font-size:.95em}
+th,td{border:1px solid var(--line);padding:6px 10px;text-align:left;vertical-align:top}
+th{background:var(--box)}
+.tbl{overflow-x:auto}
+figure{margin:16px 0;text-align:center}
+figure svg{max-width:100%;height:auto}
+figcaption{font-size:.9em;color:var(--muted)}
+svg text{fill:var(--fg);font-family:"Yu Gothic UI",sans-serif}
+.s{stroke:var(--fg);fill:none;stroke-width:2}
+.f1{fill:var(--acc);opacity:.25;stroke:var(--acc);stroke-width:2}
+.f2{fill:var(--acc2);opacity:.25;stroke:var(--acc2);stroke-width:2}
+.f3{fill:var(--acc3);opacity:.25;stroke:var(--acc3);stroke-width:2}
+.f4{fill:var(--acc4);opacity:.25;stroke:var(--acc4);stroke-width:2}
+.calc{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px;background:var(--box);padding:14px;border-radius:8px;border:1px solid var(--line)}
+.calc label{font-size:.9em;color:var(--muted);display:block}
+.calc input,.calc select{width:100%;padding:5px 8px;font-size:1em;border:1px solid var(--line);border-radius:4px;background:var(--bg);color:var(--fg)}
+.num td:nth-child(n+2){text-align:right;font-variant-numeric:tabular-nums}
+.note{font-size:.9em;color:var(--muted)}
+.chart{position:relative;background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:8px;margin:12px 0}
+.chart h4{margin:0 0 4px;font-size:.95em}
+.chart canvas{width:100%;display:block}
+.tip{position:absolute;pointer-events:none;background:var(--box);border:1px solid var(--line);border-radius:6px;padding:4px 8px;font-size:.82em;line-height:1.5;display:none;white-space:nowrap;box-shadow:0 2px 6px rgba(0,0,0,.15);z-index:2}
+.legend{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:.82em;color:var(--muted);margin-top:4px;align-items:center}
+.legend i{display:inline-block;width:20px;height:0;margin-right:4px;vertical-align:middle}
+.legend b.sw{display:inline-block;width:12px;height:12px;border-radius:2px;margin-right:4px;vertical-align:-1px}
+.kpi{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin:12px 0}
+.kpi div{background:var(--box);border:1px solid var(--line);border-radius:8px;padding:8px 12px}
+.kpi small{display:block;color:var(--muted);font-size:.82em}
+.kpi b{font-size:1.5em;font-variant-numeric:tabular-nums}
+.warn{color:#d0402c;font-weight:bold}
+.eq .c{display:block;margin:4px 0 0;white-space:normal}
+</style>
+</head>
+<body>
+<div class="wrap">
+<h1>ADAS・自動運転学習ノート</h1>
+<p class="lead"><b>ADAS</b>（Advanced Driver-Assistance Systems：先進運転支援システム）と自動運転の仕組みを、「認知 → 判断 → 操作」の流れに沿って、図と物理式でまとめます。センサーの原理、センサーフュージョン、ACC（車間距離制御）、AEB（衝突被害軽減ブレーキ）、LKA（車線維持支援）を扱い、最後に AEB が<b>いつ・どれだけブレーキをかければぶつからないか</b>を試すシミュレーションがあります。これまでのノートの「ブレーキ」「ステアリング」「ECU と通信」を全部使う、まとめのテーマです。ブラウザでそのまま開けます（オフライン可）。<br>
+<b>▶ <a href="3d.html">3D構造ビューア</a></b>（センサーの検知範囲、ACC の追従、AEB の作動、LKA の車線維持を立体的に動かして見られます）<br>
+関連：<b><a href="../brake-chassis/note.html">ブレーキとシャシー制御学習ノート</a></b>（制動距離と ABS）／<b><a href="../suspension-steering/note.html">サスペンションとステアリング学習ノート</a></b>（EPS と旋回）／<b><a href="../ee-architecture/note.html">E/Eアーキテクチャ学習ノート</a></b>（ECU・通信・機能安全）</p>
+
+<nav><b>目次</b>
+<ol>
+<li><a href="#s1">ADAS と自動運転の全体像</a></li>
+<li><a href="#s2">自動運転のレベル</a></li>
+<li><a href="#s3">センサーの種類と原理</a></li>
+<li><a href="#s4">センサーフュージョン</a></li>
+<li><a href="#s5">認識：物体と車線を見つける</a></li>
+<li><a href="#s6">ACC（車間距離制御）</a></li>
+<li><a href="#s7">AEB（衝突被害軽減ブレーキ）</a></li>
+<li><a href="#s8">LKA（車線維持支援）</a></li>
+<li><a href="#s9">自動運転のシステム構成と安全</a></li>
+<li><a href="#s10">計算ツール：AEB の作動タイミングと衝突回避</a></li>
+</ol></nav>
+
+<!-- ================= 1 ================= -->
+<h2 id="s1">1. ADAS と自動運転の全体像</h2>
+<p>人が運転するときは、目で見て（<b>認知</b>）、どうするか決めて（<b>判断</b>）、ハンドルやペダルを動かします（<b>操作</b>）。ADAS と自動運転は、この 3 つの一部または全部を機械が受け持ちます。</p>
+<figure>
+<svg viewBox="0 0 860 210" width="860">
+<defs><marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" style="fill:var(--fg)"/></marker></defs>
+<rect x="20" y="40" width="240" height="120" rx="10" class="f3"/><text x="140" y="70" text-anchor="middle" font-weight="bold">認知</text><text x="140" y="96" text-anchor="middle" font-size="13">センサー：カメラ・レーダー・LiDAR</text><text x="140" y="118" text-anchor="middle" font-size="13">→ 物体・車線・自分の位置</text><text x="140" y="140" text-anchor="middle" font-size="12" style="fill:var(--muted)">3〜5 章</text>
+<rect x="310" y="40" width="240" height="120" rx="10" class="f1"/><text x="430" y="70" text-anchor="middle" font-weight="bold">判断</text><text x="430" y="96" text-anchor="middle" font-size="13">危険の予測・走る経路と速度を決める</text><text x="430" y="118" text-anchor="middle" font-size="13">（ADAS ECU・中央コンピュータ）</text><text x="430" y="140" text-anchor="middle" font-size="12" style="fill:var(--muted)">6〜9 章</text>
+<rect x="600" y="40" width="240" height="120" rx="10" class="f2"/><text x="720" y="70" text-anchor="middle" font-weight="bold">操作</text><text x="720" y="96" text-anchor="middle" font-size="13">駆動力・ブレーキ・EPS に指令</text><text x="720" y="118" text-anchor="middle" font-size="13">（CAN・Ethernet 経由）</text><text x="720" y="140" text-anchor="middle" font-size="12" style="fill:var(--muted)">各ノートのアクチュエーター</text>
+<path d="M260,100 H306" class="s" marker-end="url(#ar)"/><path d="M550,100 H596" class="s" marker-end="url(#ar)"/>
+<path d="M720,160 V190 H140 V164" class="s" style="stroke-dasharray:6 4" marker-end="url(#ar)"/><text x="430" y="185" text-anchor="middle" font-size="13">車が動き、周りの状況が変わる → また認知</text>
+</svg>
+<figcaption>図1　認知・判断・操作の流れ</figcaption>
+</figure>
+<div class="tbl"><table>
+<tr><th>機能</th><th>何をするか</th><th>使う主なセンサー</th><th>動かすもの</th></tr>
+<tr><td><b>AEB</b>（衝突被害軽減ブレーキ）</td><td>ぶつかりそうなとき、警報を出し、自動でブレーキをかける</td><td>カメラ＋レーダー</td><td>ブレーキ（ESC の油圧ユニット）</td></tr>
+<tr><td><b>ACC</b>（アダプティブクルーズコントロール）</td><td>前の車との車間を保って、加速・減速する</td><td>レーダー（＋カメラ）</td><td>駆動力・ブレーキ</td></tr>
+<tr><td><b>LKA</b>（車線維持支援）／LCA（車線中央維持）</td><td>車線からはみ出しそうなとき、または常に、ハンドル操作を手伝う</td><td>カメラ</td><td>EPS</td></tr>
+<tr><td>BSM（後側方警報）</td><td>斜め後ろの車を知らせる</td><td>後ろの角のレーダー</td><td>ミラーのランプ</td></tr>
+<tr><td>自動駐車</td><td>駐車枠に自動で入れる</td><td>超音波センサー・周囲カメラ</td><td>EPS・駆動・ブレーキ・変速</td></tr>
+</table></div>
+
+<!-- ================= 2 ================= -->
+<h2 id="s2">2. 自動運転のレベル</h2>
+<p>自動運転の段階は、米国の自動車技術会（SAE）の基準 J3016 の<b>レベル 0〜5</b>で表すのが一般的です。大事な分かれ目は、<b>周りを見て責任を持つのが人か、システムか</b>です。</p>
+<div class="tbl"><table>
+<tr><th>レベル</th><th>名前</th><th>システムがすること</th><th>運転者</th><th>例</th></tr>
+<tr><td>0</td><td>運転自動化なし</td><td>警報だけ（衝突警報など）</td><td rowspan="3">常に周りを見て運転する（<b>運転の主体は人</b>）</td><td>—</td></tr>
+<tr><td>1</td><td>運転支援</td><td>前後（ACC）<b>または</b>左右（LKA）の一方を支援</td><td>ACC だけを使う</td></tr>
+<tr><td>2</td><td>部分運転自動化</td><td>前後<b>と</b>左右の両方を同時に支援</td><td>ACC＋LCA、高速道路での手放し運転（監視つき）</td></tr>
+<tr><td>3</td><td>条件付き運転自動化</td><td>決められた条件（ODD）の中では、システムが運転し周りも監視する</td><td>システムから頼まれたら<b>すぐに運転を代わる</b></td><td>高速道路の渋滞中の自動運転（日本では 2021 年に市販車が登場）</td></tr>
+<tr><td>4</td><td>高度運転自動化</td><td>ODD の中では、困ったときの対処も含めてすべてシステム</td><td>ODD の中では不要</td><td>決まったルートの無人の移動サービス（日本では 2023 年に制度化）</td></tr>
+<tr><td>5</td><td>完全運転自動化</td><td>どこでも、どんな条件でもシステムが運転</td><td>不要</td><td>実現していない</td></tr>
+</table></div>
+<p><b>ODD</b>（Operational Design Domain：運行設計領域）は、そのシステムが安全に動けるように設計された条件（道路の種類、速度、天候、時間帯など）のことです。レベル 3 以上では、ODD を出る前に運転者へ引き継ぐ（または安全に止まる）仕組みが必要です。</p>
+
+<!-- ================= 3 ================= -->
+<h2 id="s3">3. センサーの種類と原理</h2>
+<div class="tbl"><table>
+<tr><th>センサー</th><th>測れるもの</th><th>得意</th><th>苦手</th><th>距離の目安</th></tr>
+<tr><td><b>カメラ</b></td><td>色・形・文字</td><td>物の種類（車・人・標識）、車線、信号の色。安い</td><td>距離と速度の精度、夜・逆光・霧・雨</td><td>〜150 m（単眼で距離は推定）</td></tr>
+<tr><td><b>ミリ波レーダー</b>（77 GHz）</td><td>距離・相対速度・方向</td><td>距離と速度を直接・正確に。雨・霧・夜に強い</td><td>物の種類、横方向の細かさ、止まっている物と道路わきの物の区別</td><td>〜250 m（前方の長距離用）</td></tr>
+<tr><td><b>LiDAR</b>（ライダー）</td><td>レーザーで点の 3 次元位置（点群）</td><td>形と距離を細かく。夜にも強い</td><td>高価。雨・雪・霧で弱まる。汚れ</td><td>〜200 m</td></tr>
+<tr><td><b>超音波センサー</b></td><td>近くの物までの距離</td><td>とても安い。駐車時の近距離</td><td>数 m まで。速い速度では使えない</td><td>〜5 m</td></tr>
+</table></div>
+<h3>ミリ波レーダー（FMCW 方式）</h3>
+<p>周波数を少しずつ上げながら電波を出し（<b>チャープ</b>）、跳ね返ってきた電波と今出している電波の<b>周波数の差（ビート周波数）</b>から距離を求めます。遠い物ほど往復に時間がかかり、差が大きくなります。また、近づいてくる物からの反射は周波数が少し上がる（<b>ドップラー効果</b>）ので、相対速度もわかります。</p>
+<div class="eq">R = c · f<sub>b</sub> / (2S) 　，　ΔR = c / (2B) 　，　f<sub>d</sub> = 2v / λ <span class="c">S = B/T<sub>c</sub>：チャープの傾き、B：周波数の幅、c：光速、λ：波長（77 GHz で 3.9 mm）</span></div>
+<div class="calc">
+<div><label>チャープの周波数幅 B [MHz]</label><input id="rB" type="number" value="300"></div>
+<div><label>チャープ時間 T<sub>c</sub> [μs]</label><input id="rT" type="number" value="40"></div>
+<div><label>物までの距離 [m]</label><input id="rR" type="number" value="60"></div>
+<div><label>相対速度（近づく ＋）[km/h]</label><input id="rV" type="number" value="30"></div>
+</div>
+<div class="kpi" id="rKpi"></div>
+<h3>カメラ（ステレオカメラ）の距離</h3>
+<p>2 台のカメラで同じ物を見ると、近い物ほど左右の画像での位置の差（<b>視差</b> d）が大きくなります。視差から距離がわかりますが、距離が遠いほど視差が小さくなるので、<b>誤差は距離の 2 乗で大きくなります</b>。単眼カメラは、物の大きさ（車の幅は約 1.8 m など）や道路との接地位置から距離を推定するので、さらに誤差が大きくなります。</p>
+<div class="eq">Z = f · b / d 　，　ΔZ ≈ Z<sup>2</sup> · Δd / (f · b) <span class="c">f：焦点距離（画素）、b：2 台の間隔（基線長）、Δd：視差の誤差（画素）</span></div>
+<div class="calc">
+<div><label>焦点距離 f [画素]</label><input id="sF" type="number" value="1400"></div>
+<div><label>基線長 b [m]</label><input id="sBl" type="number" step="0.05" value="0.35"></div>
+<div><label>視差の誤差 Δd [画素]</label><input id="sD" type="number" step="0.05" value="0.25"></div>
+</div>
+<div class="chart"><h4>距離と、距離の誤差 [m]</h4><canvas id="cR" height="280"></canvas><div class="tip"></div>
+<div class="legend"><span><i style="border-top:2.5px solid var(--acc)"></i>ステレオカメラ（ΔZ）</span><span><i style="border-top:2.5px dashed var(--acc2)"></i>ミリ波レーダー（距離分解能 ΔR、距離によらない）</span></div></div>
+
+<!-- ================= 4 ================= -->
+<h2 id="s4">4. センサーフュージョン</h2>
+<p>1 つのセンサーには必ず苦手があります。複数のセンサーの結果を組み合わせて、より確かな情報にすることを<b>センサーフュージョン</b>と呼びます。例えば「カメラで<b>何か</b>（車か人か）を見分け、レーダーで<b>どこに・どの速さで</b>いるかを測る」ように、得意なところを持ち寄ります。</p>
+<p>数値の組み合わせ方の基本は、<b>ばらつき（分散 σ²）の小さい方を重く見る重み付き平均</b>です。</p>
+<div class="eq">x̂ = (x<sub>1</sub>/σ<sub>1</sub><sup>2</sup> + x<sub>2</sub>/σ<sub>2</sub><sup>2</sup>) / (1/σ<sub>1</sub><sup>2</sup> + 1/σ<sub>2</sub><sup>2</sup>) 　，　1/σ̂<sup>2</sup> = 1/σ<sub>1</sub><sup>2</sup> + 1/σ<sub>2</sub><sup>2</sup> <span class="c">組み合わせた結果のばらつきは、どちらのセンサー単独よりも小さくなる</span></div>
+<p>これを時間方向にくり返し、「前回の推定から予測した値」と「今回の測定値」を同じ考え方で組み合わせるのが<b>カルマンフィルター</b>です。測定が一時的に途切れても、予測で補いながら追い続けられます。下の例は、前の車までの距離を、カメラ（ばらつき大）とレーダー（ばらつき小）の両方で測り、カルマンフィルターで組み合わせたものです。</p>
+<div class="calc">
+<div><label>カメラの距離のばらつき σ [m]</label><input id="fC" type="number" step="0.1" value="2.0"></div>
+<div><label>レーダーの距離のばらつき σ [m]</label><input id="fR" type="number" step="0.1" value="0.5"></div>
+<div><label>レーダーの途切れ</label><select id="fL"><option value="0">なし</option><option value="1" selected>4〜7 秒の間 見失う</option></select></div>
+</div>
+<div class="kpi" id="fKpi"></div>
+<div class="chart"><h4>前の車までの距離 [m]：測定値と推定値</h4><canvas id="cF" height="300"></canvas><div class="tip"></div>
+<div class="legend"><span><i style="border-top:2px dashed var(--fg)"></i>本当の距離</span><span><b class="sw" style="background:var(--acc2);border-radius:50%"></b>カメラの測定</span><span><b class="sw" style="background:var(--acc);border-radius:50%"></b>レーダーの測定</span><span><i style="border-top:2.5px solid var(--acc3)"></i>フュージョン（カルマンフィルター）</span></div></div>
+<p class="note">モデル：前の車は時速が周期的に変わる（距離 = 40 + 8 sin(0.5t) m）。カメラ 30 Hz、レーダー 20 Hz。カルマンフィルターの状態は距離と相対速度（等速モデル、加速度のばらつき 1.5 m/s²）。乱数は毎回同じ列を使う。</p>
+
+<!-- ================= 5 ================= -->
+<h2 id="s5">5. 認識：物体と車線を見つける</h2>
+<p>カメラの画像から「どこに何があるか」を見つける処理には、現在は主に<b>深層学習</b>（ディープラーニング：大量の例から特徴を自動で学ぶ AI の手法）が使われます。</p>
+<div class="tbl"><table>
+<tr><th>処理</th><th>出力</th><th>使い道</th></tr>
+<tr><td><b>物体検出</b></td><td>物の種類と、画像上の囲み枠（バウンディングボックス）</td><td>AEB・ACC の対象（車・歩行者・自転車）</td></tr>
+<tr><td><b>セマンティックセグメンテーション</b></td><td>画素ごとの種類（道路・歩道・車・空…）</td><td>走れる場所（フリースペース）の判断</td></tr>
+<tr><td><b>車線検出</b></td><td>白線の位置と形（曲率）</td><td>LKA・LCA（8 章）</td></tr>
+<tr><td><b>追跡</b>（トラッキング）</td><td>同じ物に同じ番号を付け、時間方向につなぐ</td><td>速度と進む向きの推定、次の動きの予測</td></tr>
+</table></div>
+<p>最近は、複数のカメラの画像を、上から見た地図のような形（<b>BEV</b>：Bird's Eye View、鳥の目の視点）にまとめて認識する方法や、認知から操作までを 1 つの大きなニューラルネットワークで学ぶ <b>End-to-End</b> の方法も研究・実用化が進んでいます。いずれも大量の計算が必要で、E/E アーキテクチャ学習ノートの中央コンピュータや高速な通信が前提になります。</p>
+
+<!-- ================= 6 ================= -->
+<h2 id="s6">6. ACC（車間距離制御）</h2>
+<p>ACC は、前の車がいなければ設定速度で走り、前の車に追いついたら<b>車間時間</b>（車間距離を自分の速度で割った時間、時間ギャップ）を保って追従します。速度が上がると車間距離も広がります。</p>
+<div class="eq">d<sub>目標</sub> = d<sub>0</sub> + h · v 　，　a<sub>指令</sub> = k<sub>1</sub> (d − d<sub>目標</sub>) + k<sub>2</sub> (v<sub>前</sub> − v) <span class="c">h：車間時間（1〜2.5 s から選ぶ）、d<sub>0</sub>：停止時の車間、k：ゲイン</span></div>
+<p>乗り心地と安全のため、加速度は約 +2 m/s²、減速度は約 −3.5 m/s² までに制限されます（それ以上の減速が必要なときは、運転者に警報を出してブレーキを任せる）。</p>
+<h3>隊列の安定性（ストリングスタビリティ）</h3>
+<p>ACC の車が何台も続くと、先頭の減速が後ろへ伝わるうちに<b>だんだん大きくなる</b>ことがあります（渋滞の原因の 1 つ）。車間時間が短く、駆動・ブレーキの応答が遅いほど起こりやすくなります。下の図で、先頭車の速度変化が 3 台の ACC 車にどう伝わるかを確かめられます。</p>
+<div class="calc">
+<div><label>車間時間 h [s]</label><input id="aH" type="number" step="0.1" value="1.5"></div>
+<div><label>距離のゲイン k<sub>1</sub> [1/s²]</label><input id="a1" type="number" step="0.05" value="0.25"></div>
+<div><label>速度差のゲイン k<sub>2</sub> [1/s]</label><input id="a2" type="number" step="0.05" value="0.7"></div>
+<div><label>駆動・ブレーキの応答の遅れ（時定数）[s]</label><input id="aT" type="number" step="0.05" value="0.5"></div>
+</div>
+<div class="kpi" id="aKpi"></div>
+<div class="chart"><h4>速度 [km/h]：先頭車と ACC で追従する 3 台</h4><canvas id="cA" height="280"></canvas><div class="tip"></div>
+<div class="legend"><span><i style="border-top:2.5px solid var(--fg)"></i>先頭車</span><span><i style="border-top:2px solid var(--acc)"></i>1 台目</span><span><i style="border-top:2px solid var(--acc4)"></i>2 台目</span><span><i style="border-top:2px solid var(--acc2)"></i>3 台目</span></div></div>
+<div class="chart"><h4>車間の目標とのずれ [m]（＋ は目標より狭い）</h4><canvas id="cG" height="220"></canvas><div class="tip"></div></div>
+
+<!-- ================= 7 ================= -->
+<h2 id="s7">7. AEB（衝突被害軽減ブレーキ）</h2>
+<p>AEB の判断の中心は<b>衝突までの時間</b> TTC（Time To Collision）です。今の相対速度のままだと、あと何秒でぶつかるかを表します。</p>
+<div class="eq">TTC = d / v<sub>相対</sub> 　，　止まるのに必要な距離 = v<sub>相対</sub><sup>2</sup> / (2a) + v<sub>相対</sub> · t<sub>遅れ</sub> <span class="c">d：車間距離、a：減速度、t<sub>遅れ</sub>：センサー・判断・ブレーキの立ち上がりの遅れ</span></div>
+<p>AEB は、TTC に応じて段階的に動きます。</p>
+<div class="tbl"><table>
+<tr><th>段階</th><th>TTC の目安</th><th>内容</th></tr>
+<tr><td><b>警報</b></td><td>約 2.0〜2.6 s</td><td>音と表示で運転者に知らせる。ブレーキの準備（油圧を少しかけておく）</td></tr>
+<tr><td><b>部分ブレーキ</b></td><td>約 1.4〜1.8 s</td><td>0.3〜0.5 G の弱いブレーキ。運転者が気づくきっかけにもなる</td></tr>
+<tr><td><b>フルブレーキ</b></td><td>約 0.8〜1.2 s</td><td>タイヤの限界近く（ABS が働く）まで自動でブレーキ</td></tr>
+</table></div>
+<p>早くブレーキをかけるほどぶつかりにくくなりますが、<b>本当は危なくないのにブレーキがかかる</b>（誤作動）と、後ろから追突される危険があり、運転者の信頼も失います。運転者がハンドルで避けるつもりの場合もあります。この「見逃し」と「誤作動」の釣り合いを取るのが AEB の設計の難しさです。</p>
+<p class="note">日本では、国連の基準（UN-R152）に基づいて、乗用車の新型車には 2021 年 11 月から AEB の装着が義務づけられています。例えば、止まっている車に 40 km/h で近づいたときに衝突しないことなどが求められます。</p>
+
+<!-- ================= 8 ================= -->
+<h2 id="s8">8. LKA（車線維持支援）</h2>
+<p>カメラで左右の白線を見つけ、車線の中での<b>横のずれ</b> e<sub>y</sub> と<b>向きのずれ</b> e<sub>ψ</sub>（車線の向きと車の向きの差）、道路の<b>曲率</b> κ（曲がり具合。半径の逆数）を求めます。</p>
+<div class="eq">δ = L · κ − k<sub>y</sub> · e<sub>y</sub> − k<sub>ψ</sub> · e<sub>ψ</sub> <span class="c">δ：前輪の切れ角、L：ホイールベース。第 1 項はカーブに合わせて切る分（フィードフォワード）、残りはずれを戻す分（フィードバック）</span></div>
+<p>計算した切れ角は、EPS（サスペンションとステアリング学習ノート）のモーターのトルク指令として出されます。運転者がハンドルを握っていればその力と足し合わされ、運転者が強く回せばそちらが優先されます。</p>
+<div class="tbl"><table>
+<tr><th>機能</th><th>いつ働くか</th><th>レベル</th></tr>
+<tr><td>LDW（車線逸脱警報）</td><td>白線を越えそうなとき、警報だけ</td><td>0</td></tr>
+<tr><td>LKA（車線逸脱防止支援）</td><td>白線を越えそうなときだけ、戻す向きにハンドルを手伝う</td><td>1</td></tr>
+<tr><td>LCA（車線中央維持）</td><td>常に車線の中央を走るように手伝う。ACC と組み合わせるとレベル 2</td><td>1〜2</td></tr>
+</table></div>
+<p>3D 構造ビューアの「④ LKA の車線維持」で、警報だけ・はみ出しそうなときだけ・常に中央、の違いを見られます。</p>
+
+<!-- ================= 9 ================= -->
+<h2 id="s9">9. 自動運転のシステム構成と安全</h2>
+<div class="tbl"><table>
+<tr><th>処理</th><th>内容</th></tr>
+<tr><td><b>認識</b>（Perception）</td><td>センサーから周りの物・車線・信号を見つける（3〜5 章）</td></tr>
+<tr><td><b>自己位置推定</b>（Localization）</td><td>GNSS（GPS など）・IMU（加速度と回転のセンサー）・車輪速と、高精度地図との照合で、車線の中のどこにいるかを数 cm の精度で求める</td></tr>
+<tr><td><b>予測</b>（Prediction）</td><td>周りの車や歩行者が、数秒後にどこにいそうかを予測する</td></tr>
+<tr><td><b>計画</b>（Planning）</td><td>交通ルールを守り、ぶつからず、乗り心地の良い経路と速度を決める</td></tr>
+<tr><td><b>制御</b>（Control）</td><td>計画どおりに走るよう、駆動・ブレーキ・ステアリングに指令を出す（6〜8 章）</td></tr>
+</table></div>
+<h3>安全の考え方</h3>
+<ul>
+<li><b>冗長化とフェールオペレーショナル</b>：レベル 3 以上では運転者がすぐに代われないので、故障しても安全に止まるまで動き続ける必要がある。ブレーキ・EPS・電源・通信・計算機を二重にする（E/E アーキテクチャ学習ノート 10 章）。</li>
+<li><b>SOTIF</b>（ISO 21448）：故障がなくても、センサーの限界（逆光、白い車体と空、雨のレーダー反射など）や想定外の状況で危険が起きないかを分析し、ODD を決める。</li>
+<li><b>引き継ぎ</b>：レベル 2・3 では、運転者の顔や視線をカメラで見て（ドライバーモニタリング）、運転に戻れる状態かを確かめる。レベル 3 では、引き継ぎの要求から運転者が代わるまでに 10 秒程度の余裕を持たせる。</li>
+<li><b>シナリオによる評価</b>：起こりうる場面（割り込み、飛び出し、渋滞の最後尾など）を整理し、シミュレーション・テストコース・公道で確かめる。何十億 km に相当する走行を実車だけで試すのは不可能なので、シミュレーション（MBD）の役割が大きい。</li>
+</ul>
+
+<!-- ================= 10 ================= -->
+<h2 id="s10">10. 計算ツール：AEB の作動タイミングと衝突回避</h2>
+<p>自分の車が前の車に近づく場面で、AEB の段階的なブレーキ（警報 → 部分ブレーキ → フルブレーキ）と、運転者の反応を 0.01 秒ごとに計算します。センサーの遅れ、ブレーキの立ち上がり（約 0.2 秒）、路面の μ も考えます。値を変えるとすぐに再計算されます。</p>
+<div class="calc">
+<div><label>自分の車速 [km/h]</label><input id="eV" type="number" value="60"></div>
+<div><label>前の車</label><select id="eT"><option value="stop" selected>止まっている</option><option value="slow">20 km/h で走っている</option><option value="brake">同じ速さから急ブレーキ（0.6 G、車間 1.5 s）</option></select></div>
+<div><label>路面</label><select id="eM"><option value="0.9" selected>乾いた舗装（μ 0.9）</option><option value="0.5">濡れた路面（μ 0.5）</option><option value="0.2">雪（μ 0.2）</option></select></div>
+<div><label>運転者</label><select id="eD"><option value="none" selected>反応しない（よそ見）</option><option value="react">警報から 1.2 s 後に 0.6 G でブレーキ</option></select></div>
+<div><label>フルブレーキの TTC [s]</label><input id="eF" type="number" step="0.1" value="1.0"></div>
+<div><label>部分ブレーキの TTC [s]（0.4 G）</label><input id="eP" type="number" step="0.1" value="1.6"></div>
+<div><label>警報の TTC [s]</label><input id="eW" type="number" step="0.1" value="2.4"></div>
+<div><label>センサー・判断の遅れ [s]</label><input id="eL" type="number" step="0.05" value="0.1"></div>
+</div>
+<div class="kpi" id="eKpi"></div>
+<div class="chart"><h4>車間距離 [m] と 自分の車速 [km/h]</h4><canvas id="cE" height="300"></canvas><div class="tip"></div>
+<div class="legend"><span><i style="border-top:2.5px solid var(--acc)"></i>車間距離</span><span><i style="border-top:2px solid var(--acc2)"></i>自分の車速（右の目盛り）</span><span><b class="sw" style="background:#c9a227"></b>警報</span><span><b class="sw" style="background:var(--acc2)"></b>部分ブレーキ</span><span><b class="sw" style="background:#d0402c"></b>フルブレーキ</span></div></div>
+<h3>速度ごとの結果（今の設定のまま、自分の車速だけを変える）</h3>
+<div class="tbl"><table class="num" id="eTbl"></table></div>
+<p class="note">モデルの仮定：前の車を 150 m 手前から検知（急ブレーキの場合は車間 1.5 秒から開始し、1 秒後に前の車がブレーキ）。AEB は遅れのある測定値で TTC を計算。ブレーキの減速度は 0.2 秒で目標まで増える（フルブレーキの目標は 0.95μg）。運転者のブレーキと AEB のうち、大きい方の減速度を使う。衝突時の速度は相対速度。</p>
+</div>
+
+<script>
+const $=id=>document.getElementById(id);
+const dark=matchMedia('(prefers-color-scheme: dark)');
+const css=n=>getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+const G=9.81;
+function prep(cv){const dpr=window.devicePixelRatio||1,w=cv.clientWidth,h=+cv.getAttribute('height');cv.width=w*dpr;cv.height=h*dpr;cv.style.height=h+'px';const c=cv.getContext('2d');c.setTransform(dpr,0,0,dpr,0,0);c.clearRect(0,0,w,h);c.font='12px "Yu Gothic UI",sans-serif';return {c,w,h};}
+const ticks=(lo,hi,n)=>{const st=Math.pow(10,Math.floor(Math.log10((hi-lo)/n)));const s=[1,2,2.5,5,10].map(m=>m*st).find(s=>(hi-lo)/s<=n)||st*10;const a=[];for(let x=Math.ceil(lo/s)*s;x<=hi+1e-9;x+=s)a.push(+x.toFixed(6));return a;};
+function frame(c,box,xr,yr,xl,yl,noGrid){
+  const {l,t,r,b}=box,X=x=>l+(x-xr[0])/(xr[1]-xr[0])*(r-l),Y=y=>b-(y-yr[0])/(yr[1]-yr[0])*(b-t);
+  c.strokeStyle=css('--grid');c.lineWidth=1;c.fillStyle=css('--muted');c.textAlign='right';c.textBaseline='middle';
+  ticks(yr[0],yr[1],5).forEach(y=>{if(!noGrid){c.beginPath();c.moveTo(l,Y(y));c.lineTo(r,Y(y));c.stroke();}c.fillText(y,l-5,Y(y));});
+  c.textAlign='center';c.textBaseline='top';ticks(xr[0],xr[1],7).forEach(x=>c.fillText(x,X(x),b+5));
+  c.strokeStyle=css('--muted');c.beginPath();c.moveTo(l,b);c.lineTo(r,b);c.stroke();
+  c.fillText(xl,(l+r)/2,b+20);c.save();c.translate(12,(t+b)/2);c.rotate(-Math.PI/2);c.fillText(yl,0,-6);c.restore();
+  return {X,Y};
+}
+function tip(cv,html,x,y){const t=cv.parentNode.querySelector('.tip');if(!html){t.style.display='none';return;}t.innerHTML=html;t.style.display='block';const pw=cv.parentNode.clientWidth;t.style.left=Math.max(4,Math.min(x+14,pw-t.offsetWidth-4))+'px';t.style.top=(y+10)+'px';}
+function line(c,pts,X,Y,col,w,dash){c.strokeStyle=col;c.lineWidth=w;c.lineJoin='round';c.setLineDash(dash||[]);c.beginPath();pts.forEach(([x,y],k)=>k?c.lineTo(X(x),Y(y)):c.moveTo(X(x),Y(y)));c.stroke();c.setLineDash([]);}
+function dot(c,x,y,col){c.fillStyle=col;c.strokeStyle=css('--bg');c.lineWidth=2;c.beginPath();c.arc(x,y,5,0,7);c.fill();c.stroke();}
+const num=id=>parseFloat($(id).value);
+function hover(cv,box,pick,draw){const c=cv.getContext('2d'),snap=c.getImageData(0,0,cv.width,cv.height);
+  cv.onmousemove=e=>{const rc=cv.getBoundingClientRect(),mx=e.clientX-rc.left,my=e.clientY-rc.top;if(mx<box.l||mx>box.r){c.putImageData(snap,0,0);tip(cv);return;}
+    c.putImageData(snap,0,0);const h=draw(c,pick(mx,my),mx,my);tip(cv,h,mx,my);};
+  cv.onmouseleave=()=>{c.putImageData(snap,0,0);tip(cv);};}
+const rpm=w=>w*60/(2*Math.PI);
+
+// ================= 3章：レーダー =================
+function radarCalc(){
+  const B=num('rB')*1e6,T=num('rT')*1e-6,R=num('rR'),v=num('rV')/3.6,c=3e8,lam=c/77e9;if(!(B>0&&T>0))return;
+  const S=B/T,fb=2*R*S/c,fd=2*v/lam;
+  $('rKpi').innerHTML=`<div><small>ビート周波数</small><b>${(fb/1e6).toFixed(2)} MHz</b><small>電波の往復 ${(2*R/c*1e9).toFixed(0)} ns</small></div><div><small>距離分解能 ΔR = c/(2B)</small><b>${(c/(2*B)*100).toFixed(0)} cm</b><small>これより近い 2 つの物は区別できない</small></div><div><small>ドップラー周波数</small><b>${(fd/1000).toFixed(2)} kHz</b><small>波長 ${(lam*1000).toFixed(1)} mm</small></div><div><small>最大距離（ビート ${(20).toFixed(0)} MHz まで処理する場合）</small><b>${(20e6*c/(2*S)).toFixed(0)} m</b></div>`;
+}
+function stereoChart(){
+  const f=num('sF'),b=num('sBl'),dd=num('sD'),dR=3e8/(2*num('rB')*1e6);if(!(f>0&&b>0))return;
+  const cv=$('cR'),{c,w,h}=prep(cv),box={l:50,t:12,r:w-12,b:h-42},ym=Math.max(2,Math.ceil(150*150*dd/(f*b)/2)*2),{X,Y}=frame(c,box,[0,150],[0,Math.min(ym,30)],'距離 Z [m]','誤差 [m]');
+  const p=[];for(let z=1;z<=150;z++)p.push([z,Math.min(30,z*z*dd/(f*b))]);line(c,p,X,Y,css('--acc'),2.5);line(c,[[0,dR],[150,dR]],X,Y,css('--acc2'),2,[6,4]);
+  hover(cv,box,mx=>Math.max(1,Math.min(150,(mx-box.l)/(box.r-box.l)*150)),(c,z)=>{const e=z*z*dd/(f*b);dot(c,X(z),Y(Math.min(30,e)),css('--acc'));return `<b>Z = ${z.toFixed(0)} m</b><br>視差 ${(f*b/z).toFixed(1)} 画素<br>ステレオの誤差 ±${e.toFixed(2)} m（${(e/z*100).toFixed(1)}%）<br>レーダーの分解能 ${dR.toFixed(2)} m`;});
+}
+
+// ================= 4章：カルマンフィルター =================
+function rng(seed){let s=seed>>>0;return()=>{s=(s*1664525+1013904223)>>>0;return s/4294967296}}
+function gauss(r){const u=Math.max(1e-9,r()),v=r();return Math.sqrt(-2*Math.log(u))*Math.cos(2*Math.PI*v)}
+function fusion(){
+  const sc=num('fC'),sr=num('fR'),lose=$('fL').value==='1';if(!(sc>0&&sr>0))return;
+  const r=rng(7),T=12,dt=0.001,tru=t=>40+8*Math.sin(0.5*t),qa=1.5;let x=[tru(0),0],P=[[4,0],[0,4]],tc=0,tr=0;const cam=[],rad=[],est=[];let ec=0,er=0,ef=0,el=0,nc=0,nr=0,nf=0,nl=0;
+  for(let k=0,t=0;t<T;k++,t=k*dt){
+    // 予測
+    if(k%10===0){const h=0.01;x=[x[0]+x[1]*h,x[1]];const q=qa*qa,q11=q*h**3/3,q12=q*h*h/2,q22=q*h;P=[[P[0][0]+h*(P[1][0]+P[0][1])+h*h*P[1][1]+q11,P[0][1]+h*P[1][1]+q12],[P[1][0]+h*P[1][1]+q12,P[1][1]+q22]];est.push([t,x[0],Math.sqrt(P[0][0])]);const e=x[0]-tru(t);if(lose&&t>4&&t<7){el+=e*e;nl++;}else{ef+=e*e;nf++;}}
+    const upd=(z,s)=>{const S=P[0][0]+s*s,K=[P[0][0]/S,P[1][0]/S],y=z-x[0];x=[x[0]+K[0]*y,x[1]+K[1]*y];P=[[(1-K[0])*P[0][0],(1-K[0])*P[0][1]],[P[1][0]-K[1]*P[0][0],P[1][1]-K[1]*P[0][1]]];};
+    if(t>=tc){tc+=1/30;const z=tru(t)+sc*gauss(r);cam.push([t,z]);ec+=(z-tru(t))**2;nc++;upd(z,sc);}
+    if(t>=tr){tr+=1/20;if(!(lose&&t>4&&t<7)){const z=tru(t)+sr*gauss(r);rad.push([t,z]);er+=(z-tru(t))**2;nr++;upd(z,sr);}}
+  }
+  $('fKpi').innerHTML=`<div><small>カメラだけの誤差（RMS）</small><b>${Math.sqrt(ec/nc).toFixed(2)} m</b></div><div><small>レーダーだけの誤差（RMS）</small><b>${Math.sqrt(er/nr).toFixed(2)} m</b></div><div><small>フュージョンの誤差（RMS）</small><b>${Math.sqrt(ef/nf).toFixed(2)} m</b><small>${lose?'レーダーが見えている間。途切れた 4〜7 秒の間は '+Math.sqrt(el/nl).toFixed(2)+' m（カメラだけで追い続ける）':'カメラとレーダーを組み合わせた推定'}</small></div>`;
+  const cv=$('cF'),{c,w,h}=prep(cv),box={l:46,t:12,r:w-12,b:h-42},{X,Y}=frame(c,box,[0,12],[25,55],'時間 [s]','距離 [m]');
+  if(lose){c.fillStyle=css('--band');c.fillRect(X(4),box.t,X(7)-X(4),box.b-box.t);c.fillStyle=css('--muted');c.textAlign='center';c.textBaseline='top';c.fillText('レーダーが見失う',X(5.5),box.t+2);}
+  const pt=(arr,col)=>{c.fillStyle=col;arr.forEach(([t,z])=>{if(z>25&&z<55){c.beginPath();c.arc(X(t),Y(z),2,0,7);c.fill();}})};pt(cam,css('--acc2'));pt(rad,css('--acc'));
+  const tl=[];for(let t=0;t<=12;t+=0.02)tl.push([t,tru(t)]);line(c,tl,X,Y,css('--fg'),1.5,[5,4]);line(c,est.map(a=>[a[0],a[1]]),X,Y,css('--acc3'),2.5);
+  hover(cv,box,mx=>Math.max(0,Math.min(12,(mx-box.l)/(box.r-box.l)*12)),(c,t)=>{const e=est[Math.min(est.length-1,Math.round(t/0.01))];dot(c,X(e[0]),Y(e[1]),css('--acc3'));return `<b>t = ${e[0].toFixed(2)} s</b><br>本当 ${tru(e[0]).toFixed(2)} m<br>推定 ${e[1].toFixed(2)} m（±${e[2].toFixed(2)}）`;});
+}
+
+// ================= 6章：ACC の隊列 =================
+function lead(t){if(t<10)return 80;if(t<16)return 80-(t-10)*40/6;if(t<30)return 40;if(t<44)return Math.min(90,40+(t-30)*3.6);return 90}
+function accSim(p){
+  const dt=0.01,T=60,N=3,d0=5,v=[],x=[],a=[];let vl=80/3.6,xl=0;for(let i=0;i<N;i++){v.push(80/3.6);x.push(-(i+1)*(d0+p.h*80/3.6+4.5));a.push(0);}
+  const log=[];let maxE=[0,0,0],minD=1e9;
+  for(let k=0,t=0;t<T;k++,t=k*dt){
+    const vln=lead(t)/3.6;xl+=vl*dt;vl=vln;
+    for(let i=0;i<N;i++){const xp=i?x[i-1]:xl,vp=i?v[i-1]:vl,d=xp-x[i]-4.5,de=d0+p.h*v[i],cmd=Math.max(-3.5,Math.min(2,p.k1*(d-de)+p.k2*(vp-v[i])));
+      a[i]+=(cmd-a[i])/Math.max(0.05,p.tau)*dt;v[i]=Math.max(0,v[i]+a[i]*dt);x[i]+=v[i]*dt;maxE[i]=Math.max(maxE[i],de-d);minD=Math.min(minD,d);}
+    if(k%20===0)log.push({t,vl:vl*3.6,v:v.map(q=>q*3.6),e:v.map((q,i)=>{const xp=i?x[i-1]:xl;return d0+p.h*q-(xp-x[i]-4.5)})});}
+  return {log,maxE,minD};}
+function accChart(){
+  const p={h:num('aH'),k1:num('a1'),k2:num('a2'),tau:num('aT')};if(!(p.h>0))return;
+  const S=accSim(p),amp=S.maxE[2]/Math.max(0.01,S.maxE[0]);
+  $('aKpi').innerHTML=`<div><small>減速時に車間が詰まった量（最大）</small><b>${S.maxE.map(e=>e.toFixed(1)).join(' / ')} m</b><small>1 台目 / 2 台目 / 3 台目</small></div><div><small>3 台目 ÷ 1 台目</small><b class="${amp>1.05?'warn':''}">${amp.toFixed(2)} 倍</b><small>${amp>1.05?'後ろほど大きくなる（不安定）':'後ろほど小さくなる（安定）'}</small></div><div><small>最小の車間距離</small><b class="${S.minD<3?'warn':''}">${S.minD.toFixed(1)} m</b></div>`;
+  const cols=['--acc','--acc4','--acc2'];
+  {const cv=$('cA'),{c,w,h}=prep(cv),box={l:46,t:12,r:w-12,b:h-42},{X,Y}=frame(c,box,[0,60],[20,100],'時間 [s]','速度 [km/h]');
+   line(c,S.log.map(o=>[o.t,o.vl]),X,Y,css('--fg'),2.5);[0,1,2].forEach(i=>line(c,S.log.map(o=>[o.t,o.v[i]]),X,Y,css(cols[i]),2));
+   hover(cv,box,mx=>Math.max(0,Math.min(60,(mx-box.l)/(box.r-box.l)*60)),(c,t)=>{const o=S.log[Math.min(S.log.length-1,Math.round(t/0.2))];return `<b>t = ${o.t.toFixed(1)} s</b><br>先頭 ${o.vl.toFixed(1)} km/h<br>${o.v.map((v,i)=>`${i+1} 台目 ${v.toFixed(1)} km/h`).join('<br>')}`;});}
+  {const cv=$('cG'),{c,w,h}=prep(cv),em=Math.max(2,...S.log.flatMap(o=>o.e.map(Math.abs))),box={l:46,t:12,r:w-12,b:h-42},{X,Y}=frame(c,box,[0,60],[-Math.ceil(em),Math.ceil(em)],'時間 [s]','ずれ [m]');
+   [0,1,2].forEach(i=>line(c,S.log.map(o=>[o.t,o.e[i]]),X,Y,css(cols[i]),2));
+   hover(cv,box,mx=>Math.max(0,Math.min(60,(mx-box.l)/(box.r-box.l)*60)),(c,t)=>{const o=S.log[Math.min(S.log.length-1,Math.round(t/0.2))];return `<b>t = ${o.t.toFixed(1)} s</b><br>${o.e.map((e,i)=>`${i+1} 台目 ${e>=0?'+':''}${e.toFixed(2)} m`).join('<br>')}`;});}
+}
+
+// ================= 10章：AEB =================
+function aeb(p){
+  const dt=0.01,mu=p.mu,amax=0.95*mu*G,ramp=0.2/0.95;let v=p.v/3.6,vt,xt,x=0,t=0,dec=0,stage=0,tw=null,tp=null,tf=null,coll=null,drv=0;const log=[],buf=[];
+  if(p.tg==='brake'){vt=v;xt=1.5*v+4.5;}else{vt=p.tg==='slow'?20/3.6:0;xt=150;}
+  const nL=Math.round(p.lat/dt);
+  for(let k=0;k<2000;k++){t=k*dt;
+    let at=0;if(p.tg==='brake'&&t>=1)at=-Math.min(0.6*G,mu*G*0.95);vt=Math.max(0,vt+at*dt);xt+=vt*dt;
+    const d=xt-x-4.5,vr=v-vt;buf.push([d,vr]);const m=buf[Math.max(0,buf.length-1-nL)],ttc=m[1]>0.1?m[0]/m[1]:99;
+    if(stage<1&&ttc<p.tw){stage=1;tw=t;}if(stage<2&&ttc<p.tp){stage=2;tp=t;}if(stage<3&&ttc<p.tf){stage=3;tf=t;}
+    let tgt=stage>=3?amax:stage>=2?Math.min(0.4*G,amax):stage>=1?0.03*G:0;
+    if(p.drv==='react'&&tw!==null&&t>=tw+1.2)tgt=Math.max(tgt,Math.min(0.6*G,amax));
+    dec=Math.min(tgt,dec+amax/0.2*dt);if(dec>tgt)dec=tgt;
+    v=Math.max(0,v-dec*dt);x+=v*dt;
+    if(k%5===0)log.push({t,d:Math.max(0,d),v:v*3.6,stage});
+    if(d<=0){coll={t,vr:(v-vt)*3.6};log.push({t,d:0,v:v*3.6,stage});break;}
+    if(v<=vt+0.01&&(p.tg!=='brake'||vt<=0.01)&&t>0.5){if(v<=0.01||vt>0){log.push({t,d,v:v*3.6,stage});break;}}
+  }
+  const last=log[log.length-1];return {log,tw,tp,tf,coll,dmin:coll?0:Math.min(...log.map(o=>o.d)),tend:last.t};}
+function aebRun(){
+  const p={v:num('eV'),tg:$('eT').value,mu:num('eM'),drv:$('eD').value,tf:num('eF'),tp:num('eP'),tw:num('eW'),lat:num('eL')};if(!(p.v>0))return;
+  const S=aeb(p);
+  $('eKpi').innerHTML=`<div><small>結果</small><b class="${S.coll?'warn':''}">${S.coll?'衝突':'衝突を回避'}</b><small>${S.coll?'衝突時の相対速度 '+S.coll.vr.toFixed(1)+' km/h':'最小の車間 '+S.dmin.toFixed(1)+' m'}</small></div>
+<div><small>警報 → 部分 → フル（開始からの時刻）</small><b>${[S.tw,S.tp,S.tf].map(x=>x===null?'—':x.toFixed(2)).join(' / ')}</b><small>秒</small></div>
+<div><small>フルブレーキで止まるのに必要な距離</small><b>${((p.tg==='slow'?(p.v-20):p.v)/3.6)**2/(2*0.95*p.mu*G)>0?((((p.tg==='slow'?(p.v-20):p.v)/3.6)**2/(2*0.95*p.mu*G))).toFixed(1):'0'} m</b><small>相対速度で、遅れなしの場合</small></div>
+<div><small>衝突の速度が下がった割合</small><b>${S.coll?(100-S.coll.vr/((p.tg==='slow'?p.v-20:p.v))*100).toFixed(0)+'%':'100%'}</b><small>衝突エネルギーは速度の 2 乗</small></div>`;
+  const cv=$('cE'),{c,w,h}=prep(cv),box={l:46,t:12,r:w-66,b:h-42},T=Math.max(2,S.tend),dm=Math.max(10,...S.log.map(o=>o.d)),xs=Math.max(0,S.log.find(o=>o.d<Math.min(dm,p.v*1.2))?.t-0.5||0),xr=[Math.floor(xs),Math.ceil(T+0.3)];
+  const {X,Y}=frame(c,box,xr,[0,Math.ceil(Math.min(dm,p.v*1.3)/10)*10],'時間 [s]','車間距離 [m]'),vm=Math.ceil(p.v/10)*10,Y2=v=>box.b-v/vm*(box.b-box.t);
+  [[S.tw,'#c9a227'],[S.tp,css('--acc2')],[S.tf,'#d0402c']].forEach(([t0,col],i)=>{if(t0===null)return;const t1=[S.tp,S.tf,null][i];c.fillStyle=col;c.globalAlpha=0.16;c.fillRect(X(Math.max(xr[0],t0)),box.t,X(Math.min(xr[1],t1===null||t1===undefined?S.tend:t1))-X(Math.max(xr[0],t0)),box.b-box.t);c.globalAlpha=1;});
+  c.fillStyle=css('--muted');c.textAlign='left';c.textBaseline='middle';[0,vm/2,vm].forEach(v=>c.fillText(v+' km/h',box.r+4,Y2(v)));
+  const lg=S.log.filter(o=>o.t>=xr[0]);line(c,lg.map(o=>[o.t,o.d]),X,y=>Y(Math.min(y,Math.ceil(Math.min(dm,p.v*1.3)/10)*10)),css('--acc'),2.5);
+  c.strokeStyle=css('--acc2');c.lineWidth=2;c.beginPath();lg.forEach((o,i)=>i?c.lineTo(X(o.t),Y2(o.v)):c.moveTo(X(o.t),Y2(o.v)));c.stroke();
+  if(S.coll){c.fillStyle='#d0402c';c.textAlign='center';c.textBaseline='bottom';c.font='bold 13px "Yu Gothic UI",sans-serif';c.fillText('衝突',X(S.coll.t),Y(0)-6);}
+  hover(cv,box,mx=>xr[0]+(mx-box.l)/(box.r-box.l)*(xr[1]-xr[0]),(c,t)=>{const o=lg.reduce((u,b)=>Math.abs(b.t-t)<Math.abs(u.t-t)?b:u);dot(c,X(o.t),Y2(o.v),css('--acc2'));return `<b>t = ${o.t.toFixed(2)} s</b><br>車間 ${o.d.toFixed(1)} m<br>車速 ${o.v.toFixed(1)} km/h<br>${['通常','警報','部分ブレーキ','フルブレーキ'][o.stage]}`;});
+  const rows=[20,30,40,50,60,70,80,100].map(v=>{const R=aeb({...p,v});const rel=p.tg==='slow'?v-20:v;return `<tr${v===p.v?' style="font-weight:bold"':''}><td>${v}</td><td>${R.coll?'<span class="warn">衝突</span>':'回避'}</td><td>${R.coll?R.coll.vr.toFixed(1):'0'}</td><td>${R.coll?(100-R.coll.vr/Math.max(rel,1)*100).toFixed(0)+'%':'100%'}</td></tr>`;}).join('');
+  $('eTbl').innerHTML=`<tr><th>自分の車速 [km/h]</th><th>結果</th><th>衝突時の相対速度 [km/h]</th><th>速度の低減率</th></tr>${rows}`;
+}
+
+let tmr=null;const later=f=>{clearTimeout(tmr);tmr=setTimeout(f,150)};
+function all(){radarCalc();stereoChart();fusion();accChart();aebRun();}
+document.querySelectorAll('.calc input,.calc select').forEach(e=>e.addEventListener('input',()=>{const k=e.id[0];
+  if(k==='r'){radarCalc();stereoChart();}else if(k==='s')stereoChart();else if(k==='f')fusion();else if(k==='a')later(accChart);else later(aebRun);}));
+addEventListener('resize',()=>later(all));dark.addEventListener('change',all);
+all();
+</script>
+</body>
+</html>

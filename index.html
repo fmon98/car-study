@@ -27,7 +27,7 @@ footer{margin-top:40px;font-size:.85em;color:var(--muted)}
 <body>
 <div class="wrap">
 <h1>CarStudy 自動車学習ノート</h1>
-<p class="lead">動力の流れ（エンジン → トランスミッション → タイヤ・車両 → ブレーキ・制御 → サスペンション・ステアリング → 電動パワートレイン）の順に、仕組みを図・物理式・3Dビューアで学べます。</p>
+<p class="lead">動力の流れ（エンジン → トランスミッション → タイヤ・車両 → ブレーキ・制御 → サスペンション・ステアリング → 電動パワートレイン → ドライブライン → E/E アーキテクチャ → ADAS・自動運転）の順に、仕組みを図・物理式・3Dビューアで学べます。</p>
 <div class="flow">
   <section class="card">
     <div class="step">① 入力側</div>
@@ -69,6 +69,27 @@ footer{margin-top:40px;font-size:.85em;color:var(--muted)}
     <h2>電動パワートレイン</h2>
     <p>モーター・インバーター・バッテリー、効率マップ、充電、回生、HEV の動力分割、電費シミュレーション</p>
     <div class="links"><a href="electric-powertrain/note.html">学習ノート</a><a href="electric-powertrain/3d.html">3D構造ビューア</a></div>
+  </section>
+  <div class="arrow">▼</div>
+  <section class="card">
+    <div class="step">⑦ タイヤに配る</div>
+    <h2>ドライブライン</h2>
+    <p>終減速機、デフと LSD、ドライブシャフトと等速ジョイント、4WD の方式、トルクベクタリング、左右で路面が違うときの発進シミュレーション</p>
+    <div class="links"><a href="driveline/note.html">学習ノート</a><a href="driveline/3d.html">3D構造ビューア</a></div>
+  </section>
+  <div class="arrow">▼</div>
+  <section class="card">
+    <div class="step">⑧ つなぐ・動かす</div>
+    <h2>E/E アーキテクチャ</h2>
+    <p>ECU と制御周期、CAN・CAN FD・車載 Ethernet、分散型 → ゾーン型、AUTOSAR、V 字モデルと MBD、OTA・SDV、機能安全、制御周期と通信遅れのシミュレーション</p>
+    <div class="links"><a href="ee-architecture/note.html">学習ノート</a><a href="ee-architecture/3d.html">3D構造ビューア</a></div>
+  </section>
+  <div class="arrow">▼</div>
+  <section class="card">
+    <div class="step">⑨ 見て・判断して・支援する</div>
+    <h2>ADAS・自動運転</h2>
+    <p>自動運転のレベル、センサーとセンサーフュージョン、ACC、AEB、LKA、自動運転のシステム構成と安全、AEB の作動タイミングのシミュレーション</p>
+    <div class="links"><a href="adas/note.html">学習ノート</a><a href="adas/3d.html">3D構造ビューア</a></div>
   </section>
 </div>
 <footer>外部ライブラリなし・すべてブラウザだけで動作します。</footer>
