@@ -1,0 +1,301 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>排出ガス浄化と燃料系3D構造</title>
+<style>
+:root{--bg:#fbfaf7;--fg:#1f2328;--muted:#5b6470;--line:#d9d5cc;--acc:#1f5fa8;--acc2:#b8561d;--box:#f1eee7;--eq:#eef3fa;--cv:#e9edf2}
+@media (prefers-color-scheme:dark){:root{--bg:#17191c;--fg:#e6e6e3;--muted:#a3a9b1;--line:#3a3d42;--acc:#79aef0;--acc2:#f0a06b;--box:#212328;--eq:#1d2633;--cv:#101418}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:15px/1.7 "Yu Gothic UI","Meiryo",sans-serif}
+.wrap{max-width:1100px;margin:0 auto;padding:16px 16px 60px}
+h1{font-size:1.6em;margin:.2em 0}
+a{color:var(--acc)}
+.tabs{display:flex;flex-wrap:wrap;gap:6px;margin:12px 0}
+.tabs button,.ctl button{font:inherit;padding:6px 14px;border:1px solid var(--line);border-radius:6px;background:var(--box);color:var(--fg);cursor:pointer}
+.tabs button.on,.ctl button.on{background:var(--acc);color:#fff;border-color:var(--acc)}
+#cv{width:100%;height:62vh;min-height:360px;display:block;border-radius:10px;background:var(--cv);touch-action:none;cursor:grab}
+.bar{display:flex;flex-wrap:wrap;gap:14px;align-items:center;margin:10px 0;font-size:.92em;color:var(--muted)}
+.ctl{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;margin:8px 0}
+.ctl input[type=range]{width:200px}
+.row{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;width:100%}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+@media (max-width:800px){.grid{grid-template-columns:1fr}}
+.panel{background:var(--box);border:1px solid var(--line);border-radius:8px;padding:10px 16px}
+.panel h3{margin:.3em 0;color:var(--acc);font-size:1.05em}
+.eq{background:var(--eq);border-left:4px solid var(--acc);padding:6px 12px;margin:8px 0;font-family:"Cambria Math","Cambria","Times New Roman",serif;font-size:1.06em;overflow-x:auto;white-space:nowrap}
+table{border-collapse:collapse;width:100%;font-size:.92em}
+th,td{border:1px solid var(--line);padding:4px 8px;text-align:left}
+.warn{color:#d0402c;font-weight:bold}
+.lg span{display:inline-block;width:12px;height:12px;border-radius:2px;margin:0 4px 0 10px;vertical-align:-1px}
+</style>
+</head>
+<body>
+<div class="wrap">
+<div style="font-size:.9em;margin:0 0 4px"><a href="../index.html" style="color:var(--acc);text-decoration:none">← トップ（目次）へ戻る</a></div>
+<h1>排出ガス浄化と燃料系3D構造</h1>
+<div class="bar">ドラッグで回転／ホイールで拡大縮小（外部ライブラリなし・オフラインで動作）　<a href="note.html">← 学習ノートへ</a>　<a href="../engine/3d.html">← エンジン3D構造へ</a></div>
+<div class="tabs" id="tabs"></div>
+<canvas id="cv"></canvas>
+<div class="bar">
+<button id="play" style="font:inherit;padding:4px 12px">一時停止</button>
+<label>動きの速さ <input id="spd" type="range" min="0.1" max="3" step="0.1" value="1"></label>
+<span class="lg">粒の色：<span style="background:rgb(240,170,40)"></span>燃料<span style="background:rgb(170,210,240)"></span>空気・O2<span style="background:rgb(220,60,50)"></span>CO<span style="background:rgb(240,130,40)"></span>HC<span style="background:rgb(150,90,210)"></span>NOx<span style="background:rgb(120,124,132)"></span>CO2<span style="background:rgb(60,190,220)"></span>H2O<span style="background:rgb(70,190,110)"></span>N2</span>
+</div>
+<div class="ctl" id="ctl"></div>
+<div class="grid">
+<div class="panel" id="desc"></div>
+<div class="panel" id="info"></div>
+</div>
+<div class="panel" id="parts" style="margin-top:16px"></div>
+</div>
+<script>
+// ---------- 数学 ----------
+const PI=Math.PI,cos=Math.cos,sin=Math.sin;
+const I3=[[1,0,0],[0,1,0],[0,0,1]];
+function mm(A,B){const C=[[0,0,0],[0,0,0],[0,0,0]];for(let i=0;i<3;i++)for(let j=0;j<3;j++)for(let k=0;k<3;k++)C[i][j]+=A[i][k]*B[k][j];return C}
+function mv(A,v){return[A[0][0]*v[0]+A[0][1]*v[1]+A[0][2]*v[2],A[1][0]*v[0]+A[1][1]*v[1]+A[1][2]*v[2],A[2][0]*v[0]+A[2][1]*v[1]+A[2][2]*v[2]]}
+function Rx(a){const c=cos(a),s=sin(a);return[[1,0,0],[0,c,-s],[0,s,c]]}
+function Ry(a){const c=cos(a),s=sin(a);return[[c,0,s],[0,1,0],[-s,0,c]]}
+const Q1=[[0,1,0],[0,0,1],[1,0,0]];
+const O=[0,0,0],G=9.81,DEG=PI/180,KM=3.6,S=10;   // 1 m = 10 単位
+const add=(a,b)=>[a[0]+b[0],a[1]+b[1],a[2]+b[2]],sub=(a,b)=>[a[0]-b[0],a[1]-b[1],a[2]-b[2]],scl=(a,k)=>[a[0]*k,a[1]*k,a[2]*k],nrm=a=>Math.hypot(a[0],a[1],a[2]);
+// ---------- 色 ----------
+const ORANGE=[232,128,48],BLUE=[66,128,214],STEEL=[160,168,182],DARK=[85,88,96],GOLD=[250,212,70],GREEN=[70,190,110],TIRE=[50,50,56],PURPLE=[150,110,200],REDC=[220,60,50],CYAN=[60,190,200];
+const ASPH=[92,96,104],GRASS=[112,140,98],LINEW=[236,236,236],WHITE=[236,237,241],GRAYC=[150,156,166];
+const lerpC=(a,b,t)=>{t=Math.max(0,Math.min(1,t));return a.map((x,i)=>x+(b[i]-x)*t)};
+// ---------- 形状生成 ----------
+function lathe(prof,n,c,stripes){const F=[];for(let i=0;i<n;i++){const a0=2*PI*i/n,a1=2*PI*(i+1)/n,d=(stripes&&Math.floor(i*stripes/n)%2)?0.72:1;
+ for(let j=0;j<prof.length-1;j++){const[r0,z0]=prof[j],[r1,z1]=prof[j+1];
+  F.push({v:[[r0*cos(a0),r0*sin(a0),z0],[r0*cos(a1),r0*sin(a1),z0],[r1*cos(a1),r1*sin(a1),z1],[r1*cos(a0),r1*sin(a0),z1]],c,d})}}return F}
+const cyl=(r,z0,z1,n,c,st)=>lathe([[0,z0],[r,z0],[r,z1],[0,z1]],n,c,st);
+function tr(F,t){return F.map(f=>({...f,v:f.v.map(p=>[p[0]+t[0],p[1]+t[1],p[2]+t[2]])}))}
+function xf(F,R,T){return F.map(f=>({...f,v:f.v.map(p=>{const q=mv(R,p);return[q[0]+T[0],q[1]+T[1],q[2]+T[2]]})}))}
+const sc=(F,k)=>F.map(f=>({...f,v:f.v.map(p=>[p[0]*k,p[1]*k,p[2]*k])}));
+function box(x0,x1,y0,y1,z0,z1,c){const p=(i,j,k)=>[[x0,x1][i],[y0,y1][j],[z0,z1][k]];
+ return[[p(0,0,0),p(1,0,0),p(1,1,0),p(0,1,0)],[p(0,0,1),p(1,0,1),p(1,1,1),p(0,1,1)],[p(0,0,0),p(1,0,0),p(1,0,1),p(0,0,1)],[p(0,1,0),p(1,1,0),p(1,1,1),p(0,1,1)],[p(0,0,0),p(0,1,0),p(0,1,1),p(0,0,1)],[p(1,0,0),p(1,1,0),p(1,1,1),p(1,0,1)]].map(v=>({v,c}))}
+function orientY(u){const ax=[u[2],0,-u[0]],s=Math.hypot(...ax),c=u[1];if(s<1e-6)return c<0?Rx(PI):I3;
+ const k=ax.map(x=>x/s),a=Math.atan2(s,c),C=cos(a),S_=sin(a),V=1-C;
+ return[[C+k[0]*k[0]*V,k[0]*k[1]*V-k[2]*S_,k[0]*k[2]*V+k[1]*S_],[k[1]*k[0]*V+k[2]*S_,C+k[1]*k[1]*V,k[1]*k[2]*V-k[0]*S_],[k[2]*k[0]*V-k[1]*S_,k[2]*k[1]*V+k[0]*S_,C+k[2]*k[2]*V]]}
+function rod(P,Q,r,c,n){const d=sub(Q,P),len=nrm(d);if(len<0.05)return[];return xf(xf(cyl(r,0,len,n||8,c),Q1,O),orientY(scl(d,1/len)),P)}
+function arrow(P,d,w){const len=nrm(d);if(len<0.5)return[];const hd=Math.min(len*0.45,w*3.2),M=orientY(scl(d,1/len));
+ return xf(xf(cyl(w/2,0,len-hd,8),Q1,O).concat(xf(lathe([[0,len-hd],[w*1.6,len-hd],[0,len]],10),Q1,O)),M,P)}
+function polyRods(pts,r,c,n){let F=[];for(let i=0;i<pts.length-1;i++)F=F.concat(rod(pts[i],pts[i+1],r,c,n||6));return F}
+// 路面の四角形（メートルで指定）・扇形・扇形の帯
+const quad=(x0,x1,z0,z1,c,y)=>{y=y||0;return{v:[[x0*S,y,z0*S],[x1*S,y,z0*S],[x1*S,y,z1*S],[x0*S,y,z1*S]],c}};
+function fanM(x,z,a,h,r,y){const n=Math.max(3,Math.ceil(h/4)),F=[];for(let i=0;i<n;i++){const a0=(a-h+2*h*i/n)*DEG,a1=(a-h+2*h*(i+1)/n)*DEG;
+ F.push({v:[[x*S,y,z*S],[(x+r*cos(a0))*S,y,(z+r*sin(a0))*S],[(x+r*cos(a1))*S,y,(z+r*sin(a1))*S]]})}return F}
+function ringM(x,z,a,h,r0,r1,y){const n=Math.max(3,Math.ceil(h/4)),F=[],P=(r,b)=>[(x+r*cos(b))*S,y,(z+r*sin(b))*S];
+ for(let i=0;i<n;i++){const a0=(a-h+2*h*i/n)*DEG,a1=(a-h+2*h*(i+1)/n)*DEG;F.push({v:[P(r0,a0),P(r0,a1),P(r1,a1),P(r1,a0)]})}return F}
+const smooth=(t,a,b)=>{const u=Math.max(0,Math.min(1,(t-a)/(b-a)));return u*u*(3-2*u)};
+
+// ---------- 描画エンジン（ペインタ法：トランスミッション3D構造と共通） ----------
+const cv=document.getElementById('cv'),ctx=cv.getContext('2d');
+const cam={yaw:0.5,pitch:0.4,dist:100};let RC=I3,W=0,H=0,FL=1,cur=null;
+const LT=(()=>{const v=[-0.4,0.6,0.7],n=Math.hypot(...v);return v.map(x=>x/n)})();
+function project(p){const q=mv(RC,[p[0]-cur.target[0],p[1]-cur.target[1],p[2]-cur.target[2]]);const d=cam.dist-q[2];return d<5?null:[W/2+FL*q[0]/d,H/2-FL*q[1]/d]}
+function render(){
+ const dpr=window.devicePixelRatio||1,cw=cv.clientWidth,ch=cv.clientHeight;
+ if(cv.width!==Math.round(cw*dpr)||cv.height!==Math.round(ch*dpr)){cv.width=Math.round(cw*dpr);cv.height=Math.round(ch*dpr)}
+ ctx.setTransform(dpr,0,0,dpr,0,0);W=cw;H=ch;FL=Math.min(W,H)*1.25;ctx.clearRect(0,0,W,H);
+ RC=mm(Rx(cam.pitch),Ry(cam.yaw));const tg=cur.target,list=[];
+ for(const pt of cur.parts){if(pt.hide)continue;
+  let R=I3,T=O,faces=pt.mesh;if(pt.dyn)faces=pt.dyn();else if(pt.M){const M=pt.M();R=M.R;T=M.T}
+  const RR=mm(RC,R),TT=mv(RC,[T[0]-tg[0],T[1]-tg[1],T[2]-tg[2]]),al=pt.alpha||1;
+  for(const f of faces){const n=f.v.length,q=new Array(n);let z=0,bad=false;
+   for(let i=0;i<n;i++){const p=f.v[i],a=mv(RR,p);a[0]+=TT[0];a[1]+=TT[1];a[2]=cam.dist-(a[2]+TT[2]);if(a[2]<5){bad=true;break}q[i]=a;z+=a[2]}
+   if(bad)continue;
+   let nx=0,ny=0,nz=0;for(let i=0;i<n;i++){const a=q[i],b=q[(i+1)%n];nx+=(a[1]-b[1])*(-a[2]-b[2]);ny+=(-a[2]+b[2])*(a[0]+b[0]);nz+=(a[0]-b[0])*(a[1]+b[1])}
+   const ln=Math.hypot(nx,ny,nz);if(ln<1e-9)continue;
+   const k=(0.3+0.7*Math.abs((nx*LT[0]+ny*LT[1]+nz*LT[2])/ln))*(f.d||1),c=f.c||pt.col;
+   list.push({p:q.map(a=>[W/2+FL*a[0]/a[2],H/2-FL*a[1]/a[2]]),z:z/n,s:`rgb(${c[0]*k|0},${c[1]*k|0},${c[2]*k|0})`,al,L:pt.bg||0})}}
+ list.sort((a,b)=>a.L!==b.L?b.L-a.L:b.z-a.z);ctx.lineJoin='round';ctx.lineWidth=0.6;
+ for(const f of list){ctx.beginPath();ctx.moveTo(f.p[0][0],f.p[0][1]);for(let i=1;i<f.p.length;i++)ctx.lineTo(f.p[i][0],f.p[i][1]);ctx.closePath();
+  ctx.globalAlpha=f.al;ctx.fillStyle=f.s;ctx.fill();if(f.al===1){ctx.strokeStyle=f.s;ctx.stroke()}}
+ ctx.globalAlpha=1;ctx.font='13px "Yu Gothic UI",sans-serif';
+ for(const lb of (cur.labels?cur.labels():[])){const s=project(lb.p);if(!s)continue;const w=ctx.measureText(lb.t).width+10;
+  ctx.fillStyle=lb.warn?'rgba(200,50,40,.85)':'rgba(20,24,30,.72)';ctx.fillRect(s[0]-w/2,s[1]-11,w,20);ctx.fillStyle='#fff';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(lb.t,s[0],s[1])}
+ if(cur.hud)cur.hud(ctx,W,H);
+}
+let drag=null;cv.addEventListener('pointerdown',e=>{drag=[e.clientX,e.clientY];cv.setPointerCapture(e.pointerId);cv.style.cursor='grabbing'});
+cv.addEventListener('pointermove',e=>{if(!drag)return;cam.yaw+=(e.clientX-drag[0])*0.008;cam.pitch=Math.max(-1.5,Math.min(1.5,cam.pitch+(e.clientY-drag[1])*0.008));drag=[e.clientX,e.clientY]});
+cv.addEventListener('pointerup',()=>{drag=null;cv.style.cursor='grab'});
+cv.addEventListener('wheel',e=>{e.preventDefault();cam.dist=Math.max(30,Math.min(9000,cam.dist*(e.deltaY>0?1.1:1/1.1)))},{passive:false});
+const f1=x=>x.toFixed(1),f2=x=>x.toFixed(2),f3=x=>x.toFixed(3),f0=x=>x.toFixed(0),$=id=>document.getElementById(id);
+function hudBox(c,x,y,w,h){c.fillStyle='rgba(20,24,30,.8)';c.fillRect(x,y,w,h);c.font='12px "Yu Gothic UI",sans-serif';c.textBaseline='middle'}
+function hudBar(c,x,y,w,label,val,min,max,col,txt){c.fillStyle='rgba(255,255,255,.8)';c.textAlign='left';c.fillText(label,x,y);
+ const bx=x+96,bw=w-170,z=bx+bw*(Math.max(0,-min))/(max-min);c.fillStyle='rgba(255,255,255,.15)';c.fillRect(bx,y-6,bw,12);c.fillStyle=col;const vx=bx+bw*(Math.max(min,Math.min(max,val))-min)/(max-min);c.fillRect(Math.min(z,vx),y-6,Math.abs(vx-z),12);
+ c.fillStyle='#fff';c.textAlign='right';c.fillText(txt,x+w-6,y)}
+// 折れ線（hist の各点から値を取り出して描く）
+function hudLine(c,data,X,Y,f,col,dash){c.strokeStyle=col;c.lineWidth=1.8;c.setLineDash(dash?[4,3]:[]);c.beginPath();let on=false;
+ data.forEach(d=>{const v=f(d);if(v==null||isNaN(v)){on=false;return}const xx=X(d.t),yy=Y(v);if(xx==null){on=false;return}on?c.lineTo(xx,yy):c.moveTo(xx,yy);on=true});c.stroke();c.setLineDash([])}
+const btns=(key,list,curv)=>list.map(([v,n])=>`<button data-${key}="${v}" class="${String(v)===String(curv)?'on':''}">${n}</button>`).join('');
+
+
+// ---------- 共通 ----------
+const ticks=(lo,hi,n)=>{const st=Math.pow(10,Math.floor(Math.log10((hi-lo)/n)));const s=[1,2,2.5,5,10].map(m=>m*st).find(s=>(hi-lo)/s<=n)||st*10;const a=[];for(let x=Math.ceil(lo/s)*s;x<=hi+1e-9;x+=s)a.push(+x.toFixed(6));return a;};
+const TST=[[40,90,220],[40,190,230],[70,190,90],[240,200,50],[225,55,40]];
+function tCol(T,lo,hi){const u=Math.max(0,Math.min(1,(T-lo)/(hi-lo))),k=u*4,i=Math.min(3,Math.floor(k));return lerpC(TST[i],TST[i+1],k-i)}
+function mkPath(pts){const L=[0];for(let i=1;i<pts.length;i++)L.push(L[i-1]+nrm(sub(pts[i],pts[i-1])));return{pts,L,len:L[L.length-1]}}
+function at(P,u){u=((u%1)+1)%1;const d=u*P.len;let i=1;while(i<P.L.length-1&&P.L[i]<d)i++;const f=(d-P.L[i-1])/((P.L[i]-P.L[i-1])||1);return add(P.pts[i-1],scl(sub(P.pts[i],P.pts[i-1]),f))}
+const uAt=(P,i)=>P.L[i]/P.len;
+function blobs(P,n,ph,sz,colF){const F=[];for(let k=0;k<n;k++){const u=((k/n+ph)%1+1)%1,p=at(P,u),c=colF(u,k);if(!c)continue;F.push(...box(p[0]-sz,p[0]+sz,p[1]-sz,p[1]+sz,p[2]-sz,p[2]+sz,c))}return F}
+function pipe(P,pts,r,c,al){P.push({mesh:polyRods(pts,r,c,8),col:c,alpha:al||0.3})}
+const hsh=n=>{let x=Math.sin(n*127.1+311.7)*43758.5453;return x-Math.floor(x)};
+const FUEL=[240,170,40],AIR=[170,210,240],CO=[220,60,50],HC=[240,130,40],NOX=[150,90,210],CO2=[120,124,132],H2O=[60,190,220],N2=[70,190,110];
+const lg=x=>1/(1+Math.exp(-x));
+function twc(l,a){const k=a<1?1.8:1;return{co:0.99*a**0.15*lg((l-0.993)/(0.003*k)),hc:0.97*a**0.2*lg((l-0.985)/(0.004*k)),no:0.985*a**0.15*lg(-(l-1.008)/(0.002*k))}}
+const etaT=(T,T50)=>1/(1+Math.exp(-(T-T50)/22));
+function hist(s,o,lim){if(s.t>=s.hk*s.hdt){s.hist.push(Object.assign({t:s.t},o));s.hk++;if(s.hist.length>lim)s.hist.shift()}}
+function hudGraph(c,x,y,w,h,title,data,t0,t1,lo,hi,series){hudBox(c,x,y,w,h);c.fillStyle='rgba(255,255,255,.85)';c.textAlign='left';c.fillText(title,x+8,y+11);
+ const X=t=>x+34+(t-t0)/(t1-t0)*(w-44),Y=v=>y+h-14-(v-lo)/(hi-lo)*(h-32);c.strokeStyle='rgba(255,255,255,.2)';c.lineWidth=1;
+ ticks(lo,hi,3).forEach(v=>{c.beginPath();c.moveTo(x+34,Y(v));c.lineTo(x+w-10,Y(v));c.stroke();c.fillStyle='rgba(255,255,255,.6)';c.textAlign='right';c.fillText(v,x+31,Y(v))});
+ series.forEach(([f,col,dash])=>hudLine(c,data,t=>t>=t0?X(t):null,v=>Y(Math.max(lo,Math.min(hi,v))),f,col,dash))}
+// 排気の粒の色：k 番目の粒が、浄化率 e で浄化されたら製品の色
+function exCol(k,e,clean){const r=hsh(k);if(r<0.55)return clean?(r<0.3?CO2:H2O):CO2;const typ=r<0.7?CO:r<0.85?HC:NOX;if(clean&&hsh(k+0.37)<e)return typ===CO?CO2:typ===HC?H2O:N2;return typ}
+
+// ================= モデル1：燃料と吸排気の流れ =================
+const CYLX=[7,10.5,14,17.5];
+const PFUEL=mkPath([[-8,3,-4],[-4,1.6,-4],[10,1.6,-4],[20,3,-4],[22,8,-4],[22,14,-4],[20,21,-2],[4,21,-2]]);
+const PAIR=mkPath([[30,22,10],[24,22,10],[20,22,10],[12,22,10],[4,22,10],[4,22,6]]);
+const PEX=mkPath([[17.5,12,-7],[12,12,-9],[6,11,-10],[2,8,-10],[0,4,-8],[-4,1.6,-5],[-14,1.6,-5],[-22,1.6,-5],[-30,2,-5],[-36,2,-5]]);
+const PPRG=mkPath([[-12,6,9],[-6,10,10],[10,18,10],[20,22,10]]);
+const fuelM={name:'① 燃料と吸排気の流れ',live:true,st:{inj:'pfi',rpm:3000,ev:0.6,warm:1,ph:0,pf:0,pa:0,pe:0,pp:0},cam:{yaw:0.75,pitch:0.45,dist:72},target:[2,10,0],
+ calc(){const s=this.st,ma=1.18*1.5/4/1000*s.ev*1e6,mf=ma/14.7,q=s.inj==='di'?12:4;return{ma,mf,gps:ma*s.rpm/120*4/1000,tau:mf/1000/q*1000+(s.inj==='di'?0.25:0.4),p:s.inj==='di'?20:0.4,cyc:120/s.rpm*1000}},
+ build(){const me=this,P=[];
+  P.push({mesh:box(-22,22,0.8,1.2,-9,9),col:[150,155,165],alpha:0.12,bg:2});
+  P.push({mesh:box(-16,-4,1.5,7,-7,7),col:[200,150,70],alpha:0.35});P.push({mesh:xf(cyl(1.2,0,4,10),Q1,[-9,2,-4]),col:[90,170,110]});
+  P.push({mesh:xf(cyl(1.5,-1.5,1.5,10),I3,[-12,6,9]),col:[60,62,70]});
+  P.push({mesh:box(4,20,4,18,-6,6),col:[150,150,160],alpha:0.25});
+  CYLX.forEach(x=>P.push({mesh:tr(xf(cyl(1.5,0,9,12),Rx(-PI/2),O),[x,6,0]),col:[120,125,140],alpha:0.5}));
+  P.push({dyn:()=>{const di=me.st.inj==='di',F=[];F.push(...box(4,20,di?19.6:20.6,di?21:22,di?-3:6,di?-1:8));CYLX.forEach(x=>{F.push(...(di?rod([x,20,-2],[x,15,-1],0.45,STEEL):rod([x,21,7],[x,18,5.5],0.45,STEEL)))});return F},col:STEEL});
+  P.push({dyn:()=>{const s=me.st,di=s.inj==='di',F=[];CYLX.forEach((x,i)=>{const ph=(s.ph*4+i*0.5)%1;if(ph<0.25){const L=3*(ph/0.25);const base=di?[x,15,-1]:[x,18,5.5],dir=di?[0,-1,0.15]:[0,-0.6,-0.8];for(let k=1;k<=4;k++){const p=add(base,scl(dir,L*k/4)),r=0.25+k*0.18;F.push(...box(p[0]-r,p[0]+r,p[1]-r,p[1]+r,p[2]-r,p[2]+r,FUEL))}}});return F},col:FUEL,alpha:0.8});
+  P.push({mesh:box(24,32,18,26,6,14),col:[90,95,105],alpha:0.6});P.push({mesh:xf(cyl(2.2,0,3,12),Ry(PI/2),[18,22,10]),col:[160,165,175]});
+  pipe(P,PAIR.pts,1.6,[60,60,66],0.25);pipe(P,PFUEL.pts,0.5,[80,80,86],0.4);pipe(P,PEX.pts,1.3,[80,80,86],0.25);pipe(P,PPRG.pts,0.4,[60,62,70],0.35);
+  CYLX.forEach(x=>{pipe(P,[[x,22,6],[x,19,6]],1.2,[60,60,66],0.25);pipe(P,[[x,12,-6],[x,12,-8]],1.0,[80,80,86],0.25)});
+  P.push({mesh:xf(cyl(2.4,0,6,14),Ry(PI/2),[-10,1.8,-5]),col:[70,190,110],alpha:0.55});P.push({mesh:tr(xf(cyl(2.4,0,5,14),Rx(-PI/2*0.6),O),[3,8,-10]),col:[70,190,110],alpha:0.55});
+  P.push({mesh:box(-24,-14,0.5,4,-8,-2),col:[90,95,105],alpha:0.55});
+  const ia=uAt(PEX,3),ib=uAt(PEX,6);
+  P.push({dyn:()=>blobs(PFUEL,16,me.st.pf,0.55,()=>FUEL),col:FUEL});
+  P.push({dyn:()=>blobs(PAIR,16,me.st.pa,0.8,()=>AIR),col:AIR});
+  P.push({dyn:()=>blobs(PEX,34,me.st.pe,0.75,(u,k)=>exCol(k,u<ia?0:me.st.warm?(u<ib?0.9:0.99):0.03,u>=ia)),col:WHITE});
+  P.push({dyn:()=>blobs(PPRG,8,me.st.pp,0.45,()=>[200,190,120]),col:WHITE,alpha:0.8});
+  this.parts=P},
+ update(dt,w){const s=this.st,k=s.rpm/3000;s.ph+=dt*w*k*0.6;s.pf+=dt*w*(0.04+0.08*k*s.ev);s.pa+=dt*w*0.5*k*s.ev;s.pe+=dt*w*0.25*k*(0.4+s.ev);s.pp+=dt*w*0.12},
+ ctrl(){const s=this.st;return`<div class="row"><span>噴射方式：</span>${btns('fi',[['pfi','ポート噴射'],['di','直噴']],s.inj)}<span>触媒：</span>${btns('fw',[[1,'温まっている'],[0,'冷えている（始動直後）']],s.warm)}</div>
+  <div class="row"><label>回転数 <input id="fr" type="range" min="800" max="6000" step="100" value="${s.rpm}"> <b id="frv">${s.rpm}</b> rpm</label><label>アクセル（体積効率） <input id="fe" type="range" min="0.2" max="0.95" step="0.05" value="${s.ev}"> <b id="fev">${s.ev}</b></label></div>`},
+ bind(){const re=()=>{$('ctl').innerHTML=this.ctrl();this.bind();updInfo()};document.querySelectorAll('[data-fi]').forEach(b=>b.onclick=()=>{this.st.inj=b.dataset.fi;re()});document.querySelectorAll('[data-fw]').forEach(b=>b.onclick=()=>{this.st.warm=+b.dataset.fw;re()});
+  $('fr').oninput=e=>{this.st.rpm=+e.target.value;$('frv').textContent=e.target.value;updInfo()};$('fe').oninput=e=>{this.st.ev=+e.target.value;$('fev').textContent=e.target.value;updInfo()}},
+ desc:`<h3>見どころ</h3>後ろの<b>燃料タンク</b>から、タンクの中の<b>燃料ポンプ</b>（緑）が燃料（黄色の粒）を床下の管でエンジンへ送り、<b>インジェクター</b>から霧にして噴きます。<b>ポート噴射</b>は吸気の通り道（右上の管）に、<b>直噴</b>はシリンダーの中に直接噴きます（高圧ポンプで約 20 MPa に上げる）。<br>
+ 右上の<b>エアクリーナー</b>から入った空気（水色）は、<b>スロットル</b>で量を調整されてシリンダーに入ります。燃えた後の排気は、灰色（CO2）・水色（H2O）にまじって、<b>赤（CO）・オレンジ（HC）・紫（NOx）</b>の有害物質を含みます。エンジン直後と床下の 2 つの<b>触媒</b>（緑の円柱）を通ると、温まっていれば CO2・H2O・N2（緑）に変わります。「冷えている」にすると、有害物質がそのまま出ていきます。<br>
+ タンクの横の<b>キャニスター</b>（黒い円柱）は、タンクで蒸発した燃料を吸着し、吸気へ吸い込ませて燃やします（パージ、薄い黄色の粒）。`,
+ info(){const s=this.st,k=this.calc();return`<h3>${s.inj==='di'?'直噴':'ポート噴射'}・${s.rpm} rpm</h3><table><tr><td>燃料の圧力</td><td>${k.p} MPa</td></tr><tr><td>1 気筒が 1 回に吸う空気</td><td>${f0(k.ma)} mg（エンジン全体 ${f1(k.gps)} g/s）</td></tr><tr><td>1 回の噴射量（λ = 1）</td><td>${f1(k.mf)} mg</td></tr><tr><td>噴射の時間（パルス幅）</td><td>${f2(k.tau)} ms</td></tr><tr><td>1 サイクル（2 回転）の時間</td><td>${f1(k.cyc)} ms（噴射の時間は ${f0(k.tau/k.cyc*100)}%）</td></tr><tr><td>燃料の消費</td><td>${f1(k.mf/1000*s.rpm/120*4*3600/745)} L/h</td></tr></table>
+  <div class="eq" style="font-size:.9em;white-space:normal">排気量 1.5 L・4 気筒。インジェクターの流量：ポート噴射 4 g/s、直噴 12 g/s（高圧なので速く噴ける）。</div>`},
+ labels(){const s=this.st;return[{p:[-10,11,0],t:'燃料タンク'},{p:[-12,11,12],t:'キャニスター'},{p:[12,28,-2],t:s.inj==='di'?'インジェクター（直噴）':'インジェクター（ポート噴射）'},{p:[28,30,10],t:'エアクリーナー'},{p:[19,27,13],t:'スロットル'},{p:[3,16,-14],t:'近接触媒'},{p:[-1,-3,-10],t:'床下触媒'},{p:[-19,7,-9],t:'マフラー'},{p:[12,-2,0],t:'エンジン'}]},
+ hud(c,W,H){const s=this.st,k=this.calc(),w=Math.min(300,W-20),h=70,x=W-w-10,y=H-h-10;hudBox(c,x,y,w,h);hudBar(c,x+10,y+16,w-10,'空気の量',k.gps,0,80,'rgb(170,210,240)',f1(k.gps)+' g/s');hudBar(c,x+10,y+36,w-10,'噴射の時間',k.tau,0,20,'rgb(240,170,40)',f2(k.tau)+' ms');
+  c.fillStyle='rgba(255,255,255,.7)';c.textAlign='left';c.fillText(`燃料の圧力 ${k.p} MPa`,x+10,y+58)}};
+
+// ================= モデル2：三元触媒の中 =================
+const CH=[];for(const y of [-6,0,6])for(const z of [-6,0,6])CH.push([y,z]);
+const twM={name:'② 三元触媒の中（ハニカム）',live:true,st:{lam:1.0,T:400,age:1,t:0},cam:{yaw:0.55,pitch:0.35,dist:72},target:[0,0,0],
+ eff(){const s=this.st,e=twc(s.lam,s.age),f=etaT(s.T,s.age<1?320:260);return{co:e.co*f,hc:e.hc*f,no:e.no*f}},
+ build(){const me=this,P=[],WC=[215,200,170];
+  const F=[];[-9,-3,3,9].forEach(y=>F.push({v:[[-30,y,-9],[30,y,-9],[30,y,9],[-30,y,9]]}));[-9,-3,3,9].forEach(z=>F.push({v:[[-30,-9,z],[30,-9,z],[30,9,z],[-30,9,z]]}));
+  P.push({mesh:F,col:WC,alpha:0.22});
+  const D=[];for(let i=0;i<140;i++){const x=-28+hsh(i)*56,w=Math.floor(hsh(i+0.5)*4),o=(Math.floor(hsh(i+0.7)*4)-1.5)*6,q=(hsh(i+0.9)-0.5)*17;const y=w<2?o:q,z=w<2?q:o;D.push(...box(x-0.35,x+0.35,y-0.35,y+0.35,z-0.35,z+0.35,i%3===0?[230,230,240]:GOLD))}
+  P.push({mesh:D,col:GOLD});
+  P.push({mesh:box(-30,30,-9.6,-9,-9.6,9.6).concat(box(-30,30,9,9.6,-9.6,9.6),box(-30,30,-9.6,9.6,-9.6,-9),box(-30,30,-9.6,9.6,9,9.6)),col:[120,125,135],alpha:0.15});
+  P.push({dyn:()=>{const s=me.st,e=me.eff(),F=[],rich=Math.max(0,Math.min(1,(s.lam-0.97)/0.06));const f={co:0.42-0.27*rich,hc:0.28-0.13*rich,no:0.18+0.17*rich};
+   for(let i=0;i<72;i++){const ch=CH[i%9],sp=12,pos=s.t*sp+hsh(i)*80,cyc=Math.floor(pos/80),x=-40+pos%80,id=i*31+cyc*7,r=hsh(id);
+    const typ=r<f.co?'co':r<f.co+f.hc?'hc':r<f.co+f.hc+f.no?'no':'o2',xc=-18+hsh(id+0.3)*30,conv=x>xc&&hsh(id+0.6)<(typ==='o2'?(e.co+e.hc)/2:e[typ]);
+    const c=typ==='co'?(conv?CO2:CO):typ==='hc'?(conv?H2O:HC):typ==='no'?(conv?N2:NOX):(conv?CO2:AIR);
+    const y=ch[0]+1.6*sin(s.t*3+i),z=ch[1]+1.6*cos(s.t*2.3+i*1.3),sz=typ==='o2'&&!conv?0.6:0.85;F.push(...box(x-sz,x+sz,y-sz,y+sz,z-sz,z+sz,c))}return F},col:WHITE});
+  this.parts=P},
+ update(dt,w){this.st.t+=dt*w*0.6},
+ ctrl(){const s=this.st;return`<div class="row"><label>λ <input id="tl" type="range" min="0.97" max="1.03" step="0.002" value="${s.lam}" style="width:260px"> <b id="tlv">${s.lam.toFixed(3)}</b></label><button id="t1">λ = 1 に戻す</button></div>
+  <div class="row"><span>触媒の温度：</span>${btns('tt',[[120,'120 ℃（始動直後）'],[260,'260 ℃（ライトオフ付近）'],[400,'400 ℃（温まった）']],s.T)}<span>触媒：</span>${btns('ta',[[1,'新品'],[0.6,'劣化']],s.age)}</div>`},
+ bind(){const re=()=>{$('ctl').innerHTML=this.ctrl();this.bind();updInfo()};$('tl').oninput=e=>{this.st.lam=+e.target.value;$('tlv').textContent=(+e.target.value).toFixed(3);updInfo()};$('t1').onclick=()=>{this.st.lam=1;re()};
+  document.querySelectorAll('[data-tt]').forEach(b=>b.onclick=()=>{this.st.T=+b.dataset.tt;re()});document.querySelectorAll('[data-ta]').forEach(b=>b.onclick=()=>{this.st.age=+b.dataset.ta;re()})},
+ desc:`<h3>見どころ</h3>触媒の<b>ハニカム</b>の 9 本の細い通り道を、大きく拡大して見ています（実際の 1 本は 1 mm ほど）。壁の<b>金色の点</b>が白金・パラジウム・ロジウムの粒、<b>白い点</b>が酸素を出し入れするセリアです。<br>
+ 左から入る排気の有害物質：<b>赤＝CO、オレンジ＝HC、紫＝NOx</b>、水色は酸素（O2）。壁の近くで反応すると、CO → CO2（灰色）、HC → H2O（水色・大）、NOx → N2（緑）に変わって右から出ます。<br>
+ <b>λ</b> を 1 より小さく（リッチ）すると酸素が足りず CO・HC が残り、1 より大きく（リーン）すると NOx が残ります。3 つとも浄化できるのは λ = 1 のごく近くだけです。<b>温度</b>を 120 ℃ にすると、λ = 1 でもほとんど反応しません（ライトオフ前）。`,
+ info(){const s=this.st,e=this.eff();const r=x=>`<td class="${x<0.8?'warn':''}">${f1(x*100)}%</td>`;return`<h3>λ = ${s.lam.toFixed(3)}（AFR ${f2(s.lam*14.7)}）・${s.T} ℃</h3><table><tr><th>物質</th><th>浄化率</th><th>反応</th></tr><tr><td>CO</td>${r(e.co)}<td>2CO + O<sub>2</sub> → 2CO<sub>2</sub></td></tr><tr><td>HC</td>${r(e.hc)}<td>HC + O<sub>2</sub> → CO<sub>2</sub> + H<sub>2</sub>O</td></tr><tr><td>NOx</td>${r(e.no)}<td>2NO + 2CO → N<sub>2</sub> + 2CO<sub>2</sub></td></tr></table>
+  <div class="eq" style="font-size:.9em;white-space:normal">${s.lam<0.995?'リッチ：酸素が足りないので、CO・HC が酸化しきれない':s.lam>1.005?'リーン：酸素が余るので、NOx が還元されない（酸素を渡す相手の CO が先に酸素と反応してしまう）':'ストイキ付近：酸化と還元の釣り合いが取れている'}${etaT(s.T,s.age<1?320:260)<0.5?'。ただし温度が低く、反応がほとんど進まない':''}</div>`},
+ labels(){return[{p:[-36,14,0],t:'排気の入口'},{p:[36,14,0],t:'出口'},{p:[0,-14,-12],t:'ハニカムの壁（ウォッシュコート＋貴金属）'}]},
+ hud(c,W,H){const e=this.eff(),w=Math.min(300,W-20),h=74,x=W-w-10,y=H-h-10;hudBox(c,x,y,w,h);
+  hudBar(c,x+10,y+16,w-10,'CO',e.co*100,0,100,'rgb(220,60,50)',f0(e.co*100)+' %');hudBar(c,x+10,y+36,w-10,'HC',e.hc*100,0,100,'rgb(240,130,40)',f0(e.hc*100)+' %');hudBar(c,x+10,y+56,w-10,'NOx',e.no*100,0,100,'rgb(150,90,210)',f0(e.no*100)+' %')}};
+
+// ================= モデル3：冷間始動と触媒の暖機 =================
+const PX=mkPath([[30,14,0],[24,12,0],[18,6,0],[13,6,0],[5,6,0],[1,3,0],[-5,3,0],[-15,3,0],[-26,3,0],[-36,3,0],[-46,3,0]]);
+const MS={none:'対策なし',ret:'点火時期の遅角（最初の 40 秒）',ehc:'電気加熱触媒（始動前に 300 ℃）'};
+const csM={name:'③ 冷間始動と触媒の暖機',live:true,st:{m:'none',Ta:20},cam:{yaw:0.5,pitch:0.4,dist:92},target:[-12,6,0],
+ reset(){const s=this.st;Object.assign(s,{t:0,Tc:s.m==='ehc'?300:s.Ta,Tu:s.Ta,Teo:s.Ta,ec:0,eu:0,cum:0,cumE:0,hist:[],hk:0,hdt:2,pe:0,hcE:0})},
+ step(dt){const s=this.st,t=s.t,drive=t>=20,ret=s.m==='ret'&&t<40,mf=(drive?18+8*Math.sin((t-20)/15):8)*(ret?1.3:1);
+  const Tss=(drive?650:550)+(ret?200:0);s.Teo=s.Ta+(Tss-s.Ta)*(1-Math.exp(-t/15));const Tin=s.Teo-(s.Teo-s.Ta)*0.1*Math.exp(-t/10)-20*(s.Teo-s.Ta)/600;
+  const boost=1+1.5*Math.exp(-t/15),hcE=25*boost*Math.sqrt(mf/15),coE=200*boost*Math.pow(mf/15,0.6);
+  s.ec=0.98*etaT(s.Tc,260);const Qx=s.ec*(hcE*45+coE*10)/1000*0.3,Pe=s.m==='ehc'&&t<30?1.2:0;
+  const Tout=s.Tc+(Tin-s.Tc)*0.15+Qx/(mf/1000*1.1)*0.5;
+  s.Tc+=(0.9*mf/1000*1.1*(Tin-s.Tc)+Qx+Pe-0.004*(s.Tc-s.Ta))/0.5*dt;
+  const Tin2=Tout-(Tout-s.Ta)*0.4*Math.exp(-t/80)-100*(Tout-s.Ta)/600;s.eu=0.98*etaT(s.Tu,260);
+  s.Tu+=(0.9*mf/1000*1.1*(Tin2-s.Tu)+s.eu*(1-s.ec)*(hcE*45+coE*10)/1000*0.3-0.004*(s.Tu-s.Ta))/1.2*dt;
+  s.hcE=hcE;s.cum+=hcE*(1-s.ec)*(1-s.eu)*dt;s.cumE+=hcE*dt;s.t+=dt;hist(s,{Tc:s.Tc,Tu:s.Tu,Teo:s.Teo,cum:s.cum},300)},
+ build(){const me=this,P=[];
+  P.push({mesh:box(30,46,6,26,-8,8),col:[150,150,160],alpha:0.5});
+  pipe(P,PX.pts,1.6,[80,80,86],0.25);
+  P.push({dyn:()=>xf(cyl(3,0,8,16),Ry(PI/2),[5,6,0]).map(f=>({...f,c:tCol(me.st.Tc,0,600)})),col:WHITE,alpha:0.75});
+  P.push({dyn:()=>xf(cyl(3.6,0,10,16),Ry(PI/2),[-15,3,0]).map(f=>({...f,c:tCol(me.st.Tu,0,600)})),col:WHITE,alpha:0.75});
+  P.push({mesh:box(-36,-24,0,6,-5,5),col:[90,95,105],alpha:0.5});
+  P.push({dyn:()=>me.st.m==='ehc'&&me.st.t<30?box(13.2,13.8,3.5,8.5,-2.5,2.5,[255,80,40]):[],col:WHITE});
+  const ib=uAt(PX,4),id=uAt(PX,7);
+  P.push({dyn:()=>{const s=me.st;return blobs(PX,46,s.pe,0.8,(u,k)=>{const e=u<ib?0:u<id?s.ec:1-(1-s.ec)*(1-s.eu);return exCol(k,e,u>=ib)})},col:WHITE});
+  this.parts=P;this.reset()},
+ update(dt,w){const s=this.st;let r=dt*w*8;while(r>1e-6){const h=Math.min(0.25,r);this.step(h);r-=h}s.pe+=dt*w*(s.t<20?0.12:0.25);if(s.t>300)this.reset()},
+ ctrl(){const s=this.st;return`<div class="row"><span>暖機の対策：</span>${btns('cm',Object.entries(MS),s.m)}<span>外気温：</span>${btns('ct',[[20,'20 ℃'],[-7,'−7 ℃']],s.Ta)}<button id="cr">最初から</button></div>`},
+ bind(){const re=()=>{$('ctl').innerHTML=this.ctrl();this.bind();updInfo()};document.querySelectorAll('[data-cm]').forEach(b=>b.onclick=()=>{this.st.m=b.dataset.cm;this.reset();re()});document.querySelectorAll('[data-ct]').forEach(b=>b.onclick=()=>{this.st.Ta=+b.dataset.ct;this.reset();re()});$('cr').onclick=()=>this.reset()},
+ desc:`<h3>見どころ</h3>冷えたエンジン（右の箱）を始動し、20 秒アイドルした後に走り出す場面です。時間は約 8 倍の速さで進みます。エンジン直後の<b>近接触媒</b>と床下の<b>床下触媒</b>の色が温度です（青＝冷たい → 赤＝熱い）。<br>
+ 始動直後は触媒が冷たく、エンジンも冷えていて燃え残りが多いので、<b>赤・オレンジ・紫の有害物質</b>がそのまま排気管から出ていきます。近接触媒が約 260 ℃ を超えると（<b>ライトオフ</b>）、急に反応が進み、粒の色が灰色・水色・緑に変わります。反応の熱でさらに温まります。床下触媒は排気管で熱を奪われるので、温まるのが遅れます。<br>
+ <b>点火時期の遅角</b>は排気の温度と量を増やして暖機を早め、<b>電気加熱触媒</b>は始動前から温めておくので、最初から浄化できます（エンジン直後の赤い板が加熱中のヒーター）。左下のグラフで、排気管から出た HC の累計を比べられます。`,
+ info(){const s=this.st;return`<h3>${MS[s.m]}（外気 ${s.Ta} ℃）：${f0(s.t)} 秒</h3><table><tr><td>状態</td><td>${s.t<20?'アイドル':'市街地走行'}</td></tr><tr><td>エンジン出口の排気</td><td>${f0(s.Teo)} ℃</td></tr><tr><td>近接触媒</td><td>${f0(s.Tc)} ℃（HC の浄化率 ${f0(s.ec*100)}%）</td></tr><tr><td>床下触媒</td><td>${f0(s.Tu)} ℃（${f0(s.eu*100)}%）</td></tr><tr><td>全体の浄化率</td><td><b>${f1((1-(1-s.ec)*(1-s.eu))*100)}%</b></td></tr><tr><td>排気管から出た HC（累計）</td><td>${f0(s.cum)} mg（エンジンから出た量の ${f1(s.cum/Math.max(1,s.cumE)*100)}%）</td></tr></table>
+  <div class="eq" style="font-size:.9em;white-space:normal">モデルは学習ノート 10 章とほぼ同じ（近接触媒＋床下触媒の 2 段）。ライトオフ温度 260 ℃。</div>`},
+ labels(){const s=this.st;return[{p:[38,32,0],t:'エンジン'},{p:[9,13,0],t:`近接触媒 ${f0(s.Tc)} ℃`},{p:[-10,11,0],t:`床下触媒 ${f0(s.Tu)} ℃`},{p:[-30,12,0],t:'マフラー'},{p:[-46,9,0],t:'排気管の出口'}]},
+ hud(c,W,H){const s=this.st,w=Math.min(300,W-20),h=74,x=W-w-10,y=H-h-10;hudBox(c,x,y,w,h);
+  hudBar(c,x+10,y+16,w-10,'近接触媒',s.Tc,0,700,rgb(tCol(s.Tc,0,600)),f0(s.Tc)+' ℃');hudBar(c,x+10,y+36,w-10,'床下触媒',s.Tu,0,700,rgb(tCol(s.Tu,0,600)),f0(s.Tu)+' ℃');hudBar(c,x+10,y+56,w-10,'全体の浄化率',(1-(1-s.ec)*(1-s.eu))*100,0,100,'rgb(70,190,110)',f0((1-(1-s.ec)*(1-s.eu))*100)+' %');
+  if(W>760)hudGraph(c,10,H-150,300,140,'触媒 [℃]（赤 近接・橙 床下）／HC 累計 [mg]（白）',s.hist,0,300,0,1200,[[d=>d.Tc,'rgb(240,90,80)'],[d=>d.Tu,'rgb(240,170,60)'],[d=>d.cum,'#fff',1]])}};
+const rgb=c=>`rgb(${c.map(v=>v|0).join(',')})`;
+
+// ---------- 部品の説明 ----------
+const PARTS=[
+ [['燃料タンク・燃料ポンプ','後ろの箱と緑の円柱','タンクの中の電動ポンプで、燃料を約 0.4 MPa でエンジンへ送る。','直噴は、エンジンの近くの高圧ポンプで 20 MPa 以上に上げる。'],
+  ['インジェクター','エンジンの上の銀色の棒','ECU の指令の時間だけ開いて、燃料を霧にして噴く。','噴く量は「開いている時間」で決まる。'],
+  ['エアクリーナー・スロットル','右上の箱と円柱','空気のごみを取り、空気の量を調整する。','空気の量に合わせて、燃料の量を決める。'],
+  ['キャニスター','タンクの横の黒い円柱','タンクで蒸発した燃料を活性炭に吸着する。','エンジンが動いている間に吸気へ吸わせて燃やす（パージ）。'],
+  ['近接触媒・床下触媒','排気管の途中の緑の円柱','有害物質を浄化する三元触媒。','近接触媒は早く温まり、床下触媒は大きな容量で仕上げる。'],
+  ['マフラー','後ろの箱','排気の音を下げる。','中で音の波を打ち消したり、吸音材で吸ったりする。']],
+ [['ハニカム','9 本の四角い通り道','細い穴を何百本も並べて、排気が触れる面積を大きくする。','実際は 1 平方インチに 400〜900 本。'],
+  ['貴金属の粒','壁の金色の点','白金（Pt）・パラジウム（Pd）は酸化、ロジウム（Rh）は NOx の還元が得意。','数 nm の細かい粒。高温が続くと粒が大きくなり効きが落ちる（劣化）。'],
+  ['セリア','壁の白い点','リーンで酸素を蓄え、リッチで出す（OSC）。','λ の小さな揺れを吸収して、ウィンドウを広げる。'],
+  ['分子の粒','流れる小さな箱','赤 CO、オレンジ HC、紫 NOx、水色 O2 → 灰色 CO2、水色 H2O、緑 N2。','温度と λ で、反応する割合が変わる。']],
+ [['エンジン','右の箱','始動直後は燃え残り（HC・CO）が多い。','エンジンが温まると減る。'],
+  ['近接触媒','エンジン直後の円柱（色＝温度）','早く温まるので、始動直後の浄化を受け持つ。','電気加熱触媒では、前の赤い板（ヒーター）で温める。'],
+  ['床下触媒','床下の大きな円柱（色＝温度）','容量が大きく、温まった後の浄化を受け持つ。','排気管で熱を奪われるので、温まるのが遅い。'],
+  ['グラフ','左下','触媒の温度と、排気管から出た HC の累計。','累計の線は、ライトオフの後はほとんど増えない。']]];
+const MODELS=[fuelM,twM,csM];
+function partsHTML(k){return'<h3>部品・記号の説明</h3><div style="overflow-x:auto"><table><tr><th>名称</th><th>図での色・位置</th><th>役割</th><th>ポイント</th></tr>'+PARTS[k].map(r=>`<tr><td><b>${r[0]}</b></td><td>${r[1]}</td><td>${r[2]}</td><td>${r[3]}</td></tr>`).join('')+'</table></div>'}
+// ---------- アプリ ----------
+const models=MODELS;let playing=true;
+function updInfo(){$('info').innerHTML=cur.info()}
+function setModel(k){cur=models[k];Object.assign(cam,cur.cam);cur.build();cur.update(0,0);
+ $('ctl').innerHTML=cur.ctrl();cur.bind();$('desc').innerHTML=cur.desc;$('parts').innerHTML=partsHTML(k);updInfo();
+ document.querySelectorAll('#tabs button').forEach((b,i)=>b.classList.toggle('on',i===k))}
+$('tabs').innerHTML=models.map((m,k)=>`<button>${m.name}</button>`).join('');
+document.querySelectorAll('#tabs button').forEach((b,k)=>b.onclick=()=>setModel(k));
+$('play').onclick=e=>{playing=!playing;e.target.textContent=playing?'一時停止':'再生'};
+let last=performance.now(),acc=0;
+function loop(now){const dt=Math.min(0.05,(now-last)/1000);last=now;
+ if(playing)cur.update(dt,+$('spd').value);render();
+ if(cur.live&&(acc+=dt)>0.25){acc=0;updInfo()}requestAnimationFrame(loop)}
+setModel(Math.min(models.length-1,+location.hash.slice(1)||0));requestAnimationFrame(loop);
+</script>
+</body>
+</html>

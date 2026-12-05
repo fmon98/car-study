@@ -1,0 +1,333 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>熱マネジメント3D構造</title>
+<style>
+:root{--bg:#fbfaf7;--fg:#1f2328;--muted:#5b6470;--line:#d9d5cc;--acc:#1f5fa8;--acc2:#b8561d;--box:#f1eee7;--eq:#eef3fa;--cv:#e9edf2}
+@media (prefers-color-scheme:dark){:root{--bg:#17191c;--fg:#e6e6e3;--muted:#a3a9b1;--line:#3a3d42;--acc:#79aef0;--acc2:#f0a06b;--box:#212328;--eq:#1d2633;--cv:#101418}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:15px/1.7 "Yu Gothic UI","Meiryo",sans-serif}
+.wrap{max-width:1100px;margin:0 auto;padding:16px 16px 60px}
+h1{font-size:1.6em;margin:.2em 0}
+a{color:var(--acc)}
+.tabs{display:flex;flex-wrap:wrap;gap:6px;margin:12px 0}
+.tabs button,.ctl button{font:inherit;padding:6px 14px;border:1px solid var(--line);border-radius:6px;background:var(--box);color:var(--fg);cursor:pointer}
+.tabs button.on,.ctl button.on{background:var(--acc);color:#fff;border-color:var(--acc)}
+#cv{width:100%;height:62vh;min-height:360px;display:block;border-radius:10px;background:var(--cv);touch-action:none;cursor:grab}
+.bar{display:flex;flex-wrap:wrap;gap:14px;align-items:center;margin:10px 0;font-size:.92em;color:var(--muted)}
+.ctl{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;margin:8px 0}
+.ctl input[type=range]{width:200px}
+.row{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;width:100%}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+@media (max-width:800px){.grid{grid-template-columns:1fr}}
+.panel{background:var(--box);border:1px solid var(--line);border-radius:8px;padding:10px 16px}
+.panel h3{margin:.3em 0;color:var(--acc);font-size:1.05em}
+.eq{background:var(--eq);border-left:4px solid var(--acc);padding:6px 12px;margin:8px 0;font-family:"Cambria Math","Cambria","Times New Roman",serif;font-size:1.06em;overflow-x:auto;white-space:nowrap}
+table{border-collapse:collapse;width:100%;font-size:.92em}
+th,td{border:1px solid var(--line);padding:4px 8px;text-align:left}
+.warn{color:#d0402c;font-weight:bold}
+.lg span{display:inline-block;width:12px;height:12px;border-radius:2px;margin:0 4px 0 10px;vertical-align:-1px}
+</style>
+</head>
+<body>
+<div class="wrap">
+<div style="font-size:.9em;margin:0 0 4px"><a href="../index.html" style="color:var(--acc);text-decoration:none">← トップ（目次）へ戻る</a></div>
+<h1>熱マネジメント・空調3D構造</h1>
+<div class="bar">ドラッグで回転／ホイールで拡大縮小（外部ライブラリなし・オフラインで動作）　<a href="note.html">← 学習ノートへ</a>　<a href="../electric-powertrain/3d.html">← 電動パワートレイン3D構造へ</a></div>
+<div class="tabs" id="tabs"></div>
+<canvas id="cv"></canvas>
+<div class="bar">
+<button id="play" style="font:inherit;padding:4px 12px">一時停止</button>
+<label>動きの速さ <input id="spd" type="range" min="0.1" max="3" step="0.1" value="1"></label>
+<span class="lg">温度の色：<span style="background:rgb(40,90,220)"></span>冷たい<span style="background:rgb(40,190,230)"></span><span style="background:rgb(70,190,90)"></span><span style="background:rgb(240,200,50)"></span><span style="background:rgb(225,55,40)"></span>熱い　（流れる粒＝冷却水・冷媒・空気）</span>
+</div>
+<div class="ctl" id="ctl"></div>
+<div class="grid">
+<div class="panel" id="desc"></div>
+<div class="panel" id="info"></div>
+</div>
+<div class="panel" id="parts" style="margin-top:16px"></div>
+</div>
+<script>
+// ---------- 数学 ----------
+const PI=Math.PI,cos=Math.cos,sin=Math.sin;
+const I3=[[1,0,0],[0,1,0],[0,0,1]];
+function mm(A,B){const C=[[0,0,0],[0,0,0],[0,0,0]];for(let i=0;i<3;i++)for(let j=0;j<3;j++)for(let k=0;k<3;k++)C[i][j]+=A[i][k]*B[k][j];return C}
+function mv(A,v){return[A[0][0]*v[0]+A[0][1]*v[1]+A[0][2]*v[2],A[1][0]*v[0]+A[1][1]*v[1]+A[1][2]*v[2],A[2][0]*v[0]+A[2][1]*v[1]+A[2][2]*v[2]]}
+function Rx(a){const c=cos(a),s=sin(a);return[[1,0,0],[0,c,-s],[0,s,c]]}
+function Ry(a){const c=cos(a),s=sin(a);return[[c,0,s],[0,1,0],[-s,0,c]]}
+const Q1=[[0,1,0],[0,0,1],[1,0,0]];
+const O=[0,0,0],G=9.81,DEG=PI/180,KM=3.6,S=10;   // 1 m = 10 単位
+const add=(a,b)=>[a[0]+b[0],a[1]+b[1],a[2]+b[2]],sub=(a,b)=>[a[0]-b[0],a[1]-b[1],a[2]-b[2]],scl=(a,k)=>[a[0]*k,a[1]*k,a[2]*k],nrm=a=>Math.hypot(a[0],a[1],a[2]);
+// ---------- 色 ----------
+const ORANGE=[232,128,48],BLUE=[66,128,214],STEEL=[160,168,182],DARK=[85,88,96],GOLD=[250,212,70],GREEN=[70,190,110],TIRE=[50,50,56],PURPLE=[150,110,200],REDC=[220,60,50],CYAN=[60,190,200];
+const ASPH=[92,96,104],GRASS=[112,140,98],LINEW=[236,236,236],WHITE=[236,237,241],GRAYC=[150,156,166];
+const lerpC=(a,b,t)=>{t=Math.max(0,Math.min(1,t));return a.map((x,i)=>x+(b[i]-x)*t)};
+// ---------- 形状生成 ----------
+function lathe(prof,n,c,stripes){const F=[];for(let i=0;i<n;i++){const a0=2*PI*i/n,a1=2*PI*(i+1)/n,d=(stripes&&Math.floor(i*stripes/n)%2)?0.72:1;
+ for(let j=0;j<prof.length-1;j++){const[r0,z0]=prof[j],[r1,z1]=prof[j+1];
+  F.push({v:[[r0*cos(a0),r0*sin(a0),z0],[r0*cos(a1),r0*sin(a1),z0],[r1*cos(a1),r1*sin(a1),z1],[r1*cos(a0),r1*sin(a0),z1]],c,d})}}return F}
+const cyl=(r,z0,z1,n,c,st)=>lathe([[0,z0],[r,z0],[r,z1],[0,z1]],n,c,st);
+function tr(F,t){return F.map(f=>({...f,v:f.v.map(p=>[p[0]+t[0],p[1]+t[1],p[2]+t[2]])}))}
+function xf(F,R,T){return F.map(f=>({...f,v:f.v.map(p=>{const q=mv(R,p);return[q[0]+T[0],q[1]+T[1],q[2]+T[2]]})}))}
+const sc=(F,k)=>F.map(f=>({...f,v:f.v.map(p=>[p[0]*k,p[1]*k,p[2]*k])}));
+function box(x0,x1,y0,y1,z0,z1,c){const p=(i,j,k)=>[[x0,x1][i],[y0,y1][j],[z0,z1][k]];
+ return[[p(0,0,0),p(1,0,0),p(1,1,0),p(0,1,0)],[p(0,0,1),p(1,0,1),p(1,1,1),p(0,1,1)],[p(0,0,0),p(1,0,0),p(1,0,1),p(0,0,1)],[p(0,1,0),p(1,1,0),p(1,1,1),p(0,1,1)],[p(0,0,0),p(0,1,0),p(0,1,1),p(0,0,1)],[p(1,0,0),p(1,1,0),p(1,1,1),p(1,0,1)]].map(v=>({v,c}))}
+function orientY(u){const ax=[u[2],0,-u[0]],s=Math.hypot(...ax),c=u[1];if(s<1e-6)return c<0?Rx(PI):I3;
+ const k=ax.map(x=>x/s),a=Math.atan2(s,c),C=cos(a),S_=sin(a),V=1-C;
+ return[[C+k[0]*k[0]*V,k[0]*k[1]*V-k[2]*S_,k[0]*k[2]*V+k[1]*S_],[k[1]*k[0]*V+k[2]*S_,C+k[1]*k[1]*V,k[1]*k[2]*V-k[0]*S_],[k[2]*k[0]*V-k[1]*S_,k[2]*k[1]*V+k[0]*S_,C+k[2]*k[2]*V]]}
+function rod(P,Q,r,c,n){const d=sub(Q,P),len=nrm(d);if(len<0.05)return[];return xf(xf(cyl(r,0,len,n||8,c),Q1,O),orientY(scl(d,1/len)),P)}
+function arrow(P,d,w){const len=nrm(d);if(len<0.5)return[];const hd=Math.min(len*0.45,w*3.2),M=orientY(scl(d,1/len));
+ return xf(xf(cyl(w/2,0,len-hd,8),Q1,O).concat(xf(lathe([[0,len-hd],[w*1.6,len-hd],[0,len]],10),Q1,O)),M,P)}
+function polyRods(pts,r,c,n){let F=[];for(let i=0;i<pts.length-1;i++)F=F.concat(rod(pts[i],pts[i+1],r,c,n||6));return F}
+// 路面の四角形（メートルで指定）・扇形・扇形の帯
+const quad=(x0,x1,z0,z1,c,y)=>{y=y||0;return{v:[[x0*S,y,z0*S],[x1*S,y,z0*S],[x1*S,y,z1*S],[x0*S,y,z1*S]],c}};
+function fanM(x,z,a,h,r,y){const n=Math.max(3,Math.ceil(h/4)),F=[];for(let i=0;i<n;i++){const a0=(a-h+2*h*i/n)*DEG,a1=(a-h+2*h*(i+1)/n)*DEG;
+ F.push({v:[[x*S,y,z*S],[(x+r*cos(a0))*S,y,(z+r*sin(a0))*S],[(x+r*cos(a1))*S,y,(z+r*sin(a1))*S]]})}return F}
+function ringM(x,z,a,h,r0,r1,y){const n=Math.max(3,Math.ceil(h/4)),F=[],P=(r,b)=>[(x+r*cos(b))*S,y,(z+r*sin(b))*S];
+ for(let i=0;i<n;i++){const a0=(a-h+2*h*i/n)*DEG,a1=(a-h+2*h*(i+1)/n)*DEG;F.push({v:[P(r0,a0),P(r0,a1),P(r1,a1),P(r1,a0)]})}return F}
+const smooth=(t,a,b)=>{const u=Math.max(0,Math.min(1,(t-a)/(b-a)));return u*u*(3-2*u)};
+
+// ---------- 描画エンジン（ペインタ法：トランスミッション3D構造と共通） ----------
+const cv=document.getElementById('cv'),ctx=cv.getContext('2d');
+const cam={yaw:0.5,pitch:0.4,dist:100};let RC=I3,W=0,H=0,FL=1,cur=null;
+const LT=(()=>{const v=[-0.4,0.6,0.7],n=Math.hypot(...v);return v.map(x=>x/n)})();
+function project(p){const q=mv(RC,[p[0]-cur.target[0],p[1]-cur.target[1],p[2]-cur.target[2]]);const d=cam.dist-q[2];return d<5?null:[W/2+FL*q[0]/d,H/2-FL*q[1]/d]}
+function render(){
+ const dpr=window.devicePixelRatio||1,cw=cv.clientWidth,ch=cv.clientHeight;
+ if(cv.width!==Math.round(cw*dpr)||cv.height!==Math.round(ch*dpr)){cv.width=Math.round(cw*dpr);cv.height=Math.round(ch*dpr)}
+ ctx.setTransform(dpr,0,0,dpr,0,0);W=cw;H=ch;FL=Math.min(W,H)*1.25;ctx.clearRect(0,0,W,H);
+ RC=mm(Rx(cam.pitch),Ry(cam.yaw));const tg=cur.target,list=[];
+ for(const pt of cur.parts){if(pt.hide)continue;
+  let R=I3,T=O,faces=pt.mesh;if(pt.dyn)faces=pt.dyn();else if(pt.M){const M=pt.M();R=M.R;T=M.T}
+  const RR=mm(RC,R),TT=mv(RC,[T[0]-tg[0],T[1]-tg[1],T[2]-tg[2]]),al=pt.alpha||1;
+  for(const f of faces){const n=f.v.length,q=new Array(n);let z=0,bad=false;
+   for(let i=0;i<n;i++){const p=f.v[i],a=mv(RR,p);a[0]+=TT[0];a[1]+=TT[1];a[2]=cam.dist-(a[2]+TT[2]);if(a[2]<5){bad=true;break}q[i]=a;z+=a[2]}
+   if(bad)continue;
+   let nx=0,ny=0,nz=0;for(let i=0;i<n;i++){const a=q[i],b=q[(i+1)%n];nx+=(a[1]-b[1])*(-a[2]-b[2]);ny+=(-a[2]+b[2])*(a[0]+b[0]);nz+=(a[0]-b[0])*(a[1]+b[1])}
+   const ln=Math.hypot(nx,ny,nz);if(ln<1e-9)continue;
+   const k=(0.3+0.7*Math.abs((nx*LT[0]+ny*LT[1]+nz*LT[2])/ln))*(f.d||1),c=f.c||pt.col;
+   list.push({p:q.map(a=>[W/2+FL*a[0]/a[2],H/2-FL*a[1]/a[2]]),z:z/n,s:`rgb(${c[0]*k|0},${c[1]*k|0},${c[2]*k|0})`,al,L:pt.bg||0})}}
+ list.sort((a,b)=>a.L!==b.L?b.L-a.L:b.z-a.z);ctx.lineJoin='round';ctx.lineWidth=0.6;
+ for(const f of list){ctx.beginPath();ctx.moveTo(f.p[0][0],f.p[0][1]);for(let i=1;i<f.p.length;i++)ctx.lineTo(f.p[i][0],f.p[i][1]);ctx.closePath();
+  ctx.globalAlpha=f.al;ctx.fillStyle=f.s;ctx.fill();if(f.al===1){ctx.strokeStyle=f.s;ctx.stroke()}}
+ ctx.globalAlpha=1;ctx.font='13px "Yu Gothic UI",sans-serif';
+ for(const lb of (cur.labels?cur.labels():[])){const s=project(lb.p);if(!s)continue;const w=ctx.measureText(lb.t).width+10;
+  ctx.fillStyle=lb.warn?'rgba(200,50,40,.85)':'rgba(20,24,30,.72)';ctx.fillRect(s[0]-w/2,s[1]-11,w,20);ctx.fillStyle='#fff';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(lb.t,s[0],s[1])}
+ if(cur.hud)cur.hud(ctx,W,H);
+}
+let drag=null;cv.addEventListener('pointerdown',e=>{drag=[e.clientX,e.clientY];cv.setPointerCapture(e.pointerId);cv.style.cursor='grabbing'});
+cv.addEventListener('pointermove',e=>{if(!drag)return;cam.yaw+=(e.clientX-drag[0])*0.008;cam.pitch=Math.max(-1.5,Math.min(1.5,cam.pitch+(e.clientY-drag[1])*0.008));drag=[e.clientX,e.clientY]});
+cv.addEventListener('pointerup',()=>{drag=null;cv.style.cursor='grab'});
+cv.addEventListener('wheel',e=>{e.preventDefault();cam.dist=Math.max(30,Math.min(9000,cam.dist*(e.deltaY>0?1.1:1/1.1)))},{passive:false});
+const f1=x=>x.toFixed(1),f2=x=>x.toFixed(2),f3=x=>x.toFixed(3),f0=x=>x.toFixed(0),$=id=>document.getElementById(id);
+function hudBox(c,x,y,w,h){c.fillStyle='rgba(20,24,30,.8)';c.fillRect(x,y,w,h);c.font='12px "Yu Gothic UI",sans-serif';c.textBaseline='middle'}
+function hudBar(c,x,y,w,label,val,min,max,col,txt){c.fillStyle='rgba(255,255,255,.8)';c.textAlign='left';c.fillText(label,x,y);
+ const bx=x+96,bw=w-170,z=bx+bw*(Math.max(0,-min))/(max-min);c.fillStyle='rgba(255,255,255,.15)';c.fillRect(bx,y-6,bw,12);c.fillStyle=col;const vx=bx+bw*(Math.max(min,Math.min(max,val))-min)/(max-min);c.fillRect(Math.min(z,vx),y-6,Math.abs(vx-z),12);
+ c.fillStyle='#fff';c.textAlign='right';c.fillText(txt,x+w-6,y)}
+// 折れ線（hist の各点から値を取り出して描く）
+function hudLine(c,data,X,Y,f,col,dash){c.strokeStyle=col;c.lineWidth=1.8;c.setLineDash(dash?[4,3]:[]);c.beginPath();let on=false;
+ data.forEach(d=>{const v=f(d);if(v==null||isNaN(v)){on=false;return}const xx=X(d.t),yy=Y(v);if(xx==null){on=false;return}on?c.lineTo(xx,yy):c.moveTo(xx,yy);on=true});c.stroke();c.setLineDash([])}
+const btns=(key,list,curv)=>list.map(([v,n])=>`<button data-${key}="${v}" class="${String(v)===String(curv)?'on':''}">${n}</button>`).join('');
+
+
+// ---------- 共通：温度の色・流れる粒 ----------
+const TST=[[40,90,220],[40,190,230],[70,190,90],[240,200,50],[225,55,40]];
+function tCol(T,lo,hi){const u=Math.max(0,Math.min(1,(T-lo)/(hi-lo))),k=u*4,i=Math.min(3,Math.floor(k));return lerpC(TST[i],TST[i+1],k-i)}
+function mkPath(pts){const L=[0];for(let i=1;i<pts.length;i++)L.push(L[i-1]+nrm(sub(pts[i],pts[i-1])));return{pts,L,len:L[L.length-1]}}
+function at(P,u){u=((u%1)+1)%1;const d=u*P.len;let i=1;while(i<P.L.length-1&&P.L[i]<d)i++;const f=(d-P.L[i-1])/((P.L[i]-P.L[i-1])||1);return add(P.pts[i-1],scl(sub(P.pts[i],P.pts[i-1]),f))}
+const uAt=(P,i)=>P.L[i]/P.len;
+function blobs(P,n,ph,sz,colF){const F=[];for(let k=0;k<n;k++){const u=((k/n+ph)%1+1)%1,p=at(P,u);F.push(...box(p[0]-sz,p[0]+sz,p[1]-sz,p[1]+sz,p[2]-sz,p[2]+sz,colF(u)))}return F}
+function pipe(P,pts,r,c,al){P.push({mesh:polyRods(pts,r,c,8),col:c,alpha:al||0.3})}
+function hist(s,o,lim){if(s.t>=s.hk*s.hdt){s.hist.push(Object.assign({t:s.t},o));s.hk++;if(s.hist.length>lim)s.hist.shift()}}
+function hudGraph(c,x,y,w,h,title,data,t0,t1,lo,hi,series){hudBox(c,x,y,w,h);c.fillStyle='rgba(255,255,255,.85)';c.textAlign='left';c.fillText(title,x+8,y+11);
+ const X=t=>x+30+(t-t0)/(t1-t0)*(w-40),Y=v=>y+h-14-(v-lo)/(hi-lo)*(h-32);c.strokeStyle='rgba(255,255,255,.2)';c.lineWidth=1;
+ ticks(lo,hi,3).forEach(v=>{c.beginPath();c.moveTo(x+30,Y(v));c.lineTo(x+w-10,Y(v));c.stroke();c.fillStyle='rgba(255,255,255,.6)';c.textAlign='right';c.fillText(v,x+27,Y(v))});
+ series.forEach(([f,col,dash])=>hudLine(c,data,t=>t>=t0?X(t):null,v=>Y(Math.max(lo,Math.min(hi,v))),f,col,dash))}
+const ticks=(lo,hi,n)=>{const st=Math.pow(10,Math.floor(Math.log10((hi-lo)/n)));const s=[1,2,2.5,5,10].map(m=>m*st).find(s=>(hi-lo)/s<=n)||st*10;const a=[];for(let x=Math.ceil(lo/s)*s;x<=hi+1e-9;x+=s)a.push(+x.toFixed(6));return a;};
+const rgb=c=>`rgb(${c.map(v=>v|0).join(',')})`;
+
+// ================= モデル1：エンジンの冷却回路 =================
+function epsCF(ntu,cr){if(cr<1e-6)return 1-Math.exp(-ntu);return 1-Math.exp(Math.pow(ntu,0.22)/cr*(Math.exp(-cr*Math.pow(ntu,0.78))-1))}
+function radQ(u,Cw,dT){if(u<=0||dT<=0||Cw<=0)return 0;const Ca=1.2*0.45*u*1.005,UA=2.0*Math.pow(u/5,0.6),cmin=Math.min(Ca,Cw),cmax=Math.max(Ca,Cw);return epsCF(UA/cmin,cmin/cmax)*cmin*dT}
+const CW=100/60*1.06*3.5;
+const ECSC={winter:{Ta:-5,Q:25,v:60,T0:-5,n:'冬の暖機（−5 ℃・60 km/h）'},climb:{Ta:35,Q:55,v:50,T0:85,n:'夏の登り坂（35 ℃・50 km/h）'},jam:{Ta:35,Q:20,v:5,T0:85,n:'夏の渋滞＋ファン故障'}};
+const PJ=mkPath([[30,12,-10],[20,12,-10],[-20,12,-10],[-20,22,-10],[20,22,-10],[20,22,10],[-20,22,10],[-20,40,10],[20,40,8],[28,44,8]]);
+const PR=mkPath([[28,44,8],[42,50,10],[58,43,24],[60,40,24],[60,40,-24],[60,30,-24],[60,30,24],[60,20,24],[60,20,-24],[60,9,-24],[46,6,-16],[34,10,-10],[30,12,-10]]);
+const PB=mkPath([[28,44,8],[34,36,2],[34,18,-6],[30,12,-10]]);
+const PH=mkPath([[24,46,12],[0,52,14],[-36,42,12],[-44,36,8],[-44,28,-6],[-38,22,-12],[0,4,-16],[28,6,-14],[30,12,-10]]);
+const engM={name:'① エンジンの冷却回路',live:true,st:{sc:'winter',th:1,ht:1},cam:{yaw:0.75,pitch:0.42,dist:175},target:[12,25,0],
+ reset(){const s=this.st,c=ECSC[s.sc];Object.assign(s,{t:0,T:c.T0,x:0,fan:false,Qr:0,Qh:0,u:0,Tro:c.T0,hist:[],hk:0,hdt:5,pj:0,pr:0,pb:0,ph:0,pa:0,fa:0})},
+ step(dt){const s=this.st,c=ECSC[s.sc];
+  s.x=s.th?Math.min(1,Math.max(0.005,(s.T-82)/13)):1;if(s.T>100)s.fan=true;if(s.T<96)s.fan=false;const fanOK=s.sc!=='jam';
+  s.u=Math.max(c.v/3.6*0.2,s.fan&&fanOK?3:0);s.Qr=radQ(s.u,CW*s.x,s.T-c.Ta);s.Qh=s.ht&&c.Ta<20?Math.min(5,0.1*Math.max(0,s.T-c.Ta)):0;
+  s.Tro=Math.max(c.Ta,s.T-s.Qr/(CW*s.x));s.T=Math.min(130,s.T+(c.Q-s.Qr-s.Qh-0.03*(s.T-c.Ta))/80*dt);s.t+=dt;hist(s,{T:s.T,x:s.x*100},400)},
+ build(){const me=this,P=[],s=this.st;
+  P.push({mesh:box(-25,25,0,35,-18,18),col:[150,150,160],alpha:0.28},{mesh:box(-25,25,35,46,-15,15),col:[130,135,150],alpha:0.28});
+  P.push({mesh:box(57,63,5,45,-30,30),col:[120,140,170],alpha:0.4});
+  for(let y=8;y<44;y+=4)P.push({mesh:box(63,64,y,y+1.2,-30,30),col:[170,180,195],alpha:0.6});
+  P.push({mesh:box(56,64,45,49,-31,31).concat(box(56,64,1,5,-31,31)),col:[90,95,105]});
+  P.push({mesh:xf(cyl(5,0,6,14),Q1,[28,12,-10]),col:[90,170,110]});
+  P.push({mesh:box(25,31,41,47,5,11),col:PURPLE,alpha:0.7});
+  P.push({dyn:()=>xf(box(-0.4,0.4,-3,3,-3,3),[[cos(me.st.x*1.3),-sin(me.st.x*1.3),0],[sin(me.st.x*1.3),cos(me.st.x*1.3),0],[0,0,1]],[28,44,8]),col:GOLD});
+  P.push({mesh:box(-50,-40,20,40,-14,14),col:[200,120,90],alpha:0.45});
+  P.push({mesh:[{v:[[-35,0,-40],[-35,0,40],[-35,60,40],[-35,60,-40]]}],col:[180,180,190],alpha:0.12,bg:1});
+  P.push({dyn:()=>{const F=xf(cyl(3,0,4,12),Ry(PI/2),[49,25,0]);for(let k=0;k<5;k++){const a=me.st.fa+k*2*PI/5;F.push(...xf(box(-0.4,0.4,3,15,-3,3),Rx(a),[51,25,0]))}return F},col:DARK});
+  pipe(P,PJ.pts,1.6,[140,140,150],0.18);pipe(P,PR.pts.slice(0,3),2,[60,60,66],0.35);pipe(P,PR.pts.slice(9),2,[60,60,66],0.35);pipe(P,PB.pts,1.6,[60,60,66],0.35);pipe(P,PH.pts,1.4,[60,60,66],0.35);
+  const TL=-10,TH=120,Tin=()=>{const s=me.st;return s.x*s.Tro+(1-s.x)*s.T},
+   ia=uAt(PR,3),ib=uAt(PR,9);
+  P.push({dyn:()=>blobs(PJ,22,me.st.pj,1.3,u=>tCol(Tin()+(me.st.T-Tin())*u,TL,TH)),col:WHITE});
+  P.push({dyn:()=>me.st.x<0.02?[]:blobs(PR,30,me.st.pr,1.3,u=>{const s=me.st;const f=u<ia?0:u>ib?1:(u-ia)/(ib-ia);return tCol(s.T+(s.Tro-s.T)*f,TL,TH)}),col:WHITE});
+  P.push({dyn:()=>me.st.x>0.98?[]:blobs(PB,6,me.st.pb,1.3,()=>tCol(me.st.T,TL,TH)),col:WHITE});
+  P.push({dyn:()=>!me.st.ht||ECSC[me.st.sc].Ta>=20?[]:blobs(PH,18,me.st.ph,1.2,u=>{const s=me.st,dr=s.Qh/(0.2*CW);return tCol(u<0.35?s.T:u<0.55?s.T-dr*(u-0.35)/0.2:s.T-dr,TL,TH)}),col:WHITE});
+  P.push({dyn:()=>{const s=me.st,c=ECSC[s.sc],F=[];if(s.u<0.05)return F;const Ca=1.2*0.45*s.u*1.005,dTa=s.Qr/Ca;
+   for(const y of [12,25,38])for(const z of [-20,0,20])for(let k=0;k<3;k++){const x=100-((s.pa*20+k*22+y*0.7+z*0.3)%70+70)%70;F.push(...box(x-1,x+1,y-1,y+1,z-1,z+1,tCol(x>60?c.Ta:c.Ta+dTa,TL,TH)))}return F},col:WHITE,alpha:0.85});
+  this.parts=P;this.reset()},
+ update(dt,w){const s=this.st;let r=dt*w*20;while(r>1e-6){const h=Math.min(0.5,r);this.step(h);r-=h}
+  s.pj+=dt*w*30/PJ.len;s.pr+=dt*w*30*s.x/PR.len;s.pb+=dt*w*30*(1-s.x)/PB.len;s.ph+=dt*w*(s.ht?14:0)/PH.len;s.pa+=dt*w*s.u*0.6;s.fa+=dt*w*(s.fan&&s.sc!=='jam'?18:s.u*0.4);
+  if(s.t>1800)this.reset()},
+ ctrl(){const s=this.st;return`<div class="row"><span>場面：</span>${btns('es',Object.entries(ECSC).map(([k,v])=>[k,v.n]),s.sc)}</div>
+  <div class="row"><span>サーモスタット：</span>${btns('et',[[1,'正常'],[0,'故障で開いたまま']],s.th)}<span>暖房（ヒーターコア、冬のみ）：</span>${btns('eh',[[1,'使う'],[0,'使わない']],s.ht)}<button id="er">最初から</button></div>`},
+ rc(){$('ctl').innerHTML=this.ctrl();this.bind();updInfo()},
+ bind(){document.querySelectorAll('[data-es]').forEach(b=>b.onclick=()=>{this.st.sc=b.dataset.es;this.reset();this.rc()});
+  document.querySelectorAll('[data-et]').forEach(b=>b.onclick=()=>{this.st.th=+b.dataset.et;this.reset();this.rc()});
+  document.querySelectorAll('[data-eh]').forEach(b=>b.onclick=()=>{this.st.ht=+b.dataset.eh;this.rc()});$('er').onclick=()=>this.reset()},
+ desc:`<h3>見どころ</h3>冷却水の粒の色が温度です（青＝冷たい、赤＝熱い）。<b>ウォーターポンプ</b>（緑）がエンジンの中（ウォータージャケット）へ冷却水を送り、頭の上の<b>サーモスタット</b>（紫）で行き先が分かれます。<br>
+ 冷たいうちはサーモスタットが閉じていて、冷却水は<b>バイパス</b>を通ってすぐエンジンに戻ります。約 82 ℃ で開き始めると、一部が<b>ラジエーター</b>（前の板）へ流れ、走行風やファンで冷やされて青くなって戻ります。前から流れてくる空気の粒も、ラジエーターを通ると温まります。<br>
+ 「冬の暖機」でサーモスタットを「故障で開いたまま」にすると、いつまでも温まらず暖房も効きません。「夏の渋滞＋ファン故障」では走行風がほとんどないので、水温が上がり続けます（オーバーヒート。このモデルでは、圧力キャップで沸騰が始まる約 130 ℃ で止めています）。時間は約 20 倍の速さで進みます。`,
+ info(){const s=this.st,c=ECSC[s.sc],st=s.T>105?'<span class="warn">オーバーヒートの危険</span>':s.T<70?'暖機中（摩擦が大きく燃費・排ガスが悪い）':s.x<0.02?'サーモスタットが閉じて温度を保持':'サーモスタットが開き具合で温度を調整';
+  return`<h3>${c.n}：${(s.t/60).toFixed(1)} 分後</h3><table><tr><td>冷却水温（エンジン出口）</td><td class="${s.T>105?'warn':''}">${f1(s.T)} ℃</td></tr><tr><td>状態</td><td>${st}</td></tr><tr><td>サーモスタットの開き具合</td><td>${f0(s.x*100)}%</td></tr><tr><td>ラジエーターの放熱</td><td>${f1(s.Qr)} kW（出口 ${f1(s.Tro)} ℃）</td></tr><tr><td>ヒーターコアの放熱（暖房）</td><td>${f1(s.Qh)} kW</td></tr><tr><td>エンジンから冷却水へ入る熱</td><td>${c.Q} kW</td></tr><tr><td>コアを通る風速</td><td>${f1(s.u)} m/s（${s.fan?(s.sc==='jam'?'ファン故障で回らない':'ファン ON'):'走行風だけ'}）</td></tr></table>
+  <div class="eq" style="font-size:.9em;white-space:normal">80 kJ/K × dT/dt = 入る熱 − 開き具合 × ラジエーター − ヒーター − 表面からの放熱</div>`},
+ labels(){const s=this.st;return[{p:[60,54,0],t:'ラジエーター'},{p:[49,46,-18],t:'電動ファン'},{p:[0,-6,-24],t:'エンジン（ウォータージャケット）'},{p:[34,4,-22],t:'ウォーターポンプ'},{p:[28,58,8],t:`サーモスタット ${f0(s.x*100)}%`,warn:false},{p:[-45,48,0],t:'ヒーターコア（車内へ）'},{p:[40,30,6],t:'バイパス'},{p:[-35,64,0],t:'車内との仕切り'}]},
+ hud(c,W,H){const s=this.st,w=Math.min(330,W-20),h=100,x=W-w-10,y=H-h-10;hudBox(c,x,y,w,h);
+  hudBar(c,x+10,y+16,w-10,'冷却水温',s.T,-10,120,s.T>105?'#e84c3c':rgb(tCol(s.T,-10,120)),f1(s.T)+' ℃');hudBar(c,x+10,y+36,w-10,'サーモの開き',s.x*100,0,100,'rgb(150,110,200)',f0(s.x*100)+' %');
+  hudBar(c,x+10,y+56,w-10,'ラジエーター',s.Qr,0,80,'rgb(66,128,214)',f1(s.Qr)+' kW');hudBar(c,x+10,y+76,w-10,'暖房',s.Qh,0,6,'rgb(232,128,48)',f1(s.Qh)+' kW');
+  c.fillStyle='rgba(255,255,255,.7)';c.textAlign='left';c.fillText(`${(s.t/60).toFixed(1)} 分　ファン ${s.fan?(s.sc==='jam'?'故障':'ON'):'OFF'}`,x+10,y+93);
+  if(W>760)hudGraph(c,10,H-140,300,130,'冷却水温 [℃]（白）とサーモの開き [%]（紫）',s.hist,Math.max(0,s.t-1800),Math.max(1800,s.t),-20,120,[[d=>d.T,'#fff'],[d=>d.x,'rgb(170,130,230)',1]])}};
+
+// ================= モデル2：冷凍サイクル（冷房とヒートポンプ） =================
+const psat=T=>Math.exp(7.91-2471/(T+273.15)),hl=T=>200+1.38*T,hv=T=>362+0.55*T-0.004*T*T;
+const RPTS=[[35,20,-22],[35,30,-22],[48,42,-26],[60,38,-26],[60,38,26],[60,27,26],[60,27,-26],[60,16,-26],[60,16,26],[60,8,26],[48,10,26],[32,26,22],[0,30,18],[-34,32,12],[-40,32,12],[-40,32,-12],[-40,24,-12],[-40,24,12],[-40,16,12],[-40,16,-12],[-30,10,-16],[0,8,-22],[35,10,-22],[35,20,-22]];
+const PRF=mkPath(RPTS),RB=[0,uAt(PRF,3),uAt(PRF,9),uAt(PRF,11),uAt(PRF,14),uAt(PRF,19),1];
+const HOT=[225,55,40],WARM=[240,150,50],COLD=[40,90,220],COOL=[90,200,235];
+const acM={name:'② エアコンとヒートポンプ（冷媒）',live:true,st:{m:'cool',Ta:35,ph:0,pa:0},cam:{yaw:0.6,pitch:0.45,dist:180},target:[8,22,0],
+ calc(){const s=this.st;let Te,Tc,Q;if(s.m==='cool'){Te=3;Tc=s.Ta+15;Q=Math.max(0.3,0.08*(s.Ta-22)+0.6+1.2)}else{Te=s.Ta-8;Tc=45;Q=Math.max(0.3,0.12*(22-s.Ta))}
+  const car=(Te+273.15)/(Tc-Te),cop=Math.max(0.8,Math.min(8,0.45*car)),copO=s.m==='cool'?cop:cop+1,W=Q/copO;
+  const h1=hv(Te)+5,h3=hl(Tc-3),h2=h1+(h1-h3)/cop;return{Te,Tc,Q,cop:copO,W,pl:psat(Te),ph:psat(Tc),h1,h2,h3,frost:s.m==='hp'&&s.Ta<5&&s.Ta>-15}},
+ build(){const me=this,P=[];
+  P.push({mesh:box(57,63,5,42,-30,30),col:[120,140,170],alpha:0.35});P.push({dyn:()=>{const k=me.calc();return k.frost?box(63.2,64,5,42,-30,30,[235,240,250]):[]},col:WHITE,alpha:0.5});
+  P.push({mesh:xf(cyl(7,0,14,16),Q1,[28,15,-22]),col:PURPLE});
+  P.push({mesh:box(30,35,23,29,19,25),col:GREEN});
+  P.push({mesh:box(-50,-30,6,40,-20,20),col:[150,155,170],alpha:0.15});P.push({mesh:box(-42,-38,12,36,-15,15),col:[120,140,170],alpha:0.45});
+  P.push({mesh:[{v:[[-60,0,-40],[-60,0,40],[-60,60,40],[-60,60,-40]]}],col:[180,180,190],alpha:0.1,bg:1});
+  pipe(P,RPTS,1.4,[60,60,66],0.3);
+  const colAt=u=>{const fwd=me.st.m==='cool',b=RB;
+   const seg=(cs)=>{for(let i=0;i<6;i++)if(u<=b[i+1]){const f=(u-b[i])/(b[i+1]-b[i]);return lerpC(cs[i][0],cs[i][1],f)}return cs[5][1]};
+   return fwd?seg([[HOT,HOT],[HOT,WARM],[WARM,WARM],[COLD,COLD],[COLD,COOL],[COOL,COOL]]):seg([[COOL,COOL],[COOL,COLD],[COLD,COLD],[WARM,WARM],[WARM,HOT],[HOT,HOT]])};
+  P.push({dyn:()=>blobs(PRF,48,me.st.ph,1.3,colAt),col:WHITE});
+  P.push({dyn:()=>{const s=me.st,F=[],cool=s.m==='cool',k=me.calc();
+   const out=cool?WARM:(k.frost?[200,220,240]:COLD),inn=tCol(s.Ta,-10,40);
+   for(const y of [12,24,36])for(const z of [-18,0,18])for(let j=0;j<3;j++){const x=100-((s.pa*16+j*22+y+z*0.4)%70+70)%70;F.push(...box(x-1,x+1,y-1,y+1,z-1,z+1,x>60?inn:out))}
+   const ci=cool?COLD:HOT,cin=tCol(cool?28:15,-10,40);
+   for(const y of [16,28])for(const z of [-10,10])for(let j=0;j<3;j++){const x=-28-((s.pa*12+j*10+y*0.5+z)%30+30)%30;F.push(...box(x-1,x+1,y-1,y+1,z-1,z+1,x>-40?cin:ci))}return F},col:WHITE,alpha:0.85});
+  this.parts=P},
+ update(dt,w){const s=this.st,k=this.calc(),sp=Math.min(2.5,0.5+k.W);s.ph+=(s.m==='cool'?1:-1)*dt*w*sp*14/PRF.len;s.pa+=dt*w*1.2},
+ ctrl(){const s=this.st;return`<div class="row"><span>モード：</span>${btns('am',[['cool','冷房'],['hp','ヒートポンプ暖房']],s.m)}<label>外気温 <input id="ata" type="range" min="-20" max="40" step="1" value="${s.Ta}"> <b id="atav">${s.Ta}</b> ℃</label></div>`},
+ bind(){document.querySelectorAll('[data-am]').forEach(b=>b.onclick=()=>{const s=this.st;s.m=b.dataset.am;s.Ta=s.m==='cool'?Math.max(s.Ta,25):Math.min(s.Ta,5);$('ctl').innerHTML=this.ctrl();this.bind();updInfo()});
+  $('ata').oninput=e=>{this.st.Ta=+e.target.value;$('atav').textContent=e.target.value;updInfo()}},
+ desc:`<h3>見どころ</h3>冷媒の粒の色で状態を表します：<b style="color:rgb(225,55,40)">赤</b>＝高温・高圧のガス、<b style="color:rgb(240,150,50)">オレンジ</b>＝高圧の液、<b style="color:rgb(40,90,220)">青</b>＝圧力を下げて冷たくなった霧、<b style="color:rgb(60,170,210)">水色</b>＝蒸発した低圧のガス。<br>
+ <b>冷房</b>では、<b>コンプレッサー</b>（紫）で圧縮された熱いガスが、車の前の<b>熱交換器</b>で外気に熱を捨てて液になり、<b>膨張弁</b>（緑）で圧力を下げて冷たくなり、車内側の<b>熱交換器</b>（エバポレーター）で車内の空気から熱を奪って蒸発します。<br>
+ <b>ヒートポンプ暖房</b>にすると流れの向きが逆になり、前の熱交換器が<b>外気から熱を汲み上げ</b>、車内側の熱交換器が車内へ熱を出します。外気温を下げると COP（電力の何倍の熱を運べるか）が下がり、0 ℃ 前後では前の熱交換器に<b>霜</b>（白）が付きやすくなります。右下は冷媒の状態を表す <b>p-h 線図</b>（縦：圧力、横：エンタルピー＝冷媒 1 kg が持つ熱の量）です。`,
+ info(){const s=this.st,k=this.calc(),cool=s.m==='cool';
+  return`<h3>${cool?'冷房':'ヒートポンプ暖房'}（外気 ${s.Ta} ℃）</h3><table><tr><td>蒸発温度 / 凝縮温度</td><td>${f1(k.Te)} ℃ / ${f1(k.Tc)} ℃</td></tr><tr><td>低圧 / 高圧</td><td>${f2(k.pl)} / ${f2(k.ph)} MPa（圧縮比 ${f1(k.ph/k.pl)}）</td></tr><tr><td>${cool?'車内から奪う熱':'車内へ出す熱'}</td><td>${f2(k.Q)} kW</td></tr><tr><td>コンプレッサーの電力</td><td>${f2(k.W)} kW</td></tr><tr><td>COP（${cool?'冷房':'暖房'}）</td><td><b>${f2(k.cop)}</b>${cool?'':'（PTC ヒーターなら 1）'}</td></tr><tr><td>外の熱交換器</td><td>${cool?'コンデンサー：外気へ '+f2(k.Q+k.W)+' kW 捨てる':'エバポレーター：外気から '+f2(k.Q-k.W)+' kW 汲み上げる'}${k.frost?'　<span class="warn">霜が付きやすい</span>':''}</td></tr></table>
+  <div class="eq" style="font-size:.9em;white-space:normal">負荷の仮定：冷房 = 0.08 × (外気 − 22) + 日射 0.6 + 換気・人 1.2 kW、暖房 = 0.12 × (22 − 外気) kW。COP はカルノーの 45%。</div>`},
+ labels(){const s=this.st,cool=s.m==='cool';return[{p:[60,52,0],t:cool?'外の熱交換器（コンデンサー）':'外の熱交換器（エバポレーター）'},{p:[21,30,-34],t:'電動コンプレッサー'},{p:[32,36,30],t:'膨張弁'},{p:[-40,48,0],t:cool?'車内の熱交換器（エバポレーター）':'車内の熱交換器（コンデンサー）'},{p:[-62,64,0],t:'車内へ →'}]},
+ hud(c,W,H){const s=this.st,k=this.calc(),w=260,h=190,x=W-w-10,y=H-h-10;hudBox(c,x,y,w,h);c.fillStyle='rgba(255,255,255,.85)';c.textAlign='left';c.fillText('p-h 線図（圧力は対数目盛り）',x+8,y+11);
+  const X=hh=>x+30+(hh-180)/(300)*(w-45),Y=p=>y+h-18-(Math.log(p)-Math.log(0.08))/(Math.log(4)-Math.log(0.08))*(h-38);
+  c.strokeStyle='rgba(255,255,255,.55)';c.lineWidth=1.4;c.beginPath();for(let T=-40;T<=92;T+=4)T===-40?c.moveTo(X(hl(T)),Y(psat(T))):c.lineTo(X(hl(T)),Y(psat(T)));for(let T=92;T>=-40;T-=4)c.lineTo(X(hv(T)),Y(psat(T)));c.stroke();
+  c.fillStyle='rgba(255,255,255,.6)';c.textAlign='center';c.fillText('液',X(205),Y(0.5));c.fillText('ガス',X(445),Y(0.5));c.fillText('液＋ガス',X(300),Y(0.3));c.fillText('エンタルピー h →',x+w/2,y+h-7);
+  const P1=[k.h1,k.pl],P2=[k.h2,k.ph],P3=[k.h3,k.ph],P4=[k.h3,k.pl];c.strokeStyle='rgb(250,212,70)';c.lineWidth=2.2;c.beginPath();[P1,P2,P3,P4,P1].forEach((p,i)=>i?c.lineTo(X(p[0]),Y(p[1])):c.moveTo(X(p[0]),Y(p[1])));c.stroke();
+  [[P1,'圧縮前'],[P2,'圧縮後'],[P3,'凝縮後'],[P4,'膨張後']].forEach(([p,t],i)=>{c.fillStyle='#fff';c.beginPath();c.arc(X(p[0]),Y(p[1]),3,0,7);c.fill();c.textAlign=i===1||i===0?'left':'right';c.fillText(t,X(p[0])+(i<2?6:-6),Y(p[1])+(i%3===0?10:-8))});
+  const w2=Math.min(300,W-w-30);if(w2>200){hudBox(c,10,H-70,w2,60);hudBar(c,20,H-52,w2-10,'COP',k.cop,0,6,'rgb(70,190,110)',f2(k.cop));hudBar(c,20,H-30,w2-10,'コンプ電力',k.W,0,3,'rgb(150,110,200)',f2(k.W)+' kW')}}};
+
+// ================= モデル3：バッテリーの温度管理 =================
+const NM=12,MOD=[];for(let r=0;r<2;r++)for(let i=0;i<6;i++){const k=r?11-i:0;MOD.push({x:-50+i*17,z:r?-9:9,g:[1.0,0.95,1.08,1.0,1.12,0.97,1.03,0.92,1.1,1.0,0.96,1.05][r*6+i]})}
+const PC=mkPath([[72,1.5,9],[-55,1.5,9],[-59,1.5,0],[-55,1.5,-9],[72,1.5,-9]]);
+const BSC={hot:{Ta:35,T0:35,n:'夏の急速充電（35 ℃）',pre:0},cold:{Ta:-5,T0:-5,n:'冬の急速充電（−5 ℃）',pre:0},pre:{Ta:-5,T0:-5,n:'冬：予熱してから充電',pre:1}};
+const batM={name:'③ バッテリーの温度管理',live:true,st:{sc:'hot',cool:1},cam:{yaw:0.55,pitch:0.7,dist:190},target:[5,5,-5],
+ reset(){const s=this.st,c=BSC[s.sc];Object.assign(s,{t:0,soc:0.1,Tm:MOD.map(()=>c.T0),Tci:c.T0,Tco:c.T0,P:0,Qg:0,mode:'',hist:[],hk:0,hdt:10,pc:0,done:false,heatT:c.pre?600:0})},
+ step(dt){const s=this.st,c=BSC[s.sc],avg=s.Tm.reduce((a,b)=>a+b,0)/NM;
+  const fT=T=>T<0?0.15:T<20?0.15+0.85*T/20:T<=45?1:Math.max(0.1,1-(T-45)/10*0.9),fS=x=>x<0.5?1:Math.max(0.12,1-(x-0.5)/0.3*0.75);
+  const pre=s.t<s.heatT;s.P=pre||s.done?0:150*Math.min(fT(Math.max(...s.Tm)>45?Math.max(...s.Tm):Math.min(...s.Tm)),fS(s.soc));
+  const V=350+70*s.soc,I=s.P*1000/V;s.Qg=0;
+  // 冷却水の入口温度：チラーで冷やす / ヒーターで温める / 流さない
+  let flow=s.cool;if(!s.cool){s.mode='冷却なし'}else if(avg>28){s.Tci=Math.max(15,c.Ta>15?15:c.Ta);s.mode='チラーで冷却（入口 15 ℃）'}else if(avg<20){s.Tci=40;s.mode=pre?'予熱中：ヒーターで温める（入口 40 ℃）':'ヒーターで温める（入口 40 ℃）'}else{s.Tci=avg;s.mode='適温：循環のみ'}
+  let Tc=s.Tci;const Cc=1.2,hA=0.06;
+  for(let i=0;i<NM;i++){const T=s.Tm[i],R=0.08*Math.exp(3500*(1/(T+273.15)-1/298.15)),q=I*I*R/1000/NM*MOD[i].g,qc=flow?hA*(T-Tc):0;
+   s.Qg+=q;s.Tm[i]+=(q-qc-0.002*(T-c.Ta))/(400/NM)*dt;if(flow)Tc+=qc/Cc}
+  s.Tco=Tc;s.soc+=s.P/3600/75*dt;if(s.soc>=0.8)s.done=true;s.t+=dt;hist(s,{P:s.P,T:avg,Tx:Math.max(...s.Tm),Tn:Math.min(...s.Tm)},300)},
+ build(){const me=this,P=[];
+  P.push({mesh:box(-62,62,0,3,-18,18),col:[110,130,160],alpha:0.4});
+  MOD.forEach((m,i)=>P.push({dyn:()=>box(m.x-7.5,m.x+7.5,3.2,12,m.z-7.5,m.z+7.5,tCol(me.st.Tm[i],-5,55)),col:WHITE}));
+  P.push({mesh:box(-64,64,0,14,-20,20),col:[150,155,170],alpha:0.1});
+  P.push({mesh:box(72,86,0,14,-12,12),col:[120,140,170],alpha:0.6});P.push({mesh:box(72,86,16,26,-12,0),col:[220,120,80],alpha:0.6});P.push({mesh:xf(cyl(4,0,6,12),Q1,[78,20,6]),col:[90,170,110]});
+  pipe(P,[[70,4,9],[72,6,9]],1.2,[60,60,66],0.4);pipe(P,[[70,4,-9],[72,6,-9]],1.2,[60,60,66],0.4);
+  P.push({mesh:box(-30,-22,0,40,-60,-52),col:[70,80,95]});
+  P.push({dyn:()=>{const s=me.st;if(s.P<=0)return[];return polyRods([[-26,30,-52],[-26,25,-35],[-40,16,-22],[-40,12,-19]],0.9,GOLD,6)},col:GOLD});
+  P.push({dyn:()=>!me.st.cool?[]:blobs(PC,30,me.st.pc,1.1,u=>{const s=me.st;return tCol(s.Tci+(s.Tco-s.Tci)*u,-5,55)}),col:WHITE});
+  this.parts=P;this.reset()},
+ update(dt,w){const s=this.st;let r=dt*w*40;while(r>1e-6){const h=Math.min(1,r);this.step(h);r-=h}s.pc+=dt*w*(s.cool?40:0)/PC.len;if(s.done&&s.t>s.doneT+120)this.reset();if(s.done&&!s.doneT)s.doneT=s.t;if(!s.done)s.doneT=0;if(s.t>4800)this.reset()},
+ ctrl(){const s=this.st;return`<div class="row"><span>場面：</span>${btns('bs',Object.entries(BSC).map(([k,v])=>[k,v.n]),s.sc)}<span>冷却・加熱：</span>${btns('bc',[[1,'あり（冷却水＋チラー＋ヒーター）'],[0,'なし']],s.cool)}<button id="br">最初から</button></div>`},
+ rc(){$('ctl').innerHTML=this.ctrl();this.bind();updInfo()},
+ bind(){document.querySelectorAll('[data-bs]').forEach(b=>b.onclick=()=>{this.st.sc=b.dataset.bs;this.reset();this.rc()});
+  document.querySelectorAll('[data-bc]').forEach(b=>b.onclick=()=>{this.st.cool=+b.dataset.bc;this.reset();this.rc()});$('br').onclick=()=>this.reset()},
+ desc:`<h3>見どころ</h3>床下の電池パックを、12 個の<b>モジュール</b>（電池のまとまり）で表しています。色が温度です。モジュールの下の<b>冷却板</b>に冷却水が流れ、右の<b>熱マネジメントユニット</b>（チラー・ヒーター・ポンプ）で冷やしたり温めたりします。左奥の充電器から黄色いケーブルが光っている間は急速充電中です。<br>
+ <b>夏</b>は充電の発熱（I²R）で温度が上がり、45 ℃ を超えると充電電力が絞られます。冷却水は入口から出口へ進むほど温まるので、<b>下流のモジュールほど熱く</b>なります（温度のむら）。<b>冬</b>は冷たい電池の抵抗が大きく、充電電力が大きく制限されます。「予熱してから充電」では、充電の前に 10 分（実際の時間）ヒーターで温めておくので、充電が速く終わります。時間は約 40 倍の速さで進みます。`,
+ info(){const s=this.st,avg=s.Tm.reduce((a,b)=>a+b,0)/NM,mx=Math.max(...s.Tm),mn=Math.min(...s.Tm);
+  return`<h3>${BSC[s.sc].n}：${(s.t/60).toFixed(1)} 分後</h3><table><tr><td>SOC（充電率）</td><td>${f0(s.soc*100)}%${s.done?'（80% で終了）':''}</td></tr><tr><td>充電電力</td><td>${f0(s.P)} kW${s.t<s.heatT?'（予熱中）':''}</td></tr><tr><td>電池の発熱（I²R）</td><td>${f2(s.Qg)} kW</td></tr><tr><td>平均温度</td><td>${f1(avg)} ℃</td></tr><tr><td>最高 / 最低（むら）</td><td class="${mx>45?'warn':''}">${f1(mx)} / ${f1(mn)} ℃（差 ${f1(mx-mn)} K）</td></tr><tr><td>冷却水</td><td>${s.mode}${s.cool?'、出口 '+f1(s.Tco||s.Tci)+' ℃':''}</td></tr></table>
+  <div class="eq" style="font-size:.9em;white-space:normal">充電電力の上限：最も冷たい（45 ℃ を超えたら最も熱い）モジュールの温度と、SOC で決まる。モジュールごとに発熱の大きさを ±10% ばらつかせている。</div>`},
+ labels(){return[{p:[0,24,0],t:'電池パック（12 モジュール）'},{p:[79,36,0],t:'チラー・ヒーター・ポンプ'},{p:[-26,48,-56],t:'急速充電器'},{p:[-58,-4,22],t:'冷却板'}]},
+ hud(c,W,H){const s=this.st,avg=s.Tm.reduce((a,b)=>a+b,0)/NM,w=Math.min(320,W-20),h=84,x=W-w-10,y=H-h-10;hudBox(c,x,y,w,h);
+  hudBar(c,x+10,y+16,w-10,'SOC',s.soc*100,0,100,'rgb(70,190,110)',f0(s.soc*100)+' %');hudBar(c,x+10,y+36,w-10,'充電電力',s.P,0,150,'rgb(250,212,70)',f0(s.P)+' kW');hudBar(c,x+10,y+56,w-10,'平均温度',avg,-10,60,rgb(tCol(avg,-5,55)),f1(avg)+' ℃');
+  c.fillStyle='rgba(255,255,255,.7)';c.textAlign='left';c.fillText(`${(s.t/60).toFixed(1)} 分`,x+10,y+75);
+  if(W>760)hudGraph(c,10,H-140,300,130,'充電電力 [kW]（黄）と温度 [℃]（白・最高は赤）',s.hist,0,Math.max(2400,s.t),-10,150,[[d=>d.P,'rgb(250,212,70)'],[d=>d.T,'#fff'],[d=>d.Tx,'rgb(240,90,80)',1]])}};
+
+// ---------- 部品の説明 ----------
+const PARTS=[
+ [['ウォーターポンプ','緑の円柱（エンジンの前）','冷却水を回す。エンジンのベルト駆動か、電動。','電動なら、暖機中は止めて早く温められる。'],
+  ['ウォータージャケット','エンジン（半透明）の中の粒の道','シリンダーの周りの冷却水の通り道。','燃焼の熱を受け取る。'],
+  ['サーモスタット','紫の箱と黄色い弁','冷却水温で開き具合が変わる弁。約 82 ℃ で開き始め、95 ℃ で全開。','ワックスが溶けて膨らむ力で開く。電子制御式もある。'],
+  ['バイパス','サーモスタットからポンプへの短い管','サーモスタットが閉じている間の通り道。','ラジエーターを通らないので早く温まる。'],
+  ['ラジエーター','前の板（横の筋がチューブとフィン）','冷却水の熱を空気へ捨てる。','上のタンクから入り、冷えて下から出る。'],
+  ['電動ファン','ラジエーターの後ろの羽根','走行風が足りないとき、空気を引き込む。','水温が 100 ℃ を超えると回る（このモデル）。'],
+  ['ヒーターコア','後ろのオレンジの箱','冷却水の熱で車内の空気を温める（暖房）。','エンジンが冷たいうちは暖房が効かない。']],
+ [['電動コンプレッサー','紫の円柱','冷媒のガスを圧縮して高温・高圧にする。','EV・HEV は高電圧のモーターで回す。'],
+  ['外の熱交換器','前の板','冷房：コンデンサー（外へ熱を捨てる）。暖房：エバポレーター（外から熱を汲む）。','ヒートポンプ暖房では冷たくなり、霜が付くことがある。'],
+  ['膨張弁','緑の小さな箱','細い穴を通して圧力を下げ、冷媒を冷たい霧にする。','電子膨張弁なら流量を細かく制御できる。'],
+  ['車内の熱交換器','奥の空調ケースの中の板','冷房：エバポレーター（車内の空気を冷やし、湿気を結露させて除湿）。暖房：コンデンサー。','実際の車は、暖房用と冷房用を別々に持ち、バルブで切り替えることが多い。'],
+  ['p-h 線図','右下','冷媒の圧力とエンタルピーの関係。山形の線の内側は液とガスが混ざった状態。','横幅（冷やす量）÷ 圧縮の幅（電力）= COP。']],
+ [['モジュール','床下の 12 個の箱','電池のセルをまとめたもの。色が温度。','20〜40 ℃ が適温。'],
+  ['冷却板','モジュールの下の青い板','中を冷却水が流れ、モジュールの熱を受け取る。','冷却水は入口から出口へ進むほど温まる。'],
+  ['熱マネジメントユニット','右の箱（青＝チラー、オレンジ＝ヒーター、緑＝ポンプ）','冷却水を冷やす（チラー）・温める（ヒーター）・回す（ポンプ）。','チラーはエアコンの冷媒で冷却水を冷やす熱交換器。'],
+  ['急速充電器','左奥の柱と黄色いケーブル','直流で大電流を流す。','電流 I の 2 乗に比例して電池が発熱する。']]];
+const MODELS=[engM,acM,batM];
+function partsHTML(k){return'<h3>部品・記号の説明</h3><div style="overflow-x:auto"><table><tr><th>名称</th><th>図での色・位置</th><th>役割</th><th>ポイント</th></tr>'+PARTS[k].map(r=>`<tr><td><b>${r[0]}</b></td><td>${r[1]}</td><td>${r[2]}</td><td>${r[3]}</td></tr>`).join('')+'</table></div>'}
+// ---------- アプリ ----------
+const models=MODELS;let playing=true;
+function updInfo(){$('info').innerHTML=cur.info()}
+function setModel(k){cur=models[k];Object.assign(cam,cur.cam);cur.build();cur.update(0,0);
+ $('ctl').innerHTML=cur.ctrl();cur.bind();$('desc').innerHTML=cur.desc;$('parts').innerHTML=partsHTML(k);updInfo();
+ document.querySelectorAll('#tabs button').forEach((b,i)=>b.classList.toggle('on',i===k))}
+$('tabs').innerHTML=models.map((m,k)=>`<button>${m.name}</button>`).join('');
+document.querySelectorAll('#tabs button').forEach((b,k)=>b.onclick=()=>setModel(k));
+$('play').onclick=e=>{playing=!playing;e.target.textContent=playing?'一時停止':'再生'};
+let last=performance.now(),acc=0;
+function loop(now){const dt=Math.min(0.05,(now-last)/1000);last=now;
+ if(playing)cur.update(dt,+$('spd').value);render();
+ if(cur.live&&(acc+=dt)>0.25){acc=0;updInfo()}requestAnimationFrame(loop)}
+setModel(Math.min(models.length-1,+location.hash.slice(1)||0));requestAnimationFrame(loop);
+</script>
+</body>
+</html>

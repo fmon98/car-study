@@ -1,0 +1,288 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>空力とNVH3D構造</title>
+<style>
+:root{--bg:#fbfaf7;--fg:#1f2328;--muted:#5b6470;--line:#d9d5cc;--acc:#1f5fa8;--acc2:#b8561d;--box:#f1eee7;--eq:#eef3fa;--cv:#e9edf2}
+@media (prefers-color-scheme:dark){:root{--bg:#17191c;--fg:#e6e6e3;--muted:#a3a9b1;--line:#3a3d42;--acc:#79aef0;--acc2:#f0a06b;--box:#212328;--eq:#1d2633;--cv:#101418}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:15px/1.7 "Yu Gothic UI","Meiryo",sans-serif}
+.wrap{max-width:1100px;margin:0 auto;padding:16px 16px 60px}
+h1{font-size:1.6em;margin:.2em 0}
+a{color:var(--acc)}
+.tabs{display:flex;flex-wrap:wrap;gap:6px;margin:12px 0}
+.tabs button,.ctl button{font:inherit;padding:6px 14px;border:1px solid var(--line);border-radius:6px;background:var(--box);color:var(--fg);cursor:pointer}
+.tabs button.on,.ctl button.on{background:var(--acc);color:#fff;border-color:var(--acc)}
+#cv{width:100%;height:62vh;min-height:360px;display:block;border-radius:10px;background:var(--cv);touch-action:none;cursor:grab}
+.bar{display:flex;flex-wrap:wrap;gap:14px;align-items:center;margin:10px 0;font-size:.92em;color:var(--muted)}
+.ctl{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;margin:8px 0}
+.ctl input[type=range]{width:200px}
+.row{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;width:100%}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+@media (max-width:800px){.grid{grid-template-columns:1fr}}
+.panel{background:var(--box);border:1px solid var(--line);border-radius:8px;padding:10px 16px}
+.panel h3{margin:.3em 0;color:var(--acc);font-size:1.05em}
+.eq{background:var(--eq);border-left:4px solid var(--acc);padding:6px 12px;margin:8px 0;font-family:"Cambria Math","Cambria","Times New Roman",serif;font-size:1.06em;overflow-x:auto;white-space:nowrap}
+table{border-collapse:collapse;width:100%;font-size:.92em}
+th,td{border:1px solid var(--line);padding:4px 8px;text-align:left}
+.warn{color:#d0402c;font-weight:bold}
+.lg span{display:inline-block;width:12px;height:12px;border-radius:2px;margin:0 4px 0 10px;vertical-align:-1px}
+</style>
+</head>
+<body>
+<div class="wrap">
+<div style="font-size:.9em;margin:0 0 4px"><a href="../index.html" style="color:var(--acc);text-decoration:none">← トップ（目次）へ戻る</a></div>
+<h1>空力とNVH3D構造</h1>
+<div class="bar">ドラッグで回転／ホイールで拡大縮小（外部ライブラリなし・オフラインで動作）　<a href="note.html">← 学習ノートへ</a>　<a href="../thermal-management/3d.html">← 熱マネジメント3D構造へ</a></div>
+<div class="tabs" id="tabs"></div>
+<canvas id="cv"></canvas>
+<div class="bar">
+<button id="play" style="font:inherit;padding:4px 12px">一時停止</button>
+<label>動きの速さ <input id="spd" type="range" min="0.1" max="3" step="0.1" value="1"></label>
+<span class="lg">色：<span style="background:rgb(232,128,48)"></span>圧力が高い（流れが遅い）<span style="background:rgb(66,128,214)"></span>圧力が低い（流れが速い）<span style="background:rgb(220,60,50)"></span>剥離・渦（後流）<span style="background:rgb(250,212,70)"></span>ダウンフォース・力<span style="background:rgb(70,190,110)"></span>ばね（マウント）</span>
+</div>
+<div class="ctl" id="ctl"></div>
+<div class="grid">
+<div class="panel" id="desc"></div>
+<div class="panel" id="info"></div>
+</div>
+<div class="panel" id="parts" style="margin-top:16px"></div>
+</div>
+<script>
+// ---------- 数学 ----------
+const PI=Math.PI,cos=Math.cos,sin=Math.sin;
+const I3=[[1,0,0],[0,1,0],[0,0,1]];
+function mm(A,B){const C=[[0,0,0],[0,0,0],[0,0,0]];for(let i=0;i<3;i++)for(let j=0;j<3;j++)for(let k=0;k<3;k++)C[i][j]+=A[i][k]*B[k][j];return C}
+function mv(A,v){return[A[0][0]*v[0]+A[0][1]*v[1]+A[0][2]*v[2],A[1][0]*v[0]+A[1][1]*v[1]+A[1][2]*v[2],A[2][0]*v[0]+A[2][1]*v[1]+A[2][2]*v[2]]}
+function Rx(a){const c=cos(a),s=sin(a);return[[1,0,0],[0,c,-s],[0,s,c]]}
+function Ry(a){const c=cos(a),s=sin(a);return[[c,0,s],[0,1,0],[-s,0,c]]}
+const Q1=[[0,1,0],[0,0,1],[1,0,0]];
+const O=[0,0,0],G=9.81,DEG=PI/180,KM=3.6,S=10;   // 1 m = 10 単位
+const add=(a,b)=>[a[0]+b[0],a[1]+b[1],a[2]+b[2]],sub=(a,b)=>[a[0]-b[0],a[1]-b[1],a[2]-b[2]],scl=(a,k)=>[a[0]*k,a[1]*k,a[2]*k],nrm=a=>Math.hypot(a[0],a[1],a[2]);
+// ---------- 色 ----------
+const ORANGE=[232,128,48],BLUE=[66,128,214],STEEL=[160,168,182],DARK=[85,88,96],GOLD=[250,212,70],GREEN=[70,190,110],TIRE=[50,50,56],PURPLE=[150,110,200],REDC=[220,60,50],CYAN=[60,190,200];
+const ASPH=[92,96,104],GRASS=[112,140,98],LINEW=[236,236,236],WHITE=[236,237,241],GRAYC=[150,156,166];
+const lerpC=(a,b,t)=>{t=Math.max(0,Math.min(1,t));return a.map((x,i)=>x+(b[i]-x)*t)};
+// ---------- 形状生成 ----------
+function lathe(prof,n,c,stripes){const F=[];for(let i=0;i<n;i++){const a0=2*PI*i/n,a1=2*PI*(i+1)/n,d=(stripes&&Math.floor(i*stripes/n)%2)?0.72:1;
+ for(let j=0;j<prof.length-1;j++){const[r0,z0]=prof[j],[r1,z1]=prof[j+1];
+  F.push({v:[[r0*cos(a0),r0*sin(a0),z0],[r0*cos(a1),r0*sin(a1),z0],[r1*cos(a1),r1*sin(a1),z1],[r1*cos(a0),r1*sin(a0),z1]],c,d})}}return F}
+const cyl=(r,z0,z1,n,c,st)=>lathe([[0,z0],[r,z0],[r,z1],[0,z1]],n,c,st);
+function tr(F,t){return F.map(f=>({...f,v:f.v.map(p=>[p[0]+t[0],p[1]+t[1],p[2]+t[2]])}))}
+function xf(F,R,T){return F.map(f=>({...f,v:f.v.map(p=>{const q=mv(R,p);return[q[0]+T[0],q[1]+T[1],q[2]+T[2]]})}))}
+const sc=(F,k)=>F.map(f=>({...f,v:f.v.map(p=>[p[0]*k,p[1]*k,p[2]*k])}));
+function box(x0,x1,y0,y1,z0,z1,c){const p=(i,j,k)=>[[x0,x1][i],[y0,y1][j],[z0,z1][k]];
+ return[[p(0,0,0),p(1,0,0),p(1,1,0),p(0,1,0)],[p(0,0,1),p(1,0,1),p(1,1,1),p(0,1,1)],[p(0,0,0),p(1,0,0),p(1,0,1),p(0,0,1)],[p(0,1,0),p(1,1,0),p(1,1,1),p(0,1,1)],[p(0,0,0),p(0,1,0),p(0,1,1),p(0,0,1)],[p(1,0,0),p(1,1,0),p(1,1,1),p(1,0,1)]].map(v=>({v,c}))}
+function orientY(u){const ax=[u[2],0,-u[0]],s=Math.hypot(...ax),c=u[1];if(s<1e-6)return c<0?Rx(PI):I3;
+ const k=ax.map(x=>x/s),a=Math.atan2(s,c),C=cos(a),S_=sin(a),V=1-C;
+ return[[C+k[0]*k[0]*V,k[0]*k[1]*V-k[2]*S_,k[0]*k[2]*V+k[1]*S_],[k[1]*k[0]*V+k[2]*S_,C+k[1]*k[1]*V,k[1]*k[2]*V-k[0]*S_],[k[2]*k[0]*V-k[1]*S_,k[2]*k[1]*V+k[0]*S_,C+k[2]*k[2]*V]]}
+function rod(P,Q,r,c,n){const d=sub(Q,P),len=nrm(d);if(len<0.05)return[];return xf(xf(cyl(r,0,len,n||8,c),Q1,O),orientY(scl(d,1/len)),P)}
+function arrow(P,d,w){const len=nrm(d);if(len<0.5)return[];const hd=Math.min(len*0.45,w*3.2),M=orientY(scl(d,1/len));
+ return xf(xf(cyl(w/2,0,len-hd,8),Q1,O).concat(xf(lathe([[0,len-hd],[w*1.6,len-hd],[0,len]],10),Q1,O)),M,P)}
+function polyRods(pts,r,c,n){let F=[];for(let i=0;i<pts.length-1;i++)F=F.concat(rod(pts[i],pts[i+1],r,c,n||6));return F}
+// 路面の四角形（メートルで指定）・扇形・扇形の帯
+const quad=(x0,x1,z0,z1,c,y)=>{y=y||0;return{v:[[x0*S,y,z0*S],[x1*S,y,z0*S],[x1*S,y,z1*S],[x0*S,y,z1*S]],c}};
+function fanM(x,z,a,h,r,y){const n=Math.max(3,Math.ceil(h/4)),F=[];for(let i=0;i<n;i++){const a0=(a-h+2*h*i/n)*DEG,a1=(a-h+2*h*(i+1)/n)*DEG;
+ F.push({v:[[x*S,y,z*S],[(x+r*cos(a0))*S,y,(z+r*sin(a0))*S],[(x+r*cos(a1))*S,y,(z+r*sin(a1))*S]]})}return F}
+function ringM(x,z,a,h,r0,r1,y){const n=Math.max(3,Math.ceil(h/4)),F=[],P=(r,b)=>[(x+r*cos(b))*S,y,(z+r*sin(b))*S];
+ for(let i=0;i<n;i++){const a0=(a-h+2*h*i/n)*DEG,a1=(a-h+2*h*(i+1)/n)*DEG;F.push({v:[P(r0,a0),P(r0,a1),P(r1,a1),P(r1,a0)]})}return F}
+const smooth=(t,a,b)=>{const u=Math.max(0,Math.min(1,(t-a)/(b-a)));return u*u*(3-2*u)};
+
+// ---------- 描画エンジン（ペインタ法：トランスミッション3D構造と共通） ----------
+const cv=document.getElementById('cv'),ctx=cv.getContext('2d');
+const cam={yaw:0.5,pitch:0.4,dist:100};let RC=I3,W=0,H=0,FL=1,cur=null;
+const LT=(()=>{const v=[-0.4,0.6,0.7],n=Math.hypot(...v);return v.map(x=>x/n)})();
+function project(p){const q=mv(RC,[p[0]-cur.target[0],p[1]-cur.target[1],p[2]-cur.target[2]]);const d=cam.dist-q[2];return d<5?null:[W/2+FL*q[0]/d,H/2-FL*q[1]/d]}
+function render(){
+ const dpr=window.devicePixelRatio||1,cw=cv.clientWidth,ch=cv.clientHeight;
+ if(cv.width!==Math.round(cw*dpr)||cv.height!==Math.round(ch*dpr)){cv.width=Math.round(cw*dpr);cv.height=Math.round(ch*dpr)}
+ ctx.setTransform(dpr,0,0,dpr,0,0);W=cw;H=ch;FL=Math.min(W,H)*1.25;ctx.clearRect(0,0,W,H);
+ RC=mm(Rx(cam.pitch),Ry(cam.yaw));const tg=cur.target,list=[];
+ for(const pt of cur.parts){if(pt.hide)continue;
+  let R=I3,T=O,faces=pt.mesh;if(pt.dyn)faces=pt.dyn();else if(pt.M){const M=pt.M();R=M.R;T=M.T}
+  const RR=mm(RC,R),TT=mv(RC,[T[0]-tg[0],T[1]-tg[1],T[2]-tg[2]]),al=pt.alpha||1;
+  for(const f of faces){const n=f.v.length,q=new Array(n);let z=0,bad=false;
+   for(let i=0;i<n;i++){const p=f.v[i],a=mv(RR,p);a[0]+=TT[0];a[1]+=TT[1];a[2]=cam.dist-(a[2]+TT[2]);if(a[2]<5){bad=true;break}q[i]=a;z+=a[2]}
+   if(bad)continue;
+   let nx=0,ny=0,nz=0;for(let i=0;i<n;i++){const a=q[i],b=q[(i+1)%n];nx+=(a[1]-b[1])*(-a[2]-b[2]);ny+=(-a[2]+b[2])*(a[0]+b[0]);nz+=(a[0]-b[0])*(a[1]+b[1])}
+   const ln=Math.hypot(nx,ny,nz);if(ln<1e-9)continue;
+   const k=(0.3+0.7*Math.abs((nx*LT[0]+ny*LT[1]+nz*LT[2])/ln))*(f.d||1),c=f.c||pt.col;
+   list.push({p:q.map(a=>[W/2+FL*a[0]/a[2],H/2-FL*a[1]/a[2]]),z:z/n,s:`rgb(${c[0]*k|0},${c[1]*k|0},${c[2]*k|0})`,al,L:pt.bg||0})}}
+ list.sort((a,b)=>a.L!==b.L?b.L-a.L:b.z-a.z);ctx.lineJoin='round';ctx.lineWidth=0.6;
+ for(const f of list){ctx.beginPath();ctx.moveTo(f.p[0][0],f.p[0][1]);for(let i=1;i<f.p.length;i++)ctx.lineTo(f.p[i][0],f.p[i][1]);ctx.closePath();
+  ctx.globalAlpha=f.al;ctx.fillStyle=f.s;ctx.fill();if(f.al===1){ctx.strokeStyle=f.s;ctx.stroke()}}
+ ctx.globalAlpha=1;ctx.font='13px "Yu Gothic UI",sans-serif';
+ for(const lb of (cur.labels?cur.labels():[])){const s=project(lb.p);if(!s)continue;const w=ctx.measureText(lb.t).width+10;
+  ctx.fillStyle=lb.warn?'rgba(200,50,40,.85)':'rgba(20,24,30,.72)';ctx.fillRect(s[0]-w/2,s[1]-11,w,20);ctx.fillStyle='#fff';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(lb.t,s[0],s[1])}
+ if(cur.hud)cur.hud(ctx,W,H);
+}
+let drag=null;cv.addEventListener('pointerdown',e=>{drag=[e.clientX,e.clientY];cv.setPointerCapture(e.pointerId);cv.style.cursor='grabbing'});
+cv.addEventListener('pointermove',e=>{if(!drag)return;cam.yaw+=(e.clientX-drag[0])*0.008;cam.pitch=Math.max(-1.5,Math.min(1.5,cam.pitch+(e.clientY-drag[1])*0.008));drag=[e.clientX,e.clientY]});
+cv.addEventListener('pointerup',()=>{drag=null;cv.style.cursor='grab'});
+cv.addEventListener('wheel',e=>{e.preventDefault();cam.dist=Math.max(30,Math.min(9000,cam.dist*(e.deltaY>0?1.1:1/1.1)))},{passive:false});
+const f1=x=>x.toFixed(1),f2=x=>x.toFixed(2),f3=x=>x.toFixed(3),f0=x=>x.toFixed(0),$=id=>document.getElementById(id);
+function hudBox(c,x,y,w,h){c.fillStyle='rgba(20,24,30,.8)';c.fillRect(x,y,w,h);c.font='12px "Yu Gothic UI",sans-serif';c.textBaseline='middle'}
+function hudBar(c,x,y,w,label,val,min,max,col,txt){c.fillStyle='rgba(255,255,255,.8)';c.textAlign='left';c.fillText(label,x,y);
+ const bx=x+96,bw=w-170,z=bx+bw*(Math.max(0,-min))/(max-min);c.fillStyle='rgba(255,255,255,.15)';c.fillRect(bx,y-6,bw,12);c.fillStyle=col;const vx=bx+bw*(Math.max(min,Math.min(max,val))-min)/(max-min);c.fillRect(Math.min(z,vx),y-6,Math.abs(vx-z),12);
+ c.fillStyle='#fff';c.textAlign='right';c.fillText(txt,x+w-6,y)}
+// 折れ線（hist の各点から値を取り出して描く）
+function hudLine(c,data,X,Y,f,col,dash){c.strokeStyle=col;c.lineWidth=1.8;c.setLineDash(dash?[4,3]:[]);c.beginPath();let on=false;
+ data.forEach(d=>{const v=f(d);if(v==null||isNaN(v)){on=false;return}const xx=X(d.t),yy=Y(v);if(xx==null){on=false;return}on?c.lineTo(xx,yy):c.moveTo(xx,yy);on=true});c.stroke();c.setLineDash([])}
+const btns=(key,list,curv)=>list.map(([v,n])=>`<button data-${key}="${v}" class="${String(v)===String(curv)?'on':''}">${n}</button>`).join('');
+
+
+const ticks=(lo,hi,n)=>{const st=Math.pow(10,Math.floor(Math.log10((hi-lo)/n)));const s=[1,2,2.5,5,10].map(m=>m*st).find(s=>(hi-lo)/s<=n)||st*10;const a=[];for(let x=Math.ceil(lo/s)*s;x<=hi+1e-9;x+=s)a.push(+x.toFixed(6));return a;};
+const RHO=1.2,HIP=[232,128,48],LOP=[66,128,214],WAKE=[220,60,50],FREE=[225,228,236],BODY=[176,182,196];
+// ---------- 車体：横から見た上面の線（x：前 +、y：高さ。単位は 0.1 m）を幅方向に押し出す ----------
+const SHP={
+ ev:{n:'空力 EV セダン',cd:0.22,A:2.2,lw:11,pr:[[23,5],[22,7],[19,8.3],[12,9.6],[5,13.6],[-3,14.6],[-12,12.6],[-20,10.6],[-23,9.6]]},
+ sedan:{n:'セダン',cd:0.28,A:2.2,lw:17,pr:[[22.5,5.5],[21.5,7.8],[15,9],[8,10],[3,14],[-7,14.5],[-13,11],[-20.5,10.3],[-22.5,9]]},
+ suv:{n:'SUV',cd:0.36,A:2.65,lw:22,pr:[[23,6.5],[22,10],[13,11.5],[6,16.5],[-19,17.2],[-22,16],[-23,10]]},
+ van:{n:'ミニバン（箱型）',cd:0.40,A:2.9,lw:27,pr:[[23,8],[22.4,13],[17,17.5],[13,18.6],[-22.6,18.6],[-23,17.4],[-23,8]]}};
+function ytop(pr,x){if(x>pr[0][0]||x<pr[pr.length-1][0])return null;for(let i=0;i<pr.length-1;i++){const[a,ya]=pr[i],[b,yb]=pr[i+1];if(x<=a&&x>=b)return ya+(yb-ya)*(a-x)/((a-b)||1)}return null}
+function env(pr,x){let m=0;for(let s=pr[pr.length-1][0];s<=pr[0][0];s+=0.5){const y=ytop(pr,s);m=Math.max(m,y-0.45*Math.abs(x-s))}return m}
+function bodyMesh(pr,cp,w,yb){const F=[],col=(slope,top)=>!cp?BODY:slope>0.5?HIP:slope>0.12?lerpC(HIP,FREE,0.5):slope>-0.12?(top>12?LOP:lerpC(LOP,FREE,0.4)):slope>-0.5?lerpC(LOP,FREE,0.25):[150,160,175];
+ for(let i=0;i<pr.length-1;i++){const[x0,y0]=pr[i],[x1,y1]=pr[i+1],sl=(y1-y0)/((x0-x1)||1);
+  F.push({v:[[x0,y0,-w],[x0,y0,w],[x1,y1,w],[x1,y1,-w]],c:col(sl,(y0+y1)/2)});
+  F.push({v:[[x0,yb,w],[x1,yb,w],[x1,y1,w],[x0,y0,w]],c:BODY},{v:[[x0,yb,-w],[x0,y0,-w],[x1,y1,-w],[x1,yb,-w]],c:BODY},{v:[[x0,yb,-w],[x1,yb,-w],[x1,yb,w],[x0,yb,w]],c:[70,72,80]})}
+ const f=pr[0],r=pr[pr.length-1];F.push({v:[[f[0],yb,-w],[f[0],yb,w],[f[0],f[1],w],[f[0],f[1],-w]],c:cp?[225,70,45]:BODY},{v:[[r[0],yb,-w],[r[0],r[1],-w],[r[0],r[1],w],[r[0],yb,w]],c:cp?[120,130,150]:BODY});
+ [[14,1],[14,-1],[-14,1],[-14,-1]].forEach(([x,s])=>F.push(...tr(cyl(3.2,s>0?w-2.6:-w-0.4,s>0?w+0.4:-w+2.6,14,TIRE),[x,3.2,0])));return F}
+function wing(x,y,ang,span){const c=cos(ang*DEG),s=sin(ang*DEG),L=6,T=0.6,p=(u,v,z)=>[x-u*c+v*s,y+u*s+v*c,z];
+ const F=[[p(0,0,-span),p(0,0,span),p(L,0,span),p(L,0,-span)],[p(0,T,-span),p(L,T,-span),p(L,T,span),p(0,T,span)],[p(0,0,-span),p(L,0,-span),p(L,T,-span),p(0,T,-span)],[p(0,0,span),p(0,T,span),p(L,T,span),p(L,0,span)],[p(0,0,-span),p(0,T,-span),p(0,T,span),p(0,0,span)],[p(L,0,-span),p(L,0,span),p(L,T,span),p(L,T,-span)]].map(v=>({v}));
+ [-span,span].forEach(z=>F.push(...box(x-L-1,x+1,y-3,y+3,z-0.3,z+0.3)));return F}
+function arrowsDown(P,pts){P.push({dyn:()=>pts().reduce((F,[x,y,z,len,c])=>len<0.3?F:F.concat(xf(arrow([0,0,0],[0,-len,0],1.2),I3,[x,y+len,z]).map(f=>({...f,c}))),[]),col:GOLD})}
+
+// ================= モデル1：車の形と空気の流れ =================
+const flowM={name:'① 車の形と空気の流れ',live:true,st:{sh:'sedan',v:100,cp:1,uc:0,sp:0,t:0},cam:{yaw:0.32,pitch:0.2,dist:112},target:[-14,9,0],
+ cd(){const s=this.st,b=SHP[s.sh];return b.cd-(s.uc?0.012:0)-(s.sp&&(s.sh==='sedan'||s.sh==='ev')?0.004:0)+(s.sp&&(s.sh==='suv'||s.sh==='van')?-0.006:0)},
+ build(){const me=this,s=this.st,b=SHP[s.sh],P=[];
+  P.push({mesh:[{v:[[-110,-0.05,-22],[72,-0.05,-22],[72,-0.05,22],[-110,-0.05,22]]}],col:[165,170,178],bg:5});
+  P.push({mesh:bodyMesh(b.pr,s.cp,9,1.5),col:BODY});
+  if(s.sp){const r=b.pr[b.pr.length-1],r2=b.pr[b.pr.length-2];P.push({mesh:box(r[0],r[0]+2.5,r[1],r[1]+1.2,-8.5,8.5),col:DARK})}
+  if(s.uc)P.push({mesh:box(-21,21,1.2,1.5,-8.6,8.6),col:[60,62,70]});
+  const xf_=b.pr[0][0],xr=b.pr[b.pr.length-1][0],Hr=b.pr[b.pr.length-1][1],Hm=Math.max(...b.pr.map(p=>p[1]));
+  const lanes=[];[4,8,12,16,20,25,31].forEach(y0=>lanes.push({y0,z:0,wake:y0<Hr+1.5}));lanes.push({y0:0.75,z:0,under:1,wake:1});[[6,-14],[6,14],[12,-14],[12,14]].forEach(([y0,z])=>lanes.push({y0,z,side:1,wake:1}));
+  const E={};for(let x=-110;x<=72;x++)E[x]=env(b.pr,x);const Ex=x=>{const a=Math.floor(x),f=x-a;return (E[a]??0)*(1-f)+(E[a+1]??0)*f};
+  this.pos=(L,x,k)=>{const t=me.st.t;let y,z=L.z,c=FREE,sp=1;
+   if(L.under){y=L.y0;if(x<xf_&&x>xr){c=me.st.uc?lerpC(LOP,FREE,0.3):lerpC(WAKE,FREE,0.35);sp=me.st.uc?1.2:0.8;if(!me.st.uc)y+=0.35*sin(t*9+k)}}
+   else if(L.side){const g=x<xf_+6&&x>xr?Math.min(1,(xf_+6-x)/8):0;z=L.z+Math.sign(L.z)*(g*2.5);y=L.y0;if(x<xf_+3&&x>xf_-6)c=lerpC(LOP,FREE,0.4)}
+   else{const e=Ex(x),rise=Math.max(0,e+2.2-L.y0);y=L.y0+rise+(L.y0>Hm?e*0.35*Math.exp(-(L.y0-Hm)/10):0);
+    if(x>xf_-1&&x<xf_+7&&L.y0<b.pr[0][1]+6){c=HIP;sp=0.55}else if(x<=xf_&&x>=xr&&rise>0){const sl=(ytop(b.pr,x-1)??0)-(ytop(b.pr,x+1)??0);c=sl>0.35?HIP:sl<-0.15?lerpC(LOP,FREE,0.2):LOP;sp=sl>0.35?0.8:1.3}else if(x<=xf_&&x>=xr&&L.y0>Hm&&L.y0<Hm+8){c=lerpC(LOP,FREE,0.45);sp=1.15}}
+   if(L.wake&&x<xr&&x>xr-b.lw){const f=(xr-x)/b.lw,amp=(1-f)*2.2+0.6;c=lerpC(WAKE,FREE,f*0.7);sp=0.45;if(!L.under&&!L.side)y=Math.min(y,Hr*(1-0.5*f)+L.y0*0.5*f)+amp*sin(t*5+k*1.7+x*0.4);else y+=amp*0.6*sin(t*5+k);z+=(L.side?0.6:1.8)*amp*cos(t*4+k*2.3)}
+   return{p:[x,Math.max(0.3,y),z],c,sp}};
+  this.parts=P;this.lanes=lanes;this.pt=[];lanes.forEach((L,li)=>{for(let k=0;k<16;k++)this.pt.push({L,x:72-k*(182/16)-li*3,k})});
+  P.push({dyn:()=>me.pt.reduce((F,q)=>{const r=me.pos(q.L,q.x,q.k);q.sp=r.sp;const p=r.p;return F.concat(box(p[0]-0.7,p[0]+0.7,p[1]-0.45,p[1]+0.45,p[2]-0.45,p[2]+0.45,r.c))},[]),col:WHITE});
+  P.push({dyn:()=>{const F=[],o=(me.st.t*me.st.v/3.6*2)%10;for(let x=-110;x<72;x+=10){const a=x-o;if(a>-110)F.push({v:[[a,0,-15.5],[a+4,0,-15.5],[a+4,0,-14.5],[a,0,-14.5]]},{v:[[a,0,14.5],[a+4,0,14.5],[a+4,0,15.5],[a,0,15.5]]})}return F},col:[160,165,175],bg:4})},
+ update(dt,w){const s=this.st;s.t+=dt*w;const vv=0.35+s.v/100*0.65;this.pt.forEach(q=>{q.x-=dt*w*24*vv*(q.sp||1);if(q.x<-110)q.x+=182})},
+ ctrl(){const s=this.st;return`<div class="row"><span>車の形：</span>${btns('fs',Object.entries(SHP).map(([k,v])=>[k,v.n]),s.sh)}</div>
+  <div class="row"><label>速度 <input id="fv" type="range" min="40" max="200" step="10" value="${s.v}"> <b id="fvv">${s.v}</b> km/h</label><span>表面の圧力の色：</span>${btns('fc',[[1,'表示'],[0,'なし']],s.cp)}<span>アンダーカバー：</span>${btns('fu',[[0,'なし'],[1,'あり']],s.uc)}<span>リアスポイラー：</span>${btns('fp',[[0,'なし'],[1,'あり']],s.sp)}</div>`},
+ bind(){const re=(b)=>{if(b)this.build();$('ctl').innerHTML=this.ctrl();this.bind();updInfo()};
+  document.querySelectorAll('[data-fs]').forEach(b=>b.onclick=()=>{this.st.sh=b.dataset.fs;re(1)});document.querySelectorAll('[data-fc]').forEach(b=>b.onclick=()=>{this.st.cp=+b.dataset.fc;re(1)});
+  document.querySelectorAll('[data-fu]').forEach(b=>b.onclick=()=>{this.st.uc=+b.dataset.fu;re(1)});document.querySelectorAll('[data-fp]').forEach(b=>b.onclick=()=>{this.st.sp=+b.dataset.fp;re(1)});
+  $('fv').oninput=e=>{this.st.v=+e.target.value;$('fvv').textContent=e.target.value;updInfo()}},
+ desc:`<h3>見どころ</h3>空気の粒が車の周りを流れます（風洞で煙を流すのと同じ見方）。<b>オレンジ</b>は流れがせき止められて圧力が高い所（車の前・フロントガラスの下）、<b>青</b>は流れが速く圧力が低い所（屋根の上）、<b>赤</b>は車体から空気がはがれて渦を巻く<b>後流</b>です。<br>
+ <b>車の形</b>を変えると、後ろの面が大きく切り立った<b>ミニバン</b>や <b>SUV</b> ほど後流が大きく長くなり、後ろから「吸われる」力（圧力抵抗）が増えます。<b>空力 EV</b> は屋根を後ろへなだらかに下げて、後流を小さくしています。<br>
+ 床下の粒は、<b>アンダーカバー</b>がないと凸凹で乱れ（赤みがかって揺れる）、あるとなめらかに速く流れます。右下で、速度を変えたときの空気抵抗と転がり抵抗の大きさを比べられます。車体の色は、表面の圧力の高低の目安です。`,
+ info(){const s=this.st,b=SHP[s.sh],cd=this.cd(),v=s.v/3.6,Fa=0.5*RHO*cd*b.A*v*v,Fr=0.009*1700*G;
+  return`<h3>${b.n}（${s.v} km/h）</h3><table><tr><td>C<sub>d</sub> / 前面投影面積 A</td><td>${f3(cd)} / ${f2(b.A)} m²（C<sub>d</sub>·A = ${f2(cd*b.A)} m²）</td></tr><tr><td>空気抵抗</td><td>${f0(Fa)} N（${f1(Fa*v/1000)} kW）</td></tr><tr><td>転がり抵抗（1,700 kg）</td><td>${f0(Fr)} N（${f1(Fr*v/1000)} kW）</td></tr><tr><td>空気抵抗の割合</td><td>${f0(Fa/(Fa+Fr)*100)}%</td></tr><tr><td>後流の長さの目安</td><td>${f1(b.lw/10*1.0)} m（このモデルの表示）</td></tr></table>
+  <div class="tbl" style="margin-top:6px"><table><tr><th>形</th>${Object.values(SHP).map(x=>`<th>${x.n}</th>`).join('')}</tr><tr><td>C<sub>d</sub>·A [m²]</td>${Object.values(SHP).map(x=>`<td>${f2(x.cd*x.A)}</td>`).join('')}</tr><tr><td>${s.v} km/h の空気抵抗のパワー</td>${Object.values(SHP).map(x=>`<td>${f1(0.5*RHO*x.cd*x.A*v**3/1000)} kW</td>`).join('')}</tr></table></div>`},
+ labels(){const b=SHP[this.st.sh],xr=b.pr[b.pr.length-1][0];return[{p:[b.pr[0][0]+4,b.pr[0][1]+8,12],t:"よどみ点（圧力が高い）"},{p:[0,Math.max(...b.pr.map(p=>p[1]))+12,10],t:'屋根の上（速い・圧力が低い）'},{p:[xr-b.lw*0.5,4,14],t:'後流（剥離・渦）',warn:true}]},
+ hud(c,W,H){const s=this.st,b=SHP[s.sh],cd=this.cd(),v=s.v/3.6,Fa=0.5*RHO*cd*b.A*v*v,Fr=0.009*1700*G,w=Math.min(330,W-20),h=70,x=W-w-10,y=H-h-10;hudBox(c,x,y,w,h);
+  hudBar(c,x+10,y+16,w-10,'空気抵抗',Fa,0,2500,'rgb(66,128,214)',f0(Fa)+' N');hudBar(c,x+10,y+36,w-10,'転がり抵抗',Fr,0,2500,'rgb(70,190,110)',f0(Fr)+' N');
+  c.fillStyle='rgba(255,255,255,.75)';c.textAlign='left';c.fillText(`必要なパワー ${f1((Fa+Fr)*v/1000)} kW　Cd ${f3(cd)}`,x+10,y+58)}};
+
+// ================= モデル2：ダウンフォース =================
+const WINGS=[[0,'ウィングなし',0.1,0.0],[6,'小さな角度（6°）',0.55,0.06],[14,'大きな角度（14°）',1.0,0.16],[22,'最大（22°）',1.35,0.3]];
+const dfM={name:'② ダウンフォースとタイヤの荷重',live:true,st:{v:150,wi:2,t:0},cam:{yaw:0.5,pitch:0.28,dist:125},target:[-4,10,0],
+ aero(){const s=this.st,v=s.v/3.6,q=0.5*RHO*v*v,W=WINGS[s.wi],m=1400,front=0.35*q,rear=W[2]*q,Fd=(0.28*2.0+W[3])*q;return{q,front,rear,D:front+rear,Fd,m,Wf:m*G*0.55,Wr:m*G*0.45,g:1.1*(m*G+front+rear)/(m*G)}},
+ build(){const me=this,P=[],b=SHP.sedan;
+  P.push({mesh:bodyMesh(b.pr.map(([x,y])=>[x,y*0.82]),0,9,1.2),col:[210,60,60]});
+  P.push({mesh:box(19,24.5,0.9,1.4,-9.5,9.5),col:DARK});
+  P.push({dyn:()=>{const W=WINGS[me.st.wi];return W[0]===0?[]:wing(-15.5,15.5,W[0],9).concat(rod([-19,8.4,-5],[-19,15.2,-5],0.35,DARK),rod([-19,8.4,5],[-19,15.2,5],0.35,DARK))},col:DARK});
+  arrowsDown(P,()=>{const a=me.aero(),k=1/600;return[[14,13,0,a.Wf*k,[160,165,175]],[-14,13,0,a.Wr*k,[160,165,175]],[14,13+a.Wf*k+0.5,0,a.front*k,GOLD],[-14,13+a.Wr*k+0.5,0,a.rear*k,GOLD]]});
+  P.push({dyn:()=>{const F=[],o=(me.st.t*me.st.v/3.6*3)%10;for(let x=-90;x<70;x+=10){const a=x-o;if(a>-90)F.push({v:[[a,0,-1],[a+5,0,-1],[a+5,0,1],[a,0,1]]})}return F},col:[235,235,235],bg:4});
+  P.push({mesh:[{v:[[-90,-0.05,-20],[70,-0.05,-20],[70,-0.05,20],[-90,-0.05,20]]}],col:ASPH,bg:5});
+  this.lp=[];[11,14,17,20].forEach((y0,li)=>{for(let k=0;k<14;k++)this.lp.push({y0,x:70-k*(160/14)-li*4,k})});
+  P.push({dyn:()=>{const W=WINGS[me.st.wi],ang=W[0],t=me.st.t;return me.lp.reduce((F,q)=>{let y=q.y0+Math.max(0,env(b.pr.map(([x,y])=>[x,y*0.82]),q.x)+2-q.y0);let c=FREE;
+    if(ang>0&&q.x<-10){const near=Math.exp(-(((q.y0-15.5)/3.5)**2)),d=Math.min(1,(-10-q.x)/12);y+=near*d*ang*0.35+(q.x<-22?near*(-22-q.x)*ang*0.012:0);if(near>0.3&&q.x<-10&&q.x>-22)c=q.y0>=15.5?HIP:LOP}
+    if(q.x<-24&&q.y0<14)c=lerpC(WAKE,FREE,0.5),y+=0.6*sin(t*6+q.k);return F.concat(box(q.x-0.7,q.x+0.7,y-0.45,y+0.45,-0.45,0.45,c))},[])},col:WHITE});
+  this.parts=P},
+ update(dt,w){const s=this.st;s.t+=dt*w;const vv=0.3+s.v/300;this.lp.forEach(q=>{q.x-=dt*w*30*vv;if(q.x<-90)q.x+=160})},
+ ctrl(){const s=this.st;return`<div class="row"><label>速度 <input id="dv" type="range" min="0" max="300" step="10" value="${s.v}"> <b id="dvv">${s.v}</b> km/h</label><span>リアウィング：</span>${btns('dw',WINGS.map((w,i)=>[i,w[1]]),s.wi)}</div>`},
+ bind(){document.querySelectorAll('[data-dw]').forEach(b=>b.onclick=()=>{this.st.wi=+b.dataset.dw;$('ctl').innerHTML=this.ctrl();this.bind();updInfo()});$('dv').oninput=e=>{this.st.v=+e.target.value;$('dvv').textContent=e.target.value;updInfo()}},
+ desc:`<h3>見どころ</h3>灰色の矢印は車の重さ（前 55%・後ろ 45%）、<b>黄色の矢印</b>は空気が押し付ける力（<b>ダウンフォース</b>）です。前はフロントスプリッター（前の下の黒い板）、後ろは<b>リアウィング</b>で作ります。<br>
+ ウィングは飛行機の翼を逆さにした形で、空気の粒を<b>上へ曲げる</b>反作用で車を下へ押します（ウィングの上側は圧力が高くオレンジ、下側は速く流れて青）。ダウンフォースは<b>速度の 2 乗</b>で増えるので、速度を上げると黄色の矢印が急に伸びます。タイヤを押し付ける力が増えるとグリップが増え、より速くカーブを曲がれますが、そのぶん<b>空気抵抗も増えます</b>。角度を大きくしすぎると、ダウンフォースより抵抗の増え方が大きくなります（このモデルの「最大」）。`,
+ info(){const s=this.st,a=this.aero(),v=s.v/3.6;return`<h3>${WINGS[s.wi][1]}（${s.v} km/h）</h3><table><tr><td>ダウンフォース 前 / 後ろ</td><td>${f0(a.front)} / ${f0(a.rear)} N（合計 ${f0(a.D/G)} kg 分）</td></tr><tr><td>タイヤの荷重 前 / 後ろ</td><td>${f0((a.Wf+a.front)/G)} / ${f0((a.Wr+a.rear)/G)} kg 分</td></tr><tr><td>空気抵抗</td><td>${f0(a.Fd)} N（${f1(a.Fd*v/1000)} kW）</td></tr><tr><td>L/D（ダウンフォース ÷ 抵抗）</td><td>${f2(a.D/Math.max(1,a.Fd))}</td></tr><tr><td>最大の横加速度（μ = 1.1）</td><td><b>${f2(a.g)} G</b>（なしなら 1.10 G）</td></tr><tr><td>前後のバランス（前の割合）</td><td>${f0(a.front/Math.max(1,a.D)*100)}%（重さは 55%）</td></tr></table>
+  <div class="eq" style="font-size:.9em;white-space:normal">−C<sub>L</sub>·A：前 0.35 m²、後ろ ${WINGS[s.wi][2]} m²。車両 1,400 kg、C<sub>d</sub>·A = 0.56 + ${WINGS[s.wi][3]} m²</div>`},
+ labels(){return[{p:[-19,24,0],t:'リアウィング'},{p:[26,-3,8],t:"フロントスプリッター"}]},
+ hud(c,W,H){const a=this.aero(),w=Math.min(330,W-20),h=90,x=W-w-10,y=H-h-10;hudBox(c,x,y,w,h);
+  hudBar(c,x+10,y+16,w-10,'ダウンフォース',a.D,0,9000,'rgb(250,212,70)',f0(a.D)+' N');hudBar(c,x+10,y+36,w-10,'空気抵抗',a.Fd,0,4000,'rgb(66,128,214)',f0(a.Fd)+' N');hudBar(c,x+10,y+56,w-10,'最大横 G',a.g,0,2.5,'rgb(70,190,110)',f2(a.g)+' G');
+  c.fillStyle='rgba(255,255,255,.7)';c.textAlign='left';c.fillText('重さ（灰色）＋ダウンフォース（黄）',x+10,y+78)}};
+
+// ================= モデル3：エンジンマウントの振動 =================
+const MNT={soft:{n:'柔らかいゴム（fn 8 Hz）',fn:8,z:()=>0.08},hard:{n:'硬いゴム（fn 18 Hz）',fn:18,z:()=>0.08},hyd:{n:'液封マウント（fn 10 Hz）',fn:10,z:f=>f<18?0.35:0.06}};
+const SRC={i4:{n:'4 気筒エンジン（2 次）',ord:2,F:w=>0.0216*w*w,max:6000,min:600},ev:{n:'EV モーター（48 次）',ord:48,F:()=>60,max:12000,min:300}};
+const vibM={name:'③ エンジンマウントの振動と共振',live:true,st:{src:'i4',mt:'soft',rpm:750,ph:0},cam:{yaw:0.7,pitch:0.35,dist:170},target:[0,12,0],
+ calc(){const s=this.st,S_=SRC[s.src],M=MNT[s.mt],m=150,wC=s.rpm*2*PI/60,f=S_.ord*s.rpm/60,r=f/M.fn,z=M.z(f),k=m*(2*PI*M.fn)**2,F0=S_.F(wC),D=Math.sqrt((1-r*r)**2+(2*z*r)**2),T=Math.sqrt(1+(2*z*r)**2)/D;
+  return{f,r,z,k,F0,X:F0/k/D*1000,T,FT:F0*T}},
+ build(){const me=this,P=[];
+  P.push({mesh:box(-40,40,-2,0,-24,24),col:[150,155,170]});
+  P.push({dyn:()=>{const k=me.calc(),a=Math.min(1.6,k.FT/1500*1.2)*sin(me.st.ph-0.6);return box(-40,40,-2+a,0.3+a,-24,24).concat(box(-38,-26,0.3+a,14+a,-8,8),box(-38,-35,14+a,30+a,-8,8))},col:[120,130,150]});
+  P.push({dyn:()=>{const k=me.calc(),y=Math.min(3.5,k.X*1.6)*sin(me.st.ph);return box(-16,16,12+y,34+y,-12,12).concat(box(-14,14,34+y,40+y,-9,9))},col:[150,155,165]});
+  P.push({dyn:()=>{const k=me.calc(),y=Math.min(3.5,k.X*1.6)*sin(me.st.ph),b=Math.min(1.6,k.FT/1500*1.2)*sin(me.st.ph-0.6),F=[];
+   [[-12,-9],[12,-9],[-12,9],[12,9]].forEach(([x,z])=>{const y0=0.3+b,y1=12+y,pts=[];for(let i=0;i<=10;i++){const t=i/10;pts.push([x+(i%2?1.6:-1.6)*(i>0&&i<10),y0+(y1-y0)*t,z])}F.push(...polyRods(pts,0.45,GREEN,5));F.push(...box(x-0.8,x+0.8,y0,y0+(y1-y0)*0.45,z+2,z+3.6,[90,95,110]))});return F},col:GREEN});
+  P.push({dyn:()=>{const k=me.calc(),y=Math.min(3.5,k.X*1.6)*sin(me.st.ph),len=Math.min(14,k.F0/400);return len<0.5?[]:xf(arrow([0,0,0],[0,len*sin(me.st.ph)>=0?len:-len,0],1.4),I3,[0,40+y+(sin(me.st.ph)>=0?0:len),0]).map(f=>({...f,c:GOLD}))},col:GOLD});
+  this.parts=P},
+ update(dt,w){this.st.ph+=dt*w*2*PI*1.2},
+ ctrl(){const s=this.st,S_=SRC[s.src];return`<div class="row"><span>揺らすもの：</span>${btns('vs',Object.entries(SRC).map(([k,v])=>[k,v.n]),s.src)}<span>マウント：</span>${btns('vm',Object.entries(MNT).map(([k,v])=>[k,v.n]),s.mt)}</div>
+  <div class="row"><label>回転数 <input id="vr" type="range" min="${S_.min}" max="${S_.max}" step="50" value="${s.rpm}" style="width:260px"> <b id="vrv">${s.rpm}</b> rpm</label>${s.src==='i4'?'<button id="vi">アイドル（750 rpm）</button>':''}</div>`},
+ bind(){const re=()=>{$('ctl').innerHTML=this.ctrl();this.bind();updInfo()};
+  document.querySelectorAll('[data-vs]').forEach(b=>b.onclick=()=>{this.st.src=b.dataset.vs;this.st.rpm=this.st.src==='i4'?750:3000;re()});document.querySelectorAll('[data-vm]').forEach(b=>b.onclick=()=>{this.st.mt=b.dataset.vm;re()});
+  $('vr').oninput=e=>{this.st.rpm=+e.target.value;$('vrv').textContent=e.target.value;updInfo()};if($('vi'))$('vi').onclick=()=>{this.st.rpm=750;re()}},
+ desc:`<h3>見どころ</h3>エンジン（上の箱）は 4 つの<b>マウント</b>（緑のばね＋ダンパー）で車体（下の板とシート）に載っています。エンジンの中のピストンの動きで生まれる上下の力（黄色の矢印）が、マウントを通って車体に伝わります。動きは<b>スローモーション</b>で、揺れの大きさは誇張しています。<br>
+ 4 気筒エンジンの揺れの周波数は「2 × 回転数 / 60」です。<b>硬いマウント</b>でアイドル（750 rpm → 25 Hz）にすると、マウントの固有振動数（18 Hz）に近いので<b>共振</b>して、車体（シート）が大きく揺れます。<b>柔らかいマウント</b>なら、周波数の比 r が √2 より十分大きいので、車体はほとんど揺れません（防振）。回転数を下げて固有振動数に近づけると、どのマウントでも大きく揺れます。<b>液封マウント</b>は低い周波数だけ減衰を大きくして、共振の山を抑えています。右下は、周波数と振動伝達率の関係（いまの点が黄色）です。`,
+ info(){const s=this.st,k=this.calc(),M=MNT[s.mt];return`<h3>${SRC[s.src].n}・${M.n}</h3><table><tr><td>回転数 → 揺れの周波数</td><td>${s.rpm} rpm → <b>${f1(k.f)} Hz</b></td></tr><tr><td>周波数の比 r = f / f<sub>n</sub></td><td>${f2(k.r)}（${k.r<Math.SQRT2?'<span class="warn">√2 より小さい：増幅</span>':'√2 より大きい：防振'}）</td></tr><tr><td>減衰比 ζ</td><td>${f2(k.z)}</td></tr><tr><td>エンジンを揺らす力 F<sub>0</sub></td><td>${f0(k.F0)} N</td></tr><tr><td>振動伝達率 T</td><td class="${k.T>1?'warn':''}">${f3(k.T)}（${k.T>1?'+':''}${f1(20*Math.log10(k.T))} dB）</td></tr><tr><td>車体へ伝わる力</td><td>${f0(k.FT)} N</td></tr><tr><td>エンジンの揺れの幅</td><td>±${f2(k.X)} mm</td></tr></table>
+  <div class="eq" style="font-size:.9em;white-space:normal">4 気筒の 2 次の慣性力 ≈ 4 · m<sub>往復</sub> · r · λ · ω²（m<sub>往復</sub> 0.4 kg、クランク半径 r 45 mm、λ = r/連桿長 0.3）。エンジン 150 kg。</div>`},
+ labels(){return[{p:[0,52,-14],t:'エンジン（150 kg）'},{p:[18,6,12],t:'マウント（ばね＋ダンパー）'},{p:[-32,36,-10],t:'シート（車体）'}]},
+ hud(c,W,H){const s=this.st,k=this.calc(),M=MNT[s.mt],w=Math.min(300,W-20),h=170,x=W-w-10,y=H-h-10;hudBox(c,x,y,w,h);c.fillStyle='rgba(255,255,255,.85)';c.textAlign='left';c.fillText('振動伝達率 T（縦は対数）',x+8,y+11);
+  const fx=Math.max(60,k.f*1.3,M.fn*4),X=f=>x+34+f/fx*(w-46),Y=t=>y+h-20-(Math.log10(Math.max(0.005,t))+2.3)/(3.6)*(h-38);
+  c.strokeStyle='rgba(255,255,255,.18)';c.lineWidth=1;[0.01,0.1,1,10].forEach(t=>{c.beginPath();c.moveTo(x+34,Y(t));c.lineTo(x+w-12,Y(t));c.stroke();c.fillStyle='rgba(255,255,255,.6)';c.textAlign='right';c.fillText(t,x+30,Y(t))});
+  c.strokeStyle='rgba(70,190,110,1)';c.lineWidth=2;c.beginPath();for(let i=1;i<=200;i++){const f=fx*i/200,r=f/M.fn,z=M.z(f),T=Math.sqrt((1+(2*z*r)**2)/((1-r*r)**2+(2*z*r)**2));i>1?c.lineTo(X(f),Y(T)):c.moveTo(X(f),Y(T))}c.stroke();
+  c.fillStyle='rgb(250,212,70)';c.beginPath();c.arc(X(Math.min(fx,k.f)),Y(k.T),5,0,7);c.fill();c.fillStyle='rgba(255,255,255,.6)';c.textAlign='center';c.fillText('周波数 [Hz] →　0〜'+f0(fx),x+w/2,y+h-7)}};
+
+// ---------- 部品の説明 ----------
+const PARTS=[
+ [['空気の粒','車の周りを流れる小さな箱','風洞で流す煙のように、空気の通り道を表す。','色：オレンジ＝遅い（圧力が高い）、青＝速い（圧力が低い）、赤＝後流の渦。'],
+  ['よどみ点','車の前の面','空気が正面からぶつかって止まる所。圧力が一番高い。','前の角を丸めると、空気がなめらかに分かれる。'],
+  ['後流','車の後ろの赤い粒','車体からはがれた空気が渦を巻く、圧力の低い領域。','後流の面積が大きいほど、後ろから吸われて圧力抵抗が増える。'],
+  ['アンダーカバー','車の下の黒い板（「あり」のとき）','床下の凸凹を覆い、流れを整える。','Cd が 0.01 前後下がる（このモデル）。'],
+  ['リアスポイラー','トランク・屋根の後ろの端の黒い突起','空気がはがれる位置を決め、後流と揚力を小さくする。','形によっては Cd も少し下がる。']],
+ [['フロントスプリッター','前の下の黒い板','前の床下へ入る空気を減らし、前のダウンフォースを作る。','前後のダウンフォースの釣り合いが、高速の安定に大事。'],
+  ['リアウィング','後ろの翼','空気を上へ曲げ、その反作用で下向きの力を出す。','角度を上げると力は増えるが、抵抗も増える。'],
+  ['灰色の矢印','前後の車軸の上','車の重さによるタイヤの荷重。','速度によらず一定。'],
+  ['黄色の矢印','灰色の矢印の上','ダウンフォース。','速度の 2 乗で増える。150 km/h で 200 km/h の約 56%。']],
+ [['エンジン','上の箱（150 kg）','ピストンの動きで上下に揺らす力を出す（黄色の矢印）。','4 気筒は回転の 2 倍の周波数（2 次）で揺れる。'],
+  ['マウント','緑のばねとダンパー','エンジンを支え、振動を車体に伝えにくくする。','柔らかいほど防振できるが、加速時にエンジンが大きく動く。'],
+  ['車体・シート','下の板と左の椅子','マウントを通った力で揺れる。','乗る人はシートとハンドルで振動を感じる。'],
+  ['伝達率のグラフ','右下','周波数ごとの振動伝達率。山が共振。','黄色の点が今の状態。1 より下なら振動を減らしている。']]];
+const MODELS=[flowM,dfM,vibM];
+function partsHTML(k){return'<h3>部品・記号の説明</h3><div style="overflow-x:auto"><table><tr><th>名称</th><th>図での色・位置</th><th>役割</th><th>ポイント</th></tr>'+PARTS[k].map(r=>`<tr><td><b>${r[0]}</b></td><td>${r[1]}</td><td>${r[2]}</td><td>${r[3]}</td></tr>`).join('')+'</table></div>'}
+// ---------- アプリ ----------
+const models=MODELS;let playing=true;
+function updInfo(){$('info').innerHTML=cur.info()}
+function setModel(k){cur=models[k];Object.assign(cam,cur.cam);cur.build();cur.update(0,0);
+ $('ctl').innerHTML=cur.ctrl();cur.bind();$('desc').innerHTML=cur.desc;$('parts').innerHTML=partsHTML(k);updInfo();
+ document.querySelectorAll('#tabs button').forEach((b,i)=>b.classList.toggle('on',i===k))}
+$('tabs').innerHTML=models.map((m,k)=>`<button>${m.name}</button>`).join('');
+document.querySelectorAll('#tabs button').forEach((b,k)=>b.onclick=()=>setModel(k));
+$('play').onclick=e=>{playing=!playing;e.target.textContent=playing?'一時停止':'再生'};
+let last=performance.now(),acc=0;
+function loop(now){const dt=Math.min(0.05,(now-last)/1000);last=now;
+ if(playing)cur.update(dt,+$('spd').value);render();
+ if(cur.live&&(acc+=dt)>0.25){acc=0;updInfo()}requestAnimationFrame(loop)}
+setModel(Math.min(models.length-1,+location.hash.slice(1)||0));requestAnimationFrame(loop);
+</script>
+</body>
+</html>

@@ -1,0 +1,396 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>空力とNVH学習ノート</title>
+<style>
+:root{--bg:#fbfaf7;--fg:#1f2328;--muted:#5b6470;--line:#d9d5cc;--acc:#1f5fa8;--acc2:#b8561d;--acc3:#2f7d4a;--acc4:#7a4fb0;--box:#f1eee7;--eq:#eef3fa;--grid:#e4e0d8;--band:rgba(184,86,29,.13)}
+@media (prefers-color-scheme:dark){:root{--bg:#17191c;--fg:#e6e6e3;--muted:#a3a9b1;--line:#3a3d42;--acc:#79aef0;--acc2:#f0a06b;--acc3:#6cc58a;--acc4:#b896e8;--box:#212328;--eq:#1d2633;--grid:#2c2f34;--band:rgba(240,160,107,.16)}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.8 "Yu Gothic UI","Meiryo",sans-serif}
+.wrap{max-width:920px;margin:0 auto;padding:24px 16px 80px}
+h1{font-size:1.9em;margin:.2em 0 .1em}
+h2{font-size:1.4em;margin:2.2em 0 .6em;padding-bottom:.2em;border-bottom:2px solid var(--acc)}
+h3{font-size:1.12em;margin:1.6em 0 .4em;color:var(--acc)}
+.lead{color:var(--muted)}
+nav{background:var(--box);border:1px solid var(--line);border-radius:8px;padding:12px 18px;margin:20px 0}
+nav ol{margin:0;padding-left:1.4em;columns:2}
+nav a,.lead a{color:var(--acc);text-decoration:none}
+.eq{background:var(--eq);border-left:4px solid var(--acc);padding:10px 16px;margin:12px 0;font-family:"Cambria Math","Cambria","Times New Roman",serif;font-size:1.12em;overflow-x:auto;white-space:nowrap}
+.eq .c{font-family:"Yu Gothic UI",sans-serif;font-size:.8em;color:var(--muted);margin-left:1.2em}
+.var{font-size:.92em;color:var(--muted);margin:-4px 0 12px 4px}
+.ex{background:var(--box);border:1px solid var(--line);border-left:4px solid var(--acc2);border-radius:6px;padding:10px 16px;margin:14px 0}
+.ex b.t{color:var(--acc2)}
+table{border-collapse:collapse;width:100%;margin:10px 0;font-size:.95em}
+th,td{border:1px solid var(--line);padding:6px 10px;text-align:left;vertical-align:top}
+th{background:var(--box)}
+.tbl{overflow-x:auto}
+figure{margin:16px 0;text-align:center}
+figure svg{max-width:100%;height:auto}
+figcaption{font-size:.9em;color:var(--muted)}
+svg text{fill:var(--fg);font-family:"Yu Gothic UI",sans-serif}
+.s{stroke:var(--fg);fill:none;stroke-width:2}
+.f1{fill:var(--acc);opacity:.25;stroke:var(--acc);stroke-width:2}
+.f2{fill:var(--acc2);opacity:.25;stroke:var(--acc2);stroke-width:2}
+.f3{fill:var(--acc3);opacity:.25;stroke:var(--acc3);stroke-width:2}
+.f4{fill:var(--acc4);opacity:.25;stroke:var(--acc4);stroke-width:2}
+.calc{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px;background:var(--box);padding:14px;border-radius:8px;border:1px solid var(--line)}
+.calc label{font-size:.9em;color:var(--muted);display:block}
+.calc input,.calc select{width:100%;padding:5px 8px;font-size:1em;border:1px solid var(--line);border-radius:4px;background:var(--bg);color:var(--fg)}
+.num td:nth-child(n+2){text-align:right;font-variant-numeric:tabular-nums}
+.note{font-size:.9em;color:var(--muted)}
+.chart{position:relative;background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:8px;margin:12px 0}
+.chart h4{margin:0 0 4px;font-size:.95em}
+.chart canvas{width:100%;display:block}
+.tip{position:absolute;pointer-events:none;background:var(--box);border:1px solid var(--line);border-radius:6px;padding:4px 8px;font-size:.82em;line-height:1.5;display:none;white-space:nowrap;box-shadow:0 2px 6px rgba(0,0,0,.15);z-index:2}
+.legend{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:.82em;color:var(--muted);margin-top:4px;align-items:center}
+.legend i{display:inline-block;width:20px;height:0;margin-right:4px;vertical-align:middle}
+.legend b.sw{display:inline-block;width:12px;height:12px;border-radius:2px;margin-right:4px;vertical-align:-1px}
+.kpi{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin:12px 0}
+.kpi div{background:var(--box);border:1px solid var(--line);border-radius:8px;padding:8px 12px}
+.kpi small{display:block;color:var(--muted);font-size:.82em}
+.kpi b{font-size:1.5em;font-variant-numeric:tabular-nums}
+.warn{color:#d0402c;font-weight:bold}
+.eq .c{display:block;margin:4px 0 0;white-space:normal}
+</style>
+</head>
+<body>
+<div class="wrap">
+<div style="font-size:.9em;margin:0 0 4px"><a href="../index.html" style="color:var(--acc);text-decoration:none">← トップ（目次）へ戻る</a></div>
+<h1>空力とNVH学習ノート</h1>
+<p class="lead">速く走るほど、クルマは<b>空気</b>とのたたかいになります。空気抵抗は速度の 2 乗、それに打ち勝つパワーは 3 乗で増え、高速での燃費・電費を大きく左右します。また、空気の流れは車を浮かせたり押し付けたりして、操縦安定性にも効きます。後半は <b>NVH</b>（Noise・Vibration・Harshness：騒音・振動・突き上げ感）です。音と振動の基礎、共振とその防ぎ方、エンジン・モーター・タイヤが出す音の周波数を、図と式でまとめます。最後に、<b>速度を変えると電費と車内の騒音がどう変わるか</b>を試すシミュレーションがあります。ブラウザでそのまま開けます（オフライン可）。<br>
+<b>▶ <a href="3d.html">3D構造ビューア</a></b>（車の形による空気の流れの違い、ダウンフォース、エンジンマウントの振動と共振を立体的に動かして見られます）<br>
+関連：<b><a href="../vehicle-dynamics/note.html">タイヤと車両運動学習ノート</a></b>（走行抵抗と荷重）／<b><a href="../suspension-steering/note.html">サスペンションとステアリング学習ノート</a></b>（ばね・ダンパーと乗り心地）／<b><a href="../thermal-management/note.html">熱マネジメント学習ノート</a></b>（冷却風とグリルシャッター）</p>
+
+<nav><b>目次</b>
+<ol>
+<li><a href="#s1">走行抵抗と空力・NVH の全体像</a></li>
+<li><a href="#s2">空気抵抗</a></li>
+<li><a href="#s3">車の形と Cd 値</a></li>
+<li><a href="#s4">揚力とダウンフォース</a></li>
+<li><a href="#s5">横風・冷却と空力の開発</a></li>
+<li><a href="#s6">音の基礎（dB と周波数）</a></li>
+<li><a href="#s7">振動の基礎と共振</a></li>
+<li><a href="#s8">振動・騒音の発生源と次数</a></li>
+<li><a href="#s9">騒音・振動の対策</a></li>
+<li><a href="#s10">計算ツール：速度と電費・車内の騒音</a></li>
+</ol></nav>
+
+<!-- ================= 1 ================= -->
+<h2 id="s1">1. 走行抵抗と空力・NVH の全体像</h2>
+<p>一定の速さで平らな道を走るとき、駆動力は<b>転がり抵抗</b>と<b>空気抵抗</b>の和に釣り合います。坂道では<b>勾配抵抗</b>、速度を上げるときは<b>加速抵抗</b>も加わります（タイヤと車両運動学習ノート）。</p>
+<div class="eq">F<sub>走行</sub> = μ<sub>r</sub> · m · g ＋ ½ · ρ · C<sub>d</sub> · A · v<sup>2</sup> ＋ m · g · sinθ ＋ m · a <span class="c">μ<sub>r</sub>：転がり抵抗係数（0.007〜0.012）、ρ：空気の密度（1.2 kg/m³）、C<sub>d</sub>：空気抵抗係数、A：前面投影面積（正面から見た面積）</span></div>
+<div class="tbl"><table>
+<tr><th>分野</th><th>主な関心</th><th>効くもの</th></tr>
+<tr><td><b>空力</b>（空気力学）</td><td>空気抵抗（燃費・電費・最高速）、揚力（高速の安定）、横風、冷却風、風切り音</td><td>車の形、床下、ホイール、グリル、ミラー、スポイラー</td></tr>
+<tr><td><b>NVH</b></td><td>騒音（N）、振動（V）、段差の突き上げ感（H）。乗り心地と「高級感」に直結</td><td>エンジン・モーター、タイヤと路面、風、マウント・ブッシュ、遮音材、車体の剛性</td></tr>
+</table></div>
+<p>EV になると、空力と NVH の重要さはさらに増します。エンジンの損失がないぶん空気抵抗の割合が大きくなり（高速の電費＝航続距離）、エンジン音がないぶん<b>ロードノイズ・風切り音・モーターの高い音</b>が目立つからです。</p>
+
+<!-- ================= 2 ================= -->
+<h2 id="s2">2. 空気抵抗</h2>
+<p>空気抵抗は速度の 2 乗に比例し、それに打ち勝つために必要なパワー（仕事率）は<b>速度の 3 乗</b>に比例します。100 km/h から 120 km/h に上げると、空気抵抗のパワーは 1.2³ ≈ 1.73 倍になります。</p>
+<div class="eq">F<sub>空気</sub> = ½ · ρ · C<sub>d</sub> · A · v<sup>2</sup> 　，　P<sub>空気</sub> = F<sub>空気</sub> · v = ½ · ρ · C<sub>d</sub> · A · v<sup>3</sup> <span class="c">C<sub>d</sub>·A（「CdA」）が空気抵抗の大きさを決める。Cd が小さくても車が大きければ抵抗は大きい</span></div>
+<div class="calc">
+<div><label>C<sub>d</sub>（空気抵抗係数）</label><input id="dCd" type="number" step="0.01" value="0.28"></div>
+<div><label>前面投影面積 A [m²]</label><input id="dA" type="number" step="0.05" value="2.2"></div>
+<div><label>車両重量 [kg]</label><input id="dM" type="number" value="1600"></div>
+<div><label>転がり抵抗係数 μ<sub>r</sub></label><input id="dCr" type="number" step="0.001" value="0.009"></div>
+<div><label>速度 [km/h]</label><input id="dV" type="number" value="100"></div>
+</div>
+<div class="kpi" id="dKpi"></div>
+<div class="chart"><h4>速度と走行抵抗 [N]</h4><canvas id="cD" height="280"></canvas><div class="tip"></div>
+<div class="legend"><span><i style="border-top:2.5px solid var(--acc3)"></i>転がり抵抗</span><span><i style="border-top:2.5px solid var(--acc)"></i>空気抵抗</span><span><i style="border-top:2.5px solid var(--fg)"></i>合計</span><span><i style="border-top:2px dashed var(--acc2)"></i>空気抵抗のパワー [kW]（右の目盛り）</span></div></div>
+
+<!-- ================= 3 ================= -->
+<h2 id="s3">3. 車の形と Cd 値</h2>
+<p>空気抵抗は、大きく 2 つに分かれます。</p>
+<ul>
+<li><b>圧力抵抗</b>（形状抵抗）：車の前は空気がぶつかって圧力が高く、後ろは空気が車体から<b>はがれて（剥離して）</b>渦を巻き、圧力が低くなります。前から押され、後ろから吸われる力の差です。乗用車の空気抵抗の大部分（8 割以上）はこれです。</li>
+<li><b>摩擦抵抗</b>：空気が車体の表面をこする力。表面積に比例し、乗用車では小さめです。</li>
+</ul>
+<figure>
+<svg viewBox="0 0 860 250" width="860">
+<defs><marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" style="fill:var(--acc)"/></marker></defs>
+<path d="M120,190 L120,150 Q125,130 170,125 L300,115 Q340,70 400,62 L520,62 Q580,70 640,115 L690,125 Q705,135 705,160 L705,190 Z" class="f1"/>
+<circle cx="220" cy="190" r="26" class="f4"/><circle cx="600" cy="190" r="26" class="f4"/>
+<path d="M20,150 H95 Q110,140 115,120" style="stroke:var(--acc);stroke-width:2;fill:none" marker-end="url(#ar)"/>
+<path d="M20,110 H180 Q300,90 330,60 Q400,40 520,42 Q600,50 650,90" style="stroke:var(--acc);stroke-width:2;fill:none" marker-end="url(#ar)"/>
+<path d="M20,70 H300 Q420,20 560,25 Q680,35 780,70" style="stroke:var(--acc);stroke-width:2;fill:none" marker-end="url(#ar)"/>
+<path d="M20,205 H120 L705,212 H800" style="stroke:var(--acc);stroke-width:2;fill:none;stroke-dasharray:6 4" marker-end="url(#ar)"/>
+<path d="M720,120 q25,-15 40,5 q10,25 -20,30 q-25,-5 -10,-25" style="stroke:var(--acc2);stroke-width:2;fill:none"/><path d="M735,165 q30,-10 40,10 q0,20 -25,18 q-20,-8 -5,-22" style="stroke:var(--acc2);stroke-width:2;fill:none"/><path d="M790,140 q20,-10 30,8 q-2,18 -20,14" style="stroke:var(--acc2);stroke-width:2;fill:none"/>
+<text x="95" y="235" font-size="13" style="fill:var(--acc2)">前：圧力が高い（よどみ点）</text><text x="360" y="30" font-size="13" style="fill:var(--acc)">屋根の上：流れが速く圧力が低い</text><text x="650" y="235" font-size="13" style="fill:var(--acc2)">後ろ：剥離して渦（後流）</text>
+</svg>
+<figcaption>図1　車の周りの空気の流れ（横から見た図）</figcaption>
+</figure>
+<div class="tbl"><table>
+<tr><th>車の種類</th><th>C<sub>d</sub> の目安</th><th>A の目安 [m²]</th><th>C<sub>d</sub>·A [m²]</th></tr>
+<tr><td>空力を突き詰めた EV セダン</td><td>0.20〜0.23</td><td>2.2</td><td>0.45〜0.5</td></tr>
+<tr><td>一般的なセダン・ハッチバック</td><td>0.26〜0.32</td><td>2.1〜2.3</td><td>0.55〜0.7</td></tr>
+<tr><td>SUV</td><td>0.30〜0.40</td><td>2.5〜2.9</td><td>0.8〜1.1</td></tr>
+<tr><td>ミニバン・箱型</td><td>0.32〜0.42</td><td>2.7〜3.1</td><td>0.9〜1.3</td></tr>
+<tr><td>大型トラック</td><td>0.5〜0.8</td><td>8〜10</td><td>5〜7</td></tr>
+</table></div>
+<h3>Cd を下げる工夫</h3>
+<ul>
+<li><b>前</b>：角を丸め、空気をなめらかに左右・上下に分ける。グリルの開口は冷却に必要な分だけにし、不要なときはシャッターで閉じる。</li>
+<li><b>屋根と後ろ</b>：屋根の後ろを少しずつ下げ（テーパー）、車体の後ろの角で空気を<b>きれいにはがす</b>（カムテール：後ろをすぱっと切り落とした形）。剥離の場所が決まると、後流（後ろの渦の領域）が小さく安定する。</li>
+<li><b>床下</b>：凸凹を<b>アンダーカバー</b>で覆って平らにし、後ろを少し跳ね上げる（<b>ディフューザー</b>）。</li>
+<li><b>タイヤとホイール</b>：回転するタイヤはそれだけで抵抗の 2〜3 割を占める。平らなホイール、タイヤの前の小さな板（ホイールデフレクター）、横の空気を整える<b>エアカーテン</b>。</li>
+<li><b>細部</b>：ドアミラーをカメラに、ドアハンドルを埋め込み式に。小さな部品でも合わせると 0.01〜0.02 下がる（1 割近い）。</li>
+</ul>
+
+<!-- ================= 4 ================= -->
+<h2 id="s4">4. 揚力とダウンフォース</h2>
+<p>車の上面は流れが速く圧力が低いので、ふつうの乗用車には<b>車を持ち上げる力（揚力）</b>が働きます。高速で前輪が軽くなるとハンドルが頼りなくなり、後輪が軽くなると不安定になります。逆に、ウィングや床下の工夫で車を<b>押し付ける力</b>を作るのが<b>ダウンフォース</b>です。</p>
+<div class="eq">L = ½ · ρ · C<sub>L</sub> · A · v<sup>2</sup> 　，　最大の横加速度 ≈ μ · (m·g + D) / m <span class="c">C<sub>L</sub>：揚力係数（マイナスならダウンフォース）、D：ダウンフォース。ダウンフォースはタイヤの荷重を増やすが、車の重さは増えない</span></div>
+<div class="tbl"><table>
+<tr><th>部品</th><th>仕組み</th></tr>
+<tr><td><b>リアウィング</b></td><td>飛行機の翼を逆さにしたもの。空気を上へ曲げ、反作用で下向きの力を得る。角度を大きくするほど力は増えるが、空気抵抗も増える</td></tr>
+<tr><td><b>フロントスポイラー・スプリッター</b></td><td>前の床下へ入る空気を減らし、前輪のダウンフォースを作る</td></tr>
+<tr><td><b>ディフューザー</b>・グランドエフェクト</td><td>床下の後ろを跳ね上げて、床下の流れを速くし圧力を下げる（ベルヌーイの定理：速い流れは圧力が低い）。抵抗が小さく効率がよい</td></tr>
+<tr><td>リアスポイラー（乗用車）</td><td>トランクの端の小さな突起で剥離の場所を決め、後ろの揚力を減らす。Cd も少し下がることが多い</td></tr>
+</table></div>
+<div class="calc">
+<div><label>ダウンフォースの係数 −C<sub>L</sub>·A [m²]</label><input id="lCl" type="number" step="0.1" value="1.0"></div>
+<div><label>増える空気抵抗 ΔC<sub>d</sub>·A [m²]（L/D の目安）</label><input id="lCd" type="number" step="0.05" value="0.25"></div>
+<div><label>車両重量 [kg]</label><input id="lM" type="number" value="1400"></div>
+<div><label>タイヤの摩擦係数 μ</label><input id="lMu" type="number" step="0.05" value="1.1"></div>
+<div><label>速度（表示用）[km/h]</label><input id="lV" type="number" value="150"></div>
+</div>
+<div class="kpi" id="lKpi"></div>
+<div class="chart"><h4>速度と、曲がれる最大の横加速度 [G]</h4><canvas id="cL" height="260"></canvas><div class="tip"></div>
+<div class="legend"><span><i style="border-top:2.5px solid var(--acc)"></i>ダウンフォースあり</span><span><i style="border-top:2.5px dashed var(--fg)"></i>なし</span><span><i style="border-top:2px solid var(--acc2)"></i>ダウンフォース [N]（右の目盛り）</span></div></div>
+<p class="note">F1 などのレーシングカーは −C<sub>L</sub>·A が 3〜5 m² 以上あり、200 km/h を超えると車の重さより大きなダウンフォースが出ます（理屈の上では天井を走れる）。タイヤの μ は荷重が増えると少し下がる（荷重感度）が、ここでは一定とした。</p>
+
+<!-- ================= 5 ================= -->
+<h2 id="s5">5. 横風・冷却と空力の開発</h2>
+<ul>
+<li><b>横風</b>：横からの風を受けると、横向きの力と、車の向きを変える力（ヨーモーメント）が働きます。風を受ける力の中心（<b>空力中心</b>）が重心より前にあると、風下へ向きを変えられやすくなります。背の高い SUV・ミニバン・トラックほど影響が大きく、横風を検知してステアリングやブレーキで補正する<b>横風安定制御</b>もあります。</li>
+<li><b>冷却</b>：ラジエーターやコンデンサーへ空気を通すと、空気抵抗が増えます（冷却抵抗。Cd の 5〜10%）。冷やす必要がないときはグリルシャッターで閉じます（熱マネジメント学習ノート 4 章）。</li>
+<li><b>開発の道具</b>：<b>風洞</b>（大きな送風機で車に風を当て、力を測る設備。床をベルトで動かして、走っている状態を再現する）、<b>CFD</b>（数値流体力学：コンピューターで空気の流れを計算する）、実車の惰行試験（ギアを抜いて減速の仕方から走行抵抗を求める）を組み合わせます。</li>
+</ul>
+<div class="eq">Re = ρ · v · L / μ<sub>air</sub> ≈ 10<sup>7</sup> <span class="c">レイノルズ数：流れの性質を決める数（L：車の長さ、μ<sub>air</sub>：空気の粘度 1.8×10⁻⁵ Pa·s）。縮小模型で試すときは、なるべく実車と同じ Re にそろえる</span></div>
+
+<!-- ================= 6 ================= -->
+<h2 id="s6">6. 音の基礎（dB と周波数）</h2>
+<p>音は空気の圧力の細かい揺れです。人が聞ける圧力の幅はとても広い（約 100 万倍）ので、対数で表す<b>デシベル（dB）</b>を使います。10 dB 上がると音のエネルギーは 10 倍、感じる大きさは約 2 倍です。人の耳は周波数によって感じ方が違う（低い音と高すぎる音は聞こえにくい）ので、それに合わせて補正した <b>dB(A)</b>（A 特性）がよく使われます。</p>
+<div class="eq">L<sub>p</sub> = 20 · log<sub>10</sub>(p / p<sub>0</sub>) [dB] 　，　L<sub>合計</sub> = 10 · log<sub>10</sub>(10<sup>L<sub>1</sub>/10</sup> + 10<sup>L<sub>2</sub>/10</sup> + …) <span class="c">p<sub>0</sub> = 20 μPa（聞こえる最小の音）。同じ大きさの音が 2 つ重なると +3 dB。10 dB 以上小さい音は、合計にほとんど効かない</span></div>
+<div class="calc">
+<div><label>音源 1 [dB]（例：ロードノイズ）</label><input id="nA" type="number" value="64"></div>
+<div><label>音源 2 [dB]（例：風切り音）</label><input id="nB" type="number" value="62"></div>
+<div><label>音源 3 [dB]（例：パワートレイン）</label><input id="nC" type="number" value="50"></div>
+</div>
+<div class="kpi" id="nKpi"></div>
+<div class="tbl"><table>
+<tr><th>現象</th><th>周波数の目安</th><th>感じ方</th><th>主な原因</th></tr>
+<tr><td>シェイク・ぶるぶる</td><td>10〜30 Hz</td><td>体・ハンドル・シートの揺れ</td><td>タイヤのアンバランス、エンジンのアイドル振動、車体の曲げ</td></tr>
+<tr><td><b>こもり音</b></td><td>30〜200 Hz</td><td>耳を押されるような低い音</td><td>エンジンの回転の 2 次、排気、車内の空気の共鳴</td></tr>
+<tr><td><b>ロードノイズ</b></td><td>50〜500 Hz</td><td>ゴー、ザー</td><td>路面の凸凹 → タイヤ → サスペンション → 車体。タイヤの空洞共鳴（約 200〜250 Hz）</td></tr>
+<tr><td>パターンノイズ</td><td>500〜1,500 Hz</td><td>ヒューン</td><td>タイヤの溝が路面をたたく</td></tr>
+<tr><td><b>風切り音</b></td><td>500 Hz〜数 kHz</td><td>ヒュー、ゴォー</td><td>ミラー・ピラー・ドアのすき間の渦、シールのすき間</td></tr>
+<tr><td>モーター・ギアの音</td><td>500 Hz〜10 kHz</td><td>キーン、ウィーン（純音で耳につく）</td><td>モーターの電磁力の脈動、インバーターのスイッチング、ギアの噛み合い</td></tr>
+</table></div>
+<p>おおよそ 500 Hz より低い音は、振動として車体を伝わって車内で音になる<b>固体伝搬音</b>が主で、高い音はすき間や窓を通ってくる<b>空気伝搬音</b>が主です。対策の方法が違います（9 章）。</p>
+
+<!-- ================= 7 ================= -->
+<h2 id="s7">7. 振動の基礎と共振</h2>
+<p>振動の基本は、<b>質量・ばね・ダンパー</b>の 1 自由度の模型です。ばねで支えた物には、そのばねの硬さと質量で決まる<b>固有振動数</b>があり、外から加わる揺れの周波数が固有振動数に近いと、揺れがとても大きくなります（<b>共振</b>）。</p>
+<div class="eq">f<sub>n</sub> = (1 / 2π) · √(k / m) 　，　ζ = c / (2√(k·m)) <span class="c">k：ばね定数 [N/m]、m：質量 [kg]、c：減衰係数、ζ：減衰比（ゴムで 0.05〜0.1）</span></div>
+<p>エンジンをマウント（ゴムのばね）で支えたとき、エンジンの揺れの力のうち、どれだけが車体に伝わるかを表すのが<b>振動伝達率</b> T です。</p>
+<div class="eq">T = √{ [1 + (2ζr)<sup>2</sup>] / [(1 − r<sup>2</sup>)<sup>2</sup> + (2ζr)<sup>2</sup>] } 　，　r = f / f<sub>n</sub> <span class="c">r &gt; √2（約 1.41）で T &lt; 1 になり、振動を遮断できる（防振）。そのため、マウントは揺れの周波数より十分に柔らかくする</span></div>
+<div class="calc">
+<div><label>エンジンの質量 m [kg]</label><input id="vM" type="number" value="150"></div>
+<div><label>マウント全体のばね定数 k [kN/m]</label><input id="vK" type="number" value="500"></div>
+<div><label>減衰比 ζ</label><input id="vZ" type="number" step="0.01" value="0.08"></div>
+<div><label>アイドル回転数 [rpm]（4 気筒の 2 次）</label><input id="vR" type="number" value="750"></div>
+</div>
+<div class="kpi" id="vKpi"></div>
+<div class="chart"><h4>周波数と振動伝達率 T（対数目盛り）</h4><canvas id="cV" height="280"></canvas><div class="tip"></div>
+<div class="legend"><span><i style="border-top:2.5px solid var(--acc)"></i>今の ζ</span><span><i style="border-top:2px dashed var(--acc2)"></i>ζ = 0.3（減衰が大きい）</span><span><b class="sw" style="background:var(--acc3)"></b>アイドルの振動数</span></div></div>
+<p>減衰を大きくすると共振の山は低くなりますが、防振できる高い周波数では逆に伝わりやすくなります。そこで、<b>液封マウント</b>（ゴムの中に液体を封じ、細い通路を液が行き来するとき、特定の周波数だけ大きく減衰させる）や、アクチュエーターで逆向きの力を出す<b>アクティブマウント</b>が使われます。</p>
+
+<!-- ================= 8 ================= -->
+<h2 id="s8">8. 振動・騒音の発生源と次数</h2>
+<p>回転する物が出す振動は、<b>回転数に比例した周波数</b>を持ちます。回転 1 回あたり何回揺れるかを<b>次数</b>（オーダー）と呼びます。</p>
+<div class="eq">f [Hz] = 次数 × 回転数 [rpm] / 60 <span class="c">例：4 気筒エンジンは 2 回転で 4 回燃焼する → 1 回転で 2 回 → 2 次。3,000 rpm なら 100 Hz</span></div>
+<div class="tbl"><table>
+<tr><th>発生源</th><th>次数</th><th>説明</th></tr>
+<tr><td>4 気筒エンジン</td><td>2 次</td><td>燃焼の回数と、ピストンの上下の動きの「2 次の慣性力」が打ち消せずに残る。大きなエンジンはバランサーシャフトで打ち消す</td></tr>
+<tr><td>6 気筒エンジン</td><td>3 次</td><td>直列 6 気筒は慣性力がほぼ打ち消し合い、なめらか</td></tr>
+<tr><td>3 気筒エンジン</td><td>1.5 次</td><td>軽く効率がよいが、車体を揺らす力（偶力）が残りやすい</td></tr>
+<tr><td>タイヤ</td><td>1 次（車輪の回転）</td><td>重さのむら（アンバランス）。100 km/h で約 14 Hz（ハンドルのぶるぶる）</td></tr>
+<tr><td>ギア</td><td>歯数</td><td>噛み合いのたびに力が変わる。歯数 30 の歯車が 6,000 rpm なら 3,000 Hz（ギアノイズ）</td></tr>
+<tr><td>モーター</td><td>極数・スロット数に関係する次数（24、48 次など）</td><td>電磁力の脈動。高い純音で耳につく。インバーターのスイッチング周波数（数〜十数 kHz）の音も出る</td></tr>
+</table></div>
+<p>回転数を上げていくとき、ある次数の周波数が車体や部品の固有振動数を通ると、その回転数で音や振動が急に大きくなります。下の図（<b>キャンベル線図</b>）は、回転数と各次数の周波数の関係で、色の帯が共振しやすい周波数です。</p>
+<div class="calc">
+<div><label>エンジンの気筒数</label><select id="kC"><option value="3">3 気筒（1.5 次）</option><option value="4" selected>4 気筒（2 次）</option><option value="6">6 気筒（3 次）</option></select></div>
+<div><label>車体の共振（こもり音）[Hz]</label><input id="kB" type="number" value="45"></div>
+<div><label>車内の空気の共鳴 [Hz]</label><input id="kA" type="number" value="110"></div>
+<div><label>回転数（表示用）[rpm]</label><input id="kR" type="number" value="1350"></div>
+</div>
+<div class="kpi" id="kKpi"></div>
+<div class="chart"><h4>キャンベル線図：回転数と振動の周波数 [Hz]</h4><canvas id="cK" height="280"></canvas><div class="tip"></div>
+<div class="legend"><span><i style="border-top:2.5px solid var(--acc2)"></i>燃焼の次数</span><span><i style="border-top:2px dashed var(--muted)"></i>1 次・その 2 倍の次数</span><span><b class="sw" style="background:var(--acc);opacity:.4"></b>共振しやすい周波数</span></div></div>
+<p class="note">タイヤの空洞共鳴：タイヤの中の空気がドーナツ状の管として共鳴する。周波数 ≈ 音速 / (π × タイヤの内側の平均直径) ≈ 343 / (π × 0.5) ≈ 220 Hz。タイヤの中に吸音スポンジを入れる対策がある。</p>
+
+<!-- ================= 9 ================= -->
+<h2 id="s9">9. 騒音・振動の対策</h2>
+<p>対策は「<b>出さない（発生源）</b>」「<b>伝えない（伝達経路）</b>」「<b>響かせない・打ち消す（受け側）</b>」の 3 段階で考えます。</p>
+<div class="tbl"><table>
+<tr><th>段階</th><th>対策の例</th></tr>
+<tr><td>発生源</td><td>バランサーシャフト、回転の部品のバランス取り、ギアの歯の形の工夫、モーターの磁石の配置・電流の波形の工夫、静かなタイヤ</td></tr>
+<tr><td>伝達経路（固体）</td><td>エンジンマウント・サスペンションのブッシュ（ゴム）で防振、車体の剛性を上げて共振を高い周波数へ逃がす、<b>制振材</b>（パネルに貼って揺れを熱に変える）</td></tr>
+<tr><td>伝達経路（空気）</td><td><b>遮音</b>（重い材料で音を跳ね返す：ダッシュの遮音材、遮音ガラス）、<b>吸音</b>（すき間の多い材料で音を熱に変える：天井・フロアの吸音材）、ドアのシールですき間をなくす</td></tr>
+<tr><td>受け側</td><td><b>アクティブノイズキャンセル（ANC）</b>：マイクで聞いた音と逆の波形の音をスピーカーから出して打ち消す。低い周波数（こもり音・ロードノイズ）に効く</td></tr>
+</table></div>
+<p>遮音の基本は<b>質量則</b>です。壁（パネル）が重いほど、周波数が高いほど、音はよく遮られます。</p>
+<div class="eq">TL ≈ 20 · log<sub>10</sub>(m · f) − 47 [dB] <span class="c">TL：透過損失（壁で何 dB 減るか）、m：面密度 [kg/m²]（鋼板 0.7 mm で約 5.5 kg/m²）、f：周波数 [Hz]。重さを 2 倍にしても 6 dB しか増えない</span></div>
+<div class="calc">
+<div><label>パネル 1 の面密度 [kg/m²]</label><input id="mA" type="number" step="0.5" value="5.5"></div>
+<div><label>パネル 2 の面密度 [kg/m²]</label><input id="mB" type="number" step="0.5" value="11"></div>
+</div>
+<div class="chart"><h4>周波数と透過損失 TL [dB]</h4><canvas id="cM" height="240"></canvas><div class="tip"></div>
+<div class="legend"><span><i style="border-top:2.5px solid var(--acc)"></i>パネル 1</span><span><i style="border-top:2.5px solid var(--acc2)"></i>パネル 2</span></div></div>
+<p>重くすると燃費・電費が悪くなるので、実際は「軽い遮音材＋吸音材＋すき間をなくす」の組み合わせで考えます。なお EV は低速で静かすぎて歩行者が気づかないため、20 km/h 以下などで音を出す<b>車両接近通報装置（AVAS）</b>の装着が義務づけられています。</p>
+
+<!-- ================= 10 ================= -->
+<h2 id="s10">10. 計算ツール：速度と電費・車内の騒音</h2>
+<p>EV が一定の速さで走るときの電費と航続距離、車内の騒音（dB(A)）を、速度ごとに計算します。騒音は、ロードノイズ（速度の約 2.5 乗の音のエネルギー）、風切り音（速度の約 6 乗）、パワートレインの音を足し合わせた簡単なモデルです。</p>
+<div class="calc">
+<div><label>車の形</label><select id="sS"><option value="0.22,2.2">空力 EV セダン（Cd 0.22）</option><option value="0.28,2.2" selected>一般的なセダン（Cd 0.28）</option><option value="0.36,2.65">SUV（Cd 0.36）</option><option value="0.40,2.9">ミニバン（Cd 0.40）</option></select></div>
+<div><label>車両重量 [kg]</label><input id="sM" type="number" value="1900"></div>
+<div><label>向かい風 [m/s]（追い風はマイナス）</label><input id="sW" type="number" value="0"></div>
+<div><label>電池の容量 [kWh]</label><input id="sC" type="number" value="70"></div>
+<div><label>遮音対策</label><select id="sN"><option value="0">標準</option><option value="1">遮音ガラス・吸音タイヤ（風 −3 dB、路面 −2 dB）</option></select></div>
+<div><label>速度（表示用）[km/h]</label><input id="sV" type="number" value="120"></div>
+</div>
+<div class="kpi" id="sKpi"></div>
+<div class="chart"><h4>速度と電費 [Wh/km]・航続距離 [km]</h4><canvas id="cS" height="280"></canvas><div class="tip"></div>
+<div class="legend"><span><i style="border-top:2.5px solid var(--acc3)"></i>転がり抵抗の分</span><span><i style="border-top:2.5px solid var(--acc)"></i>空気抵抗の分</span><span><i style="border-top:2.5px solid var(--fg)"></i>電費（合計）</span><span><i style="border-top:2px dashed var(--acc2)"></i>航続距離（右の目盛り）</span></div></div>
+<div class="chart"><h4>速度と車内の騒音 [dB(A)]</h4><canvas id="cN" height="260"></canvas><div class="tip"></div>
+<div class="legend"><span><i style="border-top:2px solid var(--acc3)"></i>ロードノイズ</span><span><i style="border-top:2px solid var(--acc)"></i>風切り音</span><span><i style="border-top:2px solid var(--acc4)"></i>パワートレイン（モーター）</span><span><i style="border-top:2.5px solid var(--fg)"></i>合計</span></div></div>
+<p class="note">モデルの仮定：転がり抵抗係数 0.009、駆動系の効率 0.88、補機 0.3 kW、空気密度 1.2 kg/m³。向かい風は空気抵抗だけに効く（対地速度で走行距離を数える）。騒音：ロードノイズ = 58 + 25·log<sub>10</sub>(v/60)、風切り音 = 62 + 60·log<sub>10</sub>(v<sub>風に対する</sub>/100) + 10·log<sub>10</sub>(A/2.2)、モーター = 38 + 20·log<sub>10</sub>(v/60) [dB(A)]。実際の値は車種・路面で大きく異なる。</p>
+</div>
+
+<script>
+const $=id=>document.getElementById(id);
+const dark=matchMedia('(prefers-color-scheme: dark)');
+const css=n=>getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+const G=9.81;
+function prep(cv){const dpr=window.devicePixelRatio||1,w=cv.clientWidth,h=+cv.getAttribute('height');cv.width=w*dpr;cv.height=h*dpr;cv.style.height=h+'px';const c=cv.getContext('2d');c.setTransform(dpr,0,0,dpr,0,0);c.clearRect(0,0,w,h);c.font='12px "Yu Gothic UI",sans-serif';return {c,w,h};}
+const ticks=(lo,hi,n)=>{const st=Math.pow(10,Math.floor(Math.log10((hi-lo)/n)));const s=[1,2,2.5,5,10].map(m=>m*st).find(s=>(hi-lo)/s<=n)||st*10;const a=[];for(let x=Math.ceil(lo/s)*s;x<=hi+1e-9;x+=s)a.push(+x.toFixed(6));return a;};
+function frame(c,box,xr,yr,xl,yl,noGrid){
+  const {l,t,r,b}=box,X=x=>l+(x-xr[0])/(xr[1]-xr[0])*(r-l),Y=y=>b-(y-yr[0])/(yr[1]-yr[0])*(b-t);
+  c.strokeStyle=css('--grid');c.lineWidth=1;c.fillStyle=css('--muted');c.textAlign='right';c.textBaseline='middle';
+  ticks(yr[0],yr[1],5).forEach(y=>{if(!noGrid){c.beginPath();c.moveTo(l,Y(y));c.lineTo(r,Y(y));c.stroke();}c.fillText(y,l-5,Y(y));});
+  c.textAlign='center';c.textBaseline='top';ticks(xr[0],xr[1],7).forEach(x=>c.fillText(x,X(x),b+5));
+  c.strokeStyle=css('--muted');c.beginPath();c.moveTo(l,b);c.lineTo(r,b);c.stroke();
+  c.fillText(xl,(l+r)/2,b+20);c.save();c.translate(12,(t+b)/2);c.rotate(-Math.PI/2);c.fillText(yl,0,-6);c.restore();
+  return {X,Y};
+}
+function tip(cv,html,x,y){const t=cv.parentNode.querySelector('.tip');if(!html){t.style.display='none';return;}t.innerHTML=html;t.style.display='block';const pw=cv.parentNode.clientWidth;t.style.left=Math.max(4,Math.min(x+14,pw-t.offsetWidth-4))+'px';t.style.top=(y+10)+'px';}
+function line(c,pts,X,Y,col,w,dash){c.strokeStyle=col;c.lineWidth=w;c.lineJoin='round';c.setLineDash(dash||[]);c.beginPath();pts.forEach(([x,y],k)=>k?c.lineTo(X(x),Y(y)):c.moveTo(X(x),Y(y)));c.stroke();c.setLineDash([]);}
+function dot(c,x,y,col){c.fillStyle=col;c.strokeStyle=css('--bg');c.lineWidth=2;c.beginPath();c.arc(x,y,5,0,7);c.fill();c.stroke();}
+const num=id=>parseFloat($(id).value);
+function hover(cv,box,pick,draw){const c=cv.getContext('2d'),snap=c.getImageData(0,0,cv.width,cv.height);
+  cv.onmousemove=e=>{const rc=cv.getBoundingClientRect(),mx=e.clientX-rc.left,my=e.clientY-rc.top;if(mx<box.l||mx>box.r){c.putImageData(snap,0,0);tip(cv);return;}
+    c.putImageData(snap,0,0);const h=draw(c,pick(mx,my),mx,my);tip(cv,h,mx,my);};
+  cv.onmouseleave=()=>{c.putImageData(snap,0,0);tip(cv);};}
+const rpm=w=>w*60/(2*Math.PI);
+const RHO=1.2;
+// ================= 2章：空気抵抗 =================
+function dragRun(){
+  const Cd=num('dCd'),A=num('dA'),m=num('dM'),cr=num('dCr'),V=num('dV');if(!(Cd>0&&A>0&&m>0))return;
+  const Fa=v=>0.5*RHO*Cd*A*(v/3.6)**2,Fr=cr*m*G,vx=Math.sqrt(Fr/(0.5*RHO*Cd*A))*3.6;
+  $('dKpi').innerHTML=`<div><small>${V} km/h の空気抵抗</small><b>${Fa(V).toFixed(0)} N</b><small>パワー ${(Fa(V)*V/3.6/1000).toFixed(1)} kW</small></div><div><small>転がり抵抗</small><b>${Fr.toFixed(0)} N</b><small>パワー ${(Fr*V/3.6/1000).toFixed(1)} kW</small></div><div><small>空気抵抗の割合</small><b>${(Fa(V)/(Fa(V)+Fr)*100).toFixed(0)}%</b></div><div><small>空気抵抗が転がり抵抗を超える速度</small><b>${vx.toFixed(0)} km/h</b><small>C<sub>d</sub>·A = ${(Cd*A).toFixed(2)} m²</small></div>`;
+  const vs=[];for(let v=0;v<=200;v+=2)vs.push(v);const ym=Math.ceil((Fa(200)+Fr)/200)*200,pm=Math.ceil(Fa(200)*200/3.6/1000/10)*10;
+  const cv=$('cD'),{c,w,h}=prep(cv),box={l:52,t:12,r:w-48,b:h-42},{X,Y}=frame(c,box,[0,200],[0,ym],'速度 [km/h]','抵抗 [N]'),Y2=p=>box.b-p/pm*(box.b-box.t);
+  c.fillStyle=css('--muted');c.textAlign='left';c.textBaseline='middle';ticks(0,pm,5).forEach(p=>c.fillText(p+' kW',box.r+3,Y2(p)));
+  line(c,vs.map(v=>[v,Fr]),X,Y,css('--acc3'),2.5);line(c,vs.map(v=>[v,Fa(v)]),X,Y,css('--acc'),2.5);line(c,vs.map(v=>[v,Fa(v)+Fr]),X,Y,css('--fg'),2.5);
+  c.strokeStyle=css('--acc2');c.lineWidth=2;c.setLineDash([6,4]);c.beginPath();vs.forEach((v,i)=>{const p=Fa(v)*v/3.6/1000;i?c.lineTo(X(v),Y2(p)):c.moveTo(X(v),Y2(p))});c.stroke();c.setLineDash([]);
+  hover(cv,box,mx=>Math.max(0,Math.min(200,(mx-box.l)/(box.r-box.l)*200)),(c,v)=>{dot(c,X(v),Y(Fa(v)+Fr),css('--fg'));return `<b>${v.toFixed(0)} km/h</b><br>転がり ${Fr.toFixed(0)} N<br>空気 ${Fa(v).toFixed(0)} N<br>合計 ${(Fa(v)+Fr).toFixed(0)} N（${((Fa(v)+Fr)*v/3.6/1000).toFixed(1)} kW）`;});
+}
+// ================= 4章：ダウンフォース =================
+function liftRun(){
+  const cl=num('lCl'),dcd=num('lCd'),m=num('lM'),mu=num('lMu'),V=num('lV');if(!(m>0&&mu>0))return;
+  const D=v=>0.5*RHO*cl*(v/3.6)**2,g=v=>mu*(m*G+D(v))/(m*G);
+  $('lKpi').innerHTML=`<div><small>${V} km/h のダウンフォース</small><b>${D(V).toFixed(0)} N</b><small>車の重さの ${(D(V)/(m*G)*100).toFixed(0)}%（${(D(V)/G).toFixed(0)} kg 分）</small></div><div><small>最大の横加速度</small><b>${g(V).toFixed(2)} G</b><small>なしなら ${mu.toFixed(2)} G</small></div><div><small>増える空気抵抗</small><b>${(0.5*RHO*dcd*(V/3.6)**2).toFixed(0)} N</b><small>L/D = ${(cl/Math.max(dcd,1e-6)).toFixed(1)}、パワー ${(0.5*RHO*dcd*(V/3.6)**3/1000).toFixed(1)} kW</small></div><div><small>重さと同じダウンフォースになる速度</small><b>${cl>0?(Math.sqrt(m*G/(0.5*RHO*cl))*3.6).toFixed(0)+' km/h':'—'}</b></div>`;
+  const vs=[];for(let v=0;v<=300;v+=3)vs.push(v);const ym=Math.ceil(g(300)*2)/2,dm=Math.max(1000,Math.ceil(D(300)/1000)*1000);
+  const cv=$('cL'),{c,w,h}=prep(cv),box={l:46,t:12,r:w-56,b:h-42},{X,Y}=frame(c,box,[0,300],[0,Math.max(ym,mu+0.5)],'速度 [km/h]','横加速度 [G]'),Y2=d=>box.b-d/dm*(box.b-box.t);
+  c.fillStyle=css('--muted');c.textAlign='left';c.textBaseline='middle';ticks(0,dm,5).forEach(d=>c.fillText(d+' N',box.r+3,Y2(d)));
+  line(c,vs.map(v=>[v,mu]),X,Y,css('--fg'),2,[6,4]);line(c,vs.map(v=>[v,g(v)]),X,Y,css('--acc'),2.5);
+  c.strokeStyle=css('--acc2');c.lineWidth=2;c.beginPath();vs.forEach((v,i)=>i?c.lineTo(X(v),Y2(D(v))):c.moveTo(X(v),Y2(D(v))));c.stroke();
+  hover(cv,box,mx=>Math.max(0,Math.min(300,(mx-box.l)/(box.r-box.l)*300)),(c,v)=>{dot(c,X(v),Y(g(v)),css('--acc'));return `<b>${v.toFixed(0)} km/h</b><br>ダウンフォース ${D(v).toFixed(0)} N<br>最大横 G ${g(v).toFixed(2)}`;});
+}
+// ================= 6章：dB の足し算 =================
+function dbRun(){
+  const L=['nA','nB','nC'].map(num);if(L.some(isNaN))return;const t=10*Math.log10(L.reduce((s,x)=>s+10**(x/10),0));
+  const mx=Math.max(...L);
+  $('nKpi').innerHTML=`<div><small>合計</small><b>${t.toFixed(1)} dB</b><small>一番大きい音より +${(t-mx).toFixed(1)} dB</small></div>${L.map((x,i)=>{const o=10*Math.log10(L.reduce((s,y,j)=>j===i?s:s+10**(y/10),0));return `<div><small>音源 ${i+1} をなくすと</small><b>${o.toFixed(1)} dB</b><small>${(o-t).toFixed(1)} dB</small></div>`}).join('')}`;
+}
+// ================= 7章：振動伝達率 =================
+const TR=(r,z)=>Math.sqrt((1+(2*z*r)**2)/((1-r*r)**2+(2*z*r)**2));
+function vibRun(){
+  const m=num('vM'),k=num('vK')*1000,z=num('vZ'),rpm=num('vR');if(!(m>0&&k>0))return;
+  const fn=Math.sqrt(k/m)/(2*Math.PI),f=2*rpm/60,r=f/fn,kNeed=m*(2*Math.PI*f/3)**2/1000;
+  $('vKpi').innerHTML=`<div><small>固有振動数 f<sub>n</sub></small><b>${fn.toFixed(1)} Hz</b></div><div><small>アイドルの振動数（2 次）</small><b>${f.toFixed(1)} Hz</b><small>r = ${r.toFixed(2)}</small></div><div><small>振動伝達率 T</small><b class="${TR(r,z)>1?'warn':''}">${TR(r,z).toFixed(2)}</b><small>${TR(r,z)>1?'増幅（共振に近い）':'遮断 '+(-20*Math.log10(TR(r,z))).toFixed(1)+' dB'}</small></div><div><small>r = 3 にするばね定数</small><b>${kNeed.toFixed(0)} kN/m</b></div>`;
+  const fx=Math.max(80,f*2),cv=$('cV'),{c,w,h}=prep(cv),box={l:46,t:12,r:w-12,b:h-42},Lo=-2,Hi=1.3,{X}=frame(c,box,[0,fx],[0,1],'周波数 [Hz]','',true),Y=t=>box.b-(Math.log10(Math.max(1e-2,t))-Lo)/(Hi-Lo)*(box.b-box.t);c.clearRect(0,box.t-8,box.l-1,box.b-box.t+14);
+  c.fillStyle=css('--muted');c.textAlign='right';c.textBaseline='middle';c.strokeStyle=css('--grid');[0.01,0.1,1,10].forEach(t=>{c.beginPath();c.moveTo(box.l,Y(t));c.lineTo(box.r,Y(t));c.stroke();c.fillText(t,box.l-5,Y(t))});
+  c.fillStyle=css('--acc3');c.globalAlpha=0.25;c.fillRect(X(f)-3,box.t,6,box.b-box.t);c.globalAlpha=1;
+  c.strokeStyle=css('--muted');c.setLineDash([3,3]);c.beginPath();c.moveTo(X(fn*Math.SQRT2),box.t);c.lineTo(X(fn*Math.SQRT2),box.b);c.stroke();c.setLineDash([]);c.fillStyle=css('--muted');c.textAlign='left';c.fillText('√2·fn：ここから右で防振',X(fn*Math.SQRT2)+4,box.t+10);
+  const pts=zz=>{const a=[];for(let i=1;i<=400;i++){const ff=fx*i/400;a.push([ff,TR(ff/fn,zz)])}return a};
+  line(c,pts(0.3).map(([a,b])=>[a,b]),X,t=>Y(t),css('--acc2'),2,[6,4]);line(c,pts(z),X,t=>Y(t),css('--acc'),2.5);
+  hover(cv,box,mx=>Math.max(0.1,Math.min(fx,(mx-box.l)/(box.r-box.l)*fx)),(c,ff)=>{const t=TR(ff/fn,z);dot(c,X(ff),Y(t),css('--acc'));return `<b>${ff.toFixed(1)} Hz</b>（${(ff*30).toFixed(0)} rpm の 2 次）<br>r = ${(ff/fn).toFixed(2)}<br>T = ${t.toFixed(3)}（ζ=0.3 なら ${TR(ff/fn,0.3).toFixed(3)}）`;});
+}
+// ================= 8章：キャンベル線図 =================
+function campRun(){
+  const cyl=+$('kC').value,fb=num('kB'),fa=num('kA'),R=num('kR');if(!(fb>0))return;
+  const ord=cyl/2,ords=[[ord,css('--acc2'),2.5,null],[1,css('--muted'),1.5,[5,4]],[ord*2,css('--muted'),1.5,[5,4]]];
+  const hits=[fb,fa].map(fr=>fr/ord*60);
+  $('kKpi').innerHTML=`<div><small>${R} rpm の燃焼の振動</small><b>${(ord*R/60).toFixed(1)} Hz</b><small>${ord} 次</small></div><div><small>車体の共振（${fb} Hz）に重なる回転数</small><b>${hits[0].toFixed(0)} rpm</b><small>こもり音が出やすい</small></div><div><small>車内の空気の共鳴（${fa} Hz）に重なる回転数</small><b>${hits[1].toFixed(0)} rpm</b></div>`;
+  const cv=$('cK'),{c,w,h}=prep(cv),box={l:46,t:12,r:w-12,b:h-42},{X,Y}=frame(c,box,[0,6000],[0,400],'回転数 [rpm]','周波数 [Hz]');
+  c.fillStyle=css('--acc');c.globalAlpha=0.18;[fb,fa].forEach(fr=>c.fillRect(box.l,Y(fr*1.06),box.r-box.l,Y(fr*0.94)-Y(fr*1.06)));c.globalAlpha=1;
+  c.fillStyle=css('--muted');c.textAlign='left';c.textBaseline='bottom';c.fillText('車体の共振',box.l+4,Y(fb*1.06)-1);c.fillText('車内の空気の共鳴',box.l+4,Y(fa*1.06)-1);
+  ords.forEach(([o,col,wd,ds])=>{line(c,[[0,0],[Math.min(6000,400/o*60),Math.min(400,o*100)]],X,Y,col,wd,ds||undefined);c.fillStyle=col;c.textAlign='left';c.textBaseline='bottom';const xe=Math.min(6000,380/o*60);c.fillText(o+' 次',X(xe)+4,Y(o*xe/60))});
+  hits.forEach(r=>{if(r<6000)dot(c,X(r),Y(ord*r/60),css('--acc2'))});
+  c.strokeStyle=css('--muted');c.setLineDash([3,3]);c.beginPath();c.moveTo(X(R),box.t);c.lineTo(X(R),box.b);c.stroke();c.setLineDash([]);
+  hover(cv,box,mx=>Math.max(0,Math.min(6000,(mx-box.l)/(box.r-box.l)*6000)),(c,r)=>{dot(c,X(r),Y(ord*r/60),css('--acc2'));return `<b>${r.toFixed(0)} rpm</b><br>1 次 ${(r/60).toFixed(1)} Hz<br>${ord} 次 ${(ord*r/60).toFixed(1)} Hz<br>${ord*2} 次 ${(ord*2*r/60).toFixed(1)} Hz`;});
+}
+// ================= 9章：質量則 =================
+function massRun(){
+  const ma=num('mA'),mb=num('mB');if(!(ma>0&&mb>0))return;const TL=(m,f)=>Math.max(0,20*Math.log10(m*f)-47);
+  const cv=$('cM'),{c,w,h}=prep(cv),box={l:46,t:12,r:w-12,b:h-42},lf=Math.log10(50),hf=Math.log10(8000),{Y}=frame(c,box,[0,1],[0,60],'周波数 [Hz]（対数目盛り）','TL [dB]',false),X=f=>box.l+(Math.log10(f)-lf)/(hf-lf)*(box.r-box.l);
+  c.clearRect(box.l-20,box.b+2,box.r-box.l+40,16);c.fillStyle=css('--muted');c.textAlign='center';c.textBaseline='top';[63,125,250,500,1000,2000,4000,8000].forEach(f=>c.fillText(f,X(f),box.b+5));
+  const pa=[],pb=[];for(let i=0;i<=200;i++){const f=10**(lf+(hf-lf)*i/200);pa.push([f,TL(ma,f)]);pb.push([f,TL(mb,f)])}
+  const LX=(arr,col)=>{c.strokeStyle=col;c.lineWidth=2.5;c.beginPath();arr.forEach(([f,t],i)=>i?c.lineTo(X(f),Y(Math.min(60,t))):c.moveTo(X(f),Y(Math.min(60,t))));c.stroke()};LX(pa,css('--acc'));LX(pb,css('--acc2'));
+  hover(cv,box,mx=>10**(lf+(mx-box.l)/(box.r-box.l)*(hf-lf)),(c,f)=>{dot(c,X(f),Y(Math.min(60,TL(ma,f))),css('--acc'));dot(c,X(f),Y(Math.min(60,TL(mb,f))),css('--acc2'));return `<b>${f.toFixed(0)} Hz</b><br>パネル 1：${TL(ma,f).toFixed(1)} dB<br>パネル 2：${TL(mb,f).toFixed(1)} dB`;});
+}
+// ================= 10章：速度と電費・騒音 =================
+function spRun(){
+  const [Cd,A]=$('sS').value.split(',').map(Number),m=num('sM'),vw=num('sW'),C=num('sC'),q=$('sN').value==='1',V=num('sV');if(!(m>0&&C>0))return;
+  const E=v=>{const u=v/3.6,ua=Math.max(0,u+vw),Fr=0.009*m*G,Fa=0.5*RHO*Cd*A*ua*Math.abs(ua);return {r:Fr/0.88/3.6,a:Fa/0.88/3.6,x:300/v,t:(Fr+Fa)/0.88/3.6+300/v}};
+  const Nz=v=>{const ua=Math.max(1,v+vw*3.6),r=58+25*Math.log10(v/60)-(q?2:0),wd=62+60*Math.log10(ua/100)+10*Math.log10(A/2.2)-(q?3:0),p=38+20*Math.log10(v/60);return {r,wd,p,t:10*Math.log10(10**(r/10)+10**(wd/10)+10**(p/10))}};
+  const e=E(V),n=Nz(V);
+  $('sKpi').innerHTML=`<div><small>${V} km/h の電費</small><b>${e.t.toFixed(0)} Wh/km</b><small>空気抵抗の分 ${(e.a/e.t*100).toFixed(0)}%</small></div><div><small>航続距離</small><b>${(C*1000/e.t).toFixed(0)} km</b><small>80 km/h なら ${(C*1000/E(80).t).toFixed(0)} km</small></div><div><small>車内の騒音</small><b>${n.t.toFixed(1)} dB(A)</b><small>一番大きいのは ${n.wd>n.r?'風切り音':'ロードノイズ'}</small></div><div><small>風切り音がロードノイズを超える速度</small><b>${(()=>{for(let v=20;v<=200;v++){const x=Nz(v);if(x.wd>x.r)return v+' km/h'}return '200 km/h 以上'})()}</b></div>`;
+  const vs=[];for(let v=20;v<=180;v+=2)vs.push(v);const ym=Math.ceil(E(180).t/50)*50,rm=Math.ceil(C*1000/E(20).t/100)*100;
+  {const cv=$('cS'),{c,w,h}=prep(cv),box={l:46,t:12,r:w-52,b:h-42},{X,Y}=frame(c,box,[20,180],[0,ym],'速度 [km/h]','電費 [Wh/km]'),Y2=r=>box.b-r/rm*(box.b-box.t);
+   c.fillStyle=css('--muted');c.textAlign='left';c.textBaseline='middle';ticks(0,rm,5).forEach(r=>c.fillText(r+' km',box.r+3,Y2(r)));
+   line(c,vs.map(v=>[v,E(v).r]),X,Y,css('--acc3'),2.5);line(c,vs.map(v=>[v,E(v).a]),X,Y,css('--acc'),2.5);line(c,vs.map(v=>[v,E(v).t]),X,Y,css('--fg'),2.5);
+   c.strokeStyle=css('--acc2');c.lineWidth=2;c.setLineDash([6,4]);c.beginPath();vs.forEach((v,i)=>{const r=C*1000/E(v).t;i?c.lineTo(X(v),Y2(r)):c.moveTo(X(v),Y2(r))});c.stroke();c.setLineDash([]);
+   hover(cv,box,mx=>Math.max(20,Math.min(180,20+(mx-box.l)/(box.r-box.l)*160)),(c,v)=>{const x=E(v);dot(c,X(v),Y(x.t),css('--fg'));return `<b>${v.toFixed(0)} km/h</b><br>転がり ${x.r.toFixed(0)}・空気 ${x.a.toFixed(0)}・補機 ${x.x.toFixed(0)} Wh/km<br>合計 ${x.t.toFixed(0)} Wh/km<br>航続 ${(C*1000/x.t).toFixed(0)} km`;});}
+  {const cv=$('cN'),{c,w,h}=prep(cv),box={l:46,t:12,r:w-12,b:h-42},{X,Y}=frame(c,box,[20,180],[30,80],'速度 [km/h]','騒音 [dB(A)]');
+   line(c,vs.map(v=>[v,Math.max(30,Nz(v).r)]),X,Y,css("--acc3"),2);line(c,vs.map(v=>[v,Math.max(30,Nz(v).wd)]),X,Y,css('--acc'),2);line(c,vs.map(v=>[v,Math.max(30,Nz(v).p)]),X,Y,css("--acc4"),2);line(c,vs.map(v=>[v,Nz(v).t]),X,Y,css('--fg'),2.5);
+   hover(cv,box,mx=>Math.max(20,Math.min(180,20+(mx-box.l)/(box.r-box.l)*160)),(c,v)=>{const x=Nz(v);dot(c,X(v),Y(x.t),css('--fg'));return `<b>${v.toFixed(0)} km/h</b><br>ロードノイズ ${x.r.toFixed(1)}<br>風切り音 ${x.wd.toFixed(1)}<br>モーター ${x.p.toFixed(1)}<br>合計 ${x.t.toFixed(1)} dB(A)`;});}
+}
+
+let tmr=null;const later=f=>{clearTimeout(tmr);tmr=setTimeout(f,120)};
+function all(){dragRun();liftRun();dbRun();vibRun();campRun();massRun();spRun();}
+document.querySelectorAll('.calc input,.calc select').forEach(e=>e.addEventListener('input',()=>later(all)));
+addEventListener('resize',()=>later(all));dark.addEventListener('change',all);
+all();
+</script>
+</body>
+</html>

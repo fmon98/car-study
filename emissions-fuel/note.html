@@ -1,0 +1,361 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>排出ガス浄化と燃料系学習ノート</title>
+<style>
+:root{--bg:#fbfaf7;--fg:#1f2328;--muted:#5b6470;--line:#d9d5cc;--acc:#1f5fa8;--acc2:#b8561d;--acc3:#2f7d4a;--acc4:#7a4fb0;--box:#f1eee7;--eq:#eef3fa;--grid:#e4e0d8;--band:rgba(184,86,29,.13)}
+@media (prefers-color-scheme:dark){:root{--bg:#17191c;--fg:#e6e6e3;--muted:#a3a9b1;--line:#3a3d42;--acc:#79aef0;--acc2:#f0a06b;--acc3:#6cc58a;--acc4:#b896e8;--box:#212328;--eq:#1d2633;--grid:#2c2f34;--band:rgba(240,160,107,.16)}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.8 "Yu Gothic UI","Meiryo",sans-serif}
+.wrap{max-width:920px;margin:0 auto;padding:24px 16px 80px}
+h1{font-size:1.9em;margin:.2em 0 .1em}
+h2{font-size:1.4em;margin:2.2em 0 .6em;padding-bottom:.2em;border-bottom:2px solid var(--acc)}
+h3{font-size:1.12em;margin:1.6em 0 .4em;color:var(--acc)}
+.lead{color:var(--muted)}
+nav{background:var(--box);border:1px solid var(--line);border-radius:8px;padding:12px 18px;margin:20px 0}
+nav ol{margin:0;padding-left:1.4em;columns:2}
+nav a,.lead a{color:var(--acc);text-decoration:none}
+.eq{background:var(--eq);border-left:4px solid var(--acc);padding:10px 16px;margin:12px 0;font-family:"Cambria Math","Cambria","Times New Roman",serif;font-size:1.12em;overflow-x:auto;white-space:nowrap}
+.eq .c{font-family:"Yu Gothic UI",sans-serif;font-size:.8em;color:var(--muted);margin-left:1.2em}
+.var{font-size:.92em;color:var(--muted);margin:-4px 0 12px 4px}
+.ex{background:var(--box);border:1px solid var(--line);border-left:4px solid var(--acc2);border-radius:6px;padding:10px 16px;margin:14px 0}
+.ex b.t{color:var(--acc2)}
+table{border-collapse:collapse;width:100%;margin:10px 0;font-size:.95em}
+th,td{border:1px solid var(--line);padding:6px 10px;text-align:left;vertical-align:top}
+th{background:var(--box)}
+.tbl{overflow-x:auto}
+figure{margin:16px 0;text-align:center}
+figure svg{max-width:100%;height:auto}
+figcaption{font-size:.9em;color:var(--muted)}
+svg text{fill:var(--fg);font-family:"Yu Gothic UI",sans-serif}
+.s{stroke:var(--fg);fill:none;stroke-width:2}
+.f1{fill:var(--acc);opacity:.25;stroke:var(--acc);stroke-width:2}
+.f2{fill:var(--acc2);opacity:.25;stroke:var(--acc2);stroke-width:2}
+.f3{fill:var(--acc3);opacity:.25;stroke:var(--acc3);stroke-width:2}
+.f4{fill:var(--acc4);opacity:.25;stroke:var(--acc4);stroke-width:2}
+.calc{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px;background:var(--box);padding:14px;border-radius:8px;border:1px solid var(--line)}
+.calc label{font-size:.9em;color:var(--muted);display:block}
+.calc input,.calc select{width:100%;padding:5px 8px;font-size:1em;border:1px solid var(--line);border-radius:4px;background:var(--bg);color:var(--fg)}
+.num td:nth-child(n+2){text-align:right;font-variant-numeric:tabular-nums}
+.note{font-size:.9em;color:var(--muted)}
+.chart{position:relative;background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:8px;margin:12px 0}
+.chart h4{margin:0 0 4px;font-size:.95em}
+.chart canvas{width:100%;display:block}
+.tip{position:absolute;pointer-events:none;background:var(--box);border:1px solid var(--line);border-radius:6px;padding:4px 8px;font-size:.82em;line-height:1.5;display:none;white-space:nowrap;box-shadow:0 2px 6px rgba(0,0,0,.15);z-index:2}
+.legend{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:.82em;color:var(--muted);margin-top:4px;align-items:center}
+.legend i{display:inline-block;width:20px;height:0;margin-right:4px;vertical-align:middle}
+.legend b.sw{display:inline-block;width:12px;height:12px;border-radius:2px;margin-right:4px;vertical-align:-1px}
+.kpi{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin:12px 0}
+.kpi div{background:var(--box);border:1px solid var(--line);border-radius:8px;padding:8px 12px}
+.kpi small{display:block;color:var(--muted);font-size:.82em}
+.kpi b{font-size:1.5em;font-variant-numeric:tabular-nums}
+.warn{color:#d0402c;font-weight:bold}
+.eq .c{display:block;margin:4px 0 0;white-space:normal}
+</style>
+</head>
+<body>
+<div class="wrap">
+<div style="font-size:.9em;margin:0 0 4px"><a href="../index.html" style="color:var(--acc);text-decoration:none">← トップ（目次）へ戻る</a></div>
+<h1>排出ガス浄化と燃料系学習ノート</h1>
+<p class="lead">エンジンは、燃料と空気を混ぜて燃やした後、排気ガスを出します。この「入口」の<b>燃料系</b>（タンクからインジェクターまで）と、「出口」の<b>排出ガス浄化</b>（触媒とその制御）をまとめます。空燃比と有害物質の関係、<b>三元触媒</b>の仕組み、O2 センサーによるフィードバック制御、エンジンが冷たいときの課題、ディーゼルの後処理、排ガス規制を、図と式で扱い、最後に<b>エンジン始動直後の触媒の暖機と排出量</b>を試すシミュレーションがあります。ブラウザでそのまま開けます（オフライン可）。<br>
+<b>▶ <a href="3d.html">3D構造ビューア</a></b>（燃料と空気・排気の流れ、三元触媒の中の反応、始動直後の触媒の暖機を立体的に動かして見られます）<br>
+関連：<b><a href="../engine/note.html">エンジン学習ノート</a></b>（燃焼と熱効率）／<b><a href="../thermal-management/note.html">熱マネジメント学習ノート</a></b>（暖機）／<b><a href="../ee-architecture/note.html">E/Eアーキテクチャ学習ノート</a></b>（エンジン ECU と制御周期）</p>
+
+<nav><b>目次</b>
+<ol>
+<li><a href="#s1">燃料系と排気系の全体像</a></li>
+<li><a href="#s2">燃料系：タンクからインジェクターまで</a></li>
+<li><a href="#s3">空燃比と排出ガス</a></li>
+<li><a href="#s4">有害物質ができる理由</a></li>
+<li><a href="#s5">三元触媒</a></li>
+<li><a href="#s6">O2 センサーと空燃比のフィードバック制御</a></li>
+<li><a href="#s7">冷間始動とライトオフ</a></li>
+<li><a href="#s8">ディーゼル・直噴の後処理</a></li>
+<li><a href="#s9">排ガス規制と試験</a></li>
+<li><a href="#s10">計算ツール：始動直後の触媒の暖機と排出量</a></li>
+</ol></nav>
+
+<!-- ================= 1 ================= -->
+<h2 id="s1">1. 燃料系と排気系の全体像</h2>
+<figure>
+<svg viewBox="0 0 860 230" width="860">
+<defs><marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" style="fill:var(--fg)"/></marker></defs>
+<rect x="10" y="20" width="120" height="56" rx="8" class="f2"/><text x="70" y="44" text-anchor="middle" font-weight="bold">燃料タンク</text><text x="70" y="64" text-anchor="middle" font-size="12">＋燃料ポンプ</text>
+<rect x="165" y="20" width="130" height="56" rx="8" class="f2"/><text x="230" y="44" text-anchor="middle" font-weight="bold">高圧ポンプ</text><text x="230" y="64" text-anchor="middle" font-size="12">直噴：20〜35 MPa</text>
+<rect x="330" y="20" width="130" height="56" rx="8" class="f2"/><text x="395" y="44" text-anchor="middle" font-weight="bold">インジェクター</text><text x="395" y="64" text-anchor="middle" font-size="12">燃料を霧にして噴く</text>
+<rect x="10" y="140" width="120" height="56" rx="8" class="f1"/><text x="70" y="164" text-anchor="middle" font-weight="bold">エアクリーナー</text><text x="70" y="184" text-anchor="middle" font-size="12">空気の量を測る</text>
+<rect x="165" y="140" width="130" height="56" rx="8" class="f1"/><text x="230" y="164" text-anchor="middle" font-weight="bold">スロットル</text><text x="230" y="184" text-anchor="middle" font-size="12">空気の量を絞る</text>
+<rect x="495" y="70" width="110" height="80" rx="10" class="f4"/><text x="550" y="106" text-anchor="middle" font-weight="bold">燃焼室</text><text x="550" y="128" text-anchor="middle" font-size="12">空燃比 ≈ 14.7</text>
+<rect x="640" y="20" width="100" height="56" rx="8" class="f3"/><text x="690" y="44" text-anchor="middle" font-weight="bold">触媒</text><text x="690" y="64" text-anchor="middle" font-size="12">有害物質を浄化</text>
+<rect x="640" y="140" width="100" height="56" rx="8" class="f3"/><text x="690" y="164" text-anchor="middle" font-weight="bold">マフラー</text><text x="690" y="184" text-anchor="middle" font-size="12">音を下げる</text>
+<rect x="770" y="80" width="80" height="60" rx="8" style="fill:none;stroke:var(--muted);stroke-dasharray:4 3"/><text x="810" y="106" text-anchor="middle" font-size="13">大気へ</text><text x="810" y="126" text-anchor="middle" font-size="11">CO2・H2O・N2</text>
+<path d="M130,48 H161" class="s" marker-end="url(#ar)"/><path d="M295,48 H326" class="s" marker-end="url(#ar)"/><path d="M460,48 Q495,48 520,66" class="s" marker-end="url(#ar)"/>
+<path d="M130,168 H161" class="s" marker-end="url(#ar)"/><path d="M295,168 Q470,168 515,154" class="s" marker-end="url(#ar)"/>
+<path d="M605,100 Q630,80 640,70" class="s" marker-end="url(#ar)"/><path d="M690,76 V136" class="s" marker-end="url(#ar)"/><path d="M740,168 Q770,150 790,142" class="s" marker-end="url(#ar)"/>
+<text x="560" y="215" text-anchor="middle" font-size="12" style="fill:var(--muted)">O2 センサー（触媒の前後）で排気の酸素を測り、ECU が燃料の量を補正する（6 章）</text>
+</svg>
+<figcaption>図1　燃料・空気・排気の流れ</figcaption>
+</figure>
+<p>ガソリンエンジンの排気ガスの大部分は、空気の窒素（N2、約 71%）、燃えてできた二酸化炭素（CO2、約 14%）と水蒸気（H2O、約 13%）です。<b>有害物質</b>は全体の 1% ほどですが、健康や環境に悪いので、触媒で 99% 近くを取り除きます。</p>
+<div class="tbl"><table>
+<tr><th>物質</th><th>何が悪いか</th><th>浄化の方法</th></tr>
+<tr><td><b>CO</b>（一酸化炭素）</td><td>血液が酸素を運べなくなる（中毒）</td><td>酸化して CO2 に</td></tr>
+<tr><td><b>HC</b>（炭化水素、燃え残りの燃料）</td><td>光化学スモッグの原因</td><td>酸化して CO2 と H2O に</td></tr>
+<tr><td><b>NOx</b>（窒素酸化物）</td><td>呼吸器への影響、光化学スモッグ・酸性雨</td><td>還元して N2 に</td></tr>
+<tr><td><b>PM</b>（粒子状物質、すす）</td><td>肺の奥に入り込む</td><td>フィルター（DPF・GPF）で捕まえて燃やす</td></tr>
+<tr><td>CO2</td><td>有害ではないが、地球温暖化の原因</td><td>浄化できない。燃料を減らす（燃費の改善・電動化）しかない</td></tr>
+</table></div>
+
+<!-- ================= 2 ================= -->
+<h2 id="s2">2. 燃料系：タンクからインジェクターまで</h2>
+<ul>
+<li><b>燃料タンクと燃料ポンプ</b>：タンクの中の電動ポンプで、燃料を約 0.3〜0.6 MPa でエンジンへ送ります。</li>
+<li><b>噴射の方式</b>：<b>ポート噴射</b>（PFI）は吸気ポートに噴き、空気とよく混ざります。<b>直噴</b>（DI）はシリンダーの中に直接、20〜35 MPa の高圧で噴くので、気化熱でシリンダーの中を冷やせて（ノッキングしにくい）、燃料の量を正確に決められます。ただ、すす（PM）が出やすくなります。両方を持つ車もあります。ディーゼルは<b>コモンレール</b>で 200 MPa 以上の超高圧で噴きます。</li>
+<li><b>インジェクター</b>：電磁弁（またはピエゾ素子）で、ECU の指令の時間だけ開きます。噴く量は<b>開いている時間（パルス幅）</b>で決まります。</li>
+<li><b>蒸発ガスの処理</b>：タンクで蒸発した燃料は<b>キャニスター</b>（活性炭の容器）に吸着させ、エンジンが動いているときに吸気へ吸い込ませて燃やします（パージ）。</li>
+</ul>
+<p>ECU は、空気の量（エアフローメーターまたは吸気の圧力から計算）を測り、狙いの空燃比になるように、1 回の燃焼ごとに燃料の量を決めます。</p>
+<div class="eq">m<sub>燃料</sub> = m<sub>空気</sub> / AFR 　，　m<sub>空気</sub> = ρ<sub>空気</sub> · V<sub>行程</sub> · η<sub>v</sub> 　，　τ<sub>噴射</sub> = m<sub>燃料</sub> / q<sub>インジェクター</sub> + τ<sub>無効</sub> <span class="c">AFR：空燃比、V<sub>行程</sub>：1 気筒の排気量、η<sub>v</sub>：体積効率（吸える空気の割合）、q：インジェクターの流量、τ<sub>無効</sub>：弁が開き始めるまでの遅れ（約 0.3〜0.5 ms）</span></div>
+<div class="calc">
+<div><label>排気量 [L]（4 気筒）</label><input id="fD" type="number" step="0.1" value="1.5"></div>
+<div><label>回転数 [rpm]</label><input id="fR" type="number" value="3000"></div>
+<div><label>体積効率 η<sub>v</sub>（アクセルの開き具合の目安）</label><input id="fE" type="number" step="0.05" value="0.6"></div>
+<div><label>空燃比 AFR</label><input id="fA" type="number" step="0.1" value="14.7"></div>
+<div><label>インジェクターの流量 [g/s]</label><input id="fQ" type="number" step="0.5" value="4"></div>
+</div>
+<div class="kpi" id="fKpi"></div>
+
+<!-- ================= 3 ================= -->
+<h2 id="s3">3. 空燃比と排出ガス</h2>
+<p>ガソリンがちょうど過不足なく燃える空気と燃料の重さの比は、約 <b>14.7 : 1</b> で、これを<b>理論空燃比</b>（ストイキ）と呼びます。実際の空燃比を理論空燃比で割った値を <b>λ</b>（ラムダ、空気過剰率）といいます。</p>
+<div class="eq">λ = AFR / 14.7 <span class="c">λ &lt; 1：燃料が多い（リッチ）、λ = 1：ちょうど（ストイキ）、λ &gt; 1：空気が多い（リーン）</span></div>
+<div class="chart"><h4>λ とエンジンから出る排出ガス（触媒の前）の傾向</h4><canvas id="cA" height="300"></canvas><div class="tip"></div>
+<div class="legend"><span><i style="border-top:2.5px solid #d0402c"></i>CO [%]</span><span><i style="border-top:2.5px solid var(--acc2)"></i>HC [×100 ppm]</span><span><i style="border-top:2.5px solid var(--acc4)"></i>NOx [×100 ppm]</span><span><b class="sw" style="background:var(--acc3);opacity:.4"></b>三元触媒が働く範囲</span></div></div>
+<ul>
+<li><b>リッチ</b>（λ ≈ 0.85〜0.9）：一番パワーが出る。燃料で燃焼室を冷やせる。CO と HC が多い。全開加速や、排気の部品を冷やすときに使う。</li>
+<li><b>少しリーン</b>（λ ≈ 1.05〜1.1）：燃費が一番よい。燃焼温度が高く酸素も余るので NOx が一番多い。</li>
+<li><b>大きくリーン</b>（λ &gt; 1.3）：燃焼温度が下がって NOx は減るが、燃えにくくなり（失火）HC が増える。</li>
+<li><b>ストイキ</b>（λ = 1）：三元触媒が 3 つの有害物質を同時に浄化できる唯一の点（5 章）。だから、ふつうのガソリン車はほとんどの時間 λ = 1 で走る。</li>
+</ul>
+
+<!-- ================= 4 ================= -->
+<h2 id="s4">4. 有害物質ができる理由</h2>
+<div class="tbl"><table>
+<tr><th>物質</th><th>できる理由</th><th>多くなる条件</th></tr>
+<tr><td>CO</td><td>酸素が足りず、炭素が CO2 まで酸化しきれない</td><td>リッチ、冷えた始動直後</td></tr>
+<tr><td>HC</td><td>燃え残り。シリンダーの壁の近く（冷えていて炎が届かない）やすき間、壁に付いた燃料</td><td>冷えたエンジン、リッチ、失火</td></tr>
+<tr><td>NOx</td><td>空気の N2 と O2 が、高い温度（約 1,800 K 以上）で結びつく（拡大ゼルドビッチ機構）</td><td>燃焼温度が高い、酸素が余る（少しリーン・高負荷）</td></tr>
+<tr><td>PM</td><td>燃料が濃い所で燃えきらず、すすになる</td><td>直噴（壁に燃料が付く）、ディーゼル、冷えたエンジン</td></tr>
+</table></div>
+<p>NOx は、燃焼の温度を下げると減ります。排気の一部を吸気に戻す <b>EGR</b>（排気再循環）は、燃えない排気を混ぜて燃焼の温度を下げる方法です。CO2 は燃料の量にほぼ比例するので、燃費からすぐ計算できます。</p>
+<div class="eq">CO2 [g/km] ≈ 2,320 [g/L] / 燃費 [km/L] <span class="c">ガソリン 1 L を燃やすと約 2.32 kg の CO2 が出る（軽油は約 2.62 kg）</span></div>
+<div class="calc">
+<div><label>燃費 [km/L]</label><input id="oF" type="number" step="0.5" value="18"></div>
+<div><label>燃料</label><select id="oT"><option value="2320" selected>ガソリン</option><option value="2620">軽油</option></select></div>
+</div>
+<div class="kpi" id="oKpi"></div>
+
+<!-- ================= 5 ================= -->
+<h2 id="s5">5. 三元触媒</h2>
+<p><b>三元触媒</b>（TWC：Three-Way Catalyst）は、CO・HC・NOx の 3 つ（三元）を同時に浄化します。セラミック（コーディエライト）でできた、1 平方インチに 400〜900 個の細い穴が開いた<b>ハニカム</b>（蜂の巣）の壁に、アルミナの薄い層（ウォッシュコート）を付け、そこに<b>白金（Pt）・パラジウム（Pd）・ロジウム（Rh）</b>の細かい粒をのせています。触媒そのものは変化せず、反応を進みやすくする役目です。</p>
+<div class="eq">酸化：2CO + O<sub>2</sub> → 2CO<sub>2</sub> 　，　HC + O<sub>2</sub> → CO<sub>2</sub> + H<sub>2</sub>O 　　還元：2NO + 2CO → N<sub>2</sub> + 2CO<sub>2</sub> <span class="c">CO・HC は酸素で「酸化」し、NOx は CO・HC・H2 に酸素を渡して「還元」する。酸化に必要な酸素と還元で出る酸素の釣り合う点が λ = 1</span></div>
+<p>リーンだと酸素が余って NOx の還元が進まず、リッチだと酸素が足りず CO・HC の酸化が進みません。3 つとも高い浄化率になる<b>ウィンドウ</b>（窓）は、λ = 1 の前後 ±0.5% ほどしかありません。そこで、ウォッシュコートに<b>セリア</b>（酸化セリウム）を混ぜ、リーンのとき酸素を蓄え、リッチのとき放出させて、λ の揺れを吸収します（<b>酸素ストレージ能力：OSC</b>）。</p>
+<div class="calc">
+<div><label>λ（表示用）</label><input id="tL" type="number" step="0.002" value="1.000"></div>
+<div><label>触媒の状態</label><select id="tA"><option value="1" selected>新品</option><option value="0.6">劣化（貴金属の粒が大きくなり、効きが落ちる）</option></select></div>
+</div>
+<div class="kpi" id="tKpi"></div>
+<div class="chart"><h4>λ と三元触媒の浄化率 [%]（十分に温まった状態）</h4><canvas id="cT" height="280"></canvas><div class="tip"></div>
+<div class="legend"><span><i style="border-top:2.5px solid #d0402c"></i>CO</span><span><i style="border-top:2.5px solid var(--acc2)"></i>HC</span><span><i style="border-top:2.5px solid var(--acc4)"></i>NOx</span><span><b class="sw" style="background:var(--acc3);opacity:.4"></b>3 つとも 80% 以上</span></div></div>
+
+<!-- ================= 6 ================= -->
+<h2 id="s6">6. O2 センサーと空燃比のフィードバック制御</h2>
+<p>触媒の前の <b>O2 センサー</b>（ジルコニア式）は、排気と大気の酸素の差で電圧を出し、λ = 1 を境に、リッチで約 0.8 V、リーンで約 0.1 V と<b>急に切り替わります</b>。最近は λ を連続的に測れる <b>A/F センサー</b>（全領域空燃比センサー）も使われます。</p>
+<p>ECU は、センサーがリッチを示したら燃料を減らし、リーンを示したら増やします。燃料を噴いてから排気がセンサーに届くまでに遅れがあるので、λ は 1 の周りを<b>周期的に揺れ</b>ます。この揺れを触媒の OSC が吸収します。触媒の後ろにも O2 センサーがあり、前後のセンサーの揺れ方を比べて、<b>触媒の劣化を診断</b>します（OBD：車載故障診断。OSC が減ると、後ろのセンサーも前と同じように揺れ始める）。</p>
+<div class="eq">センサーが切り替わった瞬間：F ← F ∓ P（ジャンプ）　，　その後：F ← F ∓ I · Δt（ランプ）　，　λ = λ<sub>外乱</sub> / F <span class="c">F：燃料の補正係数。λ の揺れの幅と周期は、遅れ・P・I で決まる</span></div>
+<div class="calc">
+<div><label>噴射からセンサーまでの遅れ [s]</label><input id="qD" type="number" step="0.05" value="0.15"></div>
+<div><label>ジャンプ P [%]</label><input id="qP" type="number" step="0.1" value="1.0"></div>
+<div><label>ランプ I [%/s]</label><input id="qI" type="number" step="0.5" value="4"></div>
+<div><label>触媒の OSC</label><select id="qO"><option value="1" selected>新品</option><option value="0.15">劣化（OSC が 15%）</option></select></div>
+<div><label>外乱（3〜6 秒に吸気漏れで 3% リーン）</label><select id="qX"><option value="1" selected>あり</option><option value="0">なし</option></select></div>
+</div>
+<div class="kpi" id="qKpi"></div>
+<div class="chart"><h4>λ（触媒の前・後ろ）と触媒に蓄えた酸素の量</h4><canvas id="cQ" height="300"></canvas><div class="tip"></div>
+<div class="legend"><span><i style="border-top:2px solid var(--acc)"></i>触媒の前の λ</span><span><i style="border-top:2.5px solid var(--acc3)"></i>触媒の後ろの λ</span><span><i style="border-top:2px dashed var(--acc2)"></i>蓄えた酸素（右の目盛り、0〜100%）</span><span><b class="sw" style="background:#d0402c;opacity:.35"></b>すり抜け（満杯で NOx、空で CO）</span></div></div>
+<p class="note">モデル：O2 センサーは λ &lt; 1 で 0.8 V、それ以外で 0.1 V（時定数 50 ms）。蓄えた酸素は (λ − 1) × 排気の流量に比例して増減し、0〜容量の範囲を超えた分がすり抜ける。新品の容量は、λ = 1.02 の排気を約 2.5 秒受け止められる量。</p>
+
+<!-- ================= 7 ================= -->
+<h2 id="s7">7. 冷間始動とライトオフ</h2>
+<p>触媒は温まらないと働きません。浄化率が 50% になる温度を<b>ライトオフ温度</b>と呼び、新品で約 250〜300 ℃ です。エンジンをかけた直後は、触媒が冷たいうえ、エンジンも冷えていて燃え残り（HC）が多いので、<b>規制の試験で出る HC の 7〜9 割が、始動から最初の 30〜60 秒に出ます</b>。</p>
+<div class="tbl"><table>
+<tr><th>対策</th><th>仕組み</th><th>代償</th></tr>
+<tr><td><b>点火時期の遅角</b></td><td>点火を遅らせ、燃焼のエネルギーを仕事でなく排気の熱にして、触媒を早く温める</td><td>その間の燃費が悪い</td></tr>
+<tr><td><b>近接触媒</b>（マニホールド直後）</td><td>熱い排気がすぐ届く場所に、小さな触媒を置く</td><td>高負荷で熱くなりすぎる（劣化）</td></tr>
+<tr><td>二次空気の導入</td><td>排気に空気を送り、燃え残りを排気管で燃やして温める</td><td>ポンプ・弁が必要</td></tr>
+<tr><td><b>電気加熱触媒</b>（EHC）</td><td>触媒を電気で温めておく。HEV・PHEV は大きな電池があるので使いやすい</td><td>電力（数 kW）と部品</td></tr>
+<tr><td>HEV のエンジン始動の制御</td><td>エンジンをかける前に触媒を温める、始動直後は負荷を小さくする</td><td>制御が複雑</td></tr>
+</table></div>
+<p>HEV や PHEV では、エンジンが止まっている間に触媒が冷えてしまい、<b>再始動のたびに冷間始動に近い状態</b>になることがある、という新しい課題もあります。</p>
+
+<!-- ================= 8 ================= -->
+<h2 id="s8">8. ディーゼル・直噴の後処理</h2>
+<p>ディーゼルは空気を多く入れて燃やす（λ = 1.3〜3 のリーン）ので、三元触媒で NOx を還元できません。そのため、目的ごとに別々の装置を並べます。</p>
+<div class="tbl"><table>
+<tr><th>装置</th><th>仕組み</th></tr>
+<tr><td><b>DOC</b>（酸化触媒）</td><td>CO・HC を酸化する。NO を NO2 にして、後ろの DPF・SCR を働きやすくする</td></tr>
+<tr><td><b>DPF</b>（ディーゼル微粒子フィルター）</td><td>入口と出口を交互にふさいだハニカムで、すすを壁でこし取る。たまったら排気温度を約 600 ℃ に上げて燃やす（<b>再生</b>）</td></tr>
+<tr><td><b>SCR</b>（選択還元触媒）</td><td>尿素水（AdBlue）を噴き、熱で分解してできたアンモニア（NH3）で NOx を N2 に還元する：4NO + 4NH<sub>3</sub> + O<sub>2</sub> → 4N<sub>2</sub> + 6H<sub>2</sub>O</td></tr>
+<tr><td>LNT（NOx 吸蔵還元触媒）</td><td>リーンの間 NOx を蓄え、ときどき短時間リッチにして還元する。小型車向け</td></tr>
+<tr><td><b>GPF</b>（ガソリン微粒子フィルター）</td><td>直噴ガソリン車の PM（粒子の数）規制のため、三元触媒と組み合わせる</td></tr>
+</table></div>
+
+<!-- ================= 9 ================= -->
+<h2 id="s9">9. 排ガス規制と試験</h2>
+<p>排ガスは、決められた走行パターンを台上（シャシーダイナモ）で走って測ります。現在は世界共通の <b>WLTC</b>（低速・中速・高速・超高速の 4 つの部分からなる約 30 分のパターン）が使われ、日本では超高速を除いた 3 つの部分で評価します。さらに欧州などでは、実際の道路を持ち運べる計測器（PEMS）を積んで走る <b>RDE</b>（実路走行試験）も求められています。</p>
+<div class="tbl"><table>
+<tr><th>規制値の目安（乗用車、g/km）</th><th>CO</th><th>HC（NMHC）</th><th>NOx</th><th>PM</th></tr>
+<tr><td>日本（ガソリン・2018 年〜）</td><td>1.15</td><td>0.10</td><td>0.05</td><td>0.005（直噴）</td></tr>
+<tr><td>欧州 Euro 6（ガソリン）</td><td>1.0</td><td>0.10（THC）</td><td>0.06</td><td>0.0045（直噴）</td></tr>
+<tr><td>欧州 Euro 6（ディーゼル）</td><td>0.5</td><td>—</td><td>0.08</td><td>0.0045</td></tr>
+</table></div>
+<p class="note">欧州の次の規制 Euro 7 では、排気だけでなく、ブレーキやタイヤの摩耗で出る粒子、電池の耐久性も対象になる。数値は概要で、細かな条件（粒子の数、低温試験、耐久距離など）は省略している。</p>
+
+<!-- ================= 10 ================= -->
+<h2 id="s10">10. 計算ツール：始動直後の触媒の暖機と排出量</h2>
+<p>冷えたエンジンを始動し、20 秒のアイドルの後に市街地を走り出す場面で、排気の温度、触媒の温度、浄化率、排気管から出る HC・CO・NOx を 0.5 秒ごとに計算します。</p>
+<div class="eq">C<sub>触媒</sub> · dT/dt = ε · ṁ<sub>排気</sub> · c<sub>p</sub> · (T<sub>入口</sub> − T) ＋ Q<sub>反応熱</sub> ＋ P<sub>電気加熱</sub> 　，　η(T) = η<sub>max</sub> / (1 + exp(−(T − T<sub>50</sub>)/22)) <span class="c">T<sub>50</sub>：ライトオフ温度。反応熱は、浄化した HC・CO が燃える熱（触媒を自分で温める）</span></div>
+<div class="calc">
+<div><label>外気温 [℃]</label><input id="kTa" type="number" value="20"></div>
+<div><label>触媒の位置</label><select id="kP"><option value="cc" selected>エンジンの直後（近接触媒）</option><option value="uf">床下</option></select></div>
+<div><label>暖機の対策</label><select id="kM"><option value="none">なし</option><option value="ret" selected>点火時期の遅角（最初の 40 秒）</option><option value="ehc">電気加熱触媒（始動前に 300 ℃ まで温め、始動後も 30 秒 2 kW）</option></select></div>
+<div><label>触媒の状態</label><select id="kA"><option value="260" selected>新品（T<sub>50</sub> = 260 ℃）</option><option value="320">劣化（T<sub>50</sub> = 320 ℃）</option></select></div>
+</div>
+<div class="kpi" id="kKpi"></div>
+<div class="chart"><h4>温度 [℃] と浄化率</h4><canvas id="cK" height="300"></canvas><div class="tip"></div>
+<div class="legend"><span><i style="border-top:2px solid var(--acc2)"></i>エンジン出口の排気温度</span><span><i style="border-top:2px dashed var(--acc4)"></i>触媒の入口の排気温度</span><span><i style="border-top:2.5px solid #d0402c"></i>触媒の温度</span><span><i style="border-top:2.5px solid var(--acc3)"></i>HC の浄化率（右の目盛り）</span></div></div>
+<div class="chart"><h4>排気管から出た HC の累計 [mg]</h4><canvas id="cH" height="240"></canvas><div class="tip"></div>
+<div class="legend"><span><i style="border-top:2.5px solid #d0402c"></i>今の設定</span><span><i style="border-top:2px dashed var(--fg)"></i>対策なし・同じ位置</span><span><i style="border-top:2px dotted var(--muted)"></i>エンジンから出た HC（触媒なしの場合）の 1/10</span></div></div>
+<p class="note">モデルの仮定：排気の流量はアイドル 8 g/s、走行中 18 ± 8 g/s。エンジン出口の排気温度は時定数 15 秒で 550 ℃（アイドル）〜650 ℃ に近づき、遅角中は +200 ℃、排気の流量 +30%（同じトルクを出すのに燃料と空気が増える）。触媒の入口までの排気管が熱を奪う（床下は大きく、管が温まるまで長く続く）。触媒の熱容量は近接 0.5 kJ/K、床下 1.2 kJ/K。反応熱は 3 割が触媒に残るとした。エンジンから出る量は始動直後ほど多い（HC 25 mg/s、CO 200 mg/s を基準に最初は 2.5 倍）。電気加熱は、始動前に触媒の前側を 300 ℃ まで温める（電力 2〜4 kW で約 20 秒）とし、始動後の 2 kW は 6 割が触媒に入る。</p>
+</div>
+
+<script>
+const $=id=>document.getElementById(id);
+const dark=matchMedia('(prefers-color-scheme: dark)');
+const css=n=>getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+const G=9.81;
+function prep(cv){const dpr=window.devicePixelRatio||1,w=cv.clientWidth,h=+cv.getAttribute('height');cv.width=w*dpr;cv.height=h*dpr;cv.style.height=h+'px';const c=cv.getContext('2d');c.setTransform(dpr,0,0,dpr,0,0);c.clearRect(0,0,w,h);c.font='12px "Yu Gothic UI",sans-serif';return {c,w,h};}
+const ticks=(lo,hi,n)=>{const st=Math.pow(10,Math.floor(Math.log10((hi-lo)/n)));const s=[1,2,2.5,5,10].map(m=>m*st).find(s=>(hi-lo)/s<=n)||st*10;const a=[];for(let x=Math.ceil(lo/s)*s;x<=hi+1e-9;x+=s)a.push(+x.toFixed(6));return a;};
+function frame(c,box,xr,yr,xl,yl,noGrid){
+  const {l,t,r,b}=box,X=x=>l+(x-xr[0])/(xr[1]-xr[0])*(r-l),Y=y=>b-(y-yr[0])/(yr[1]-yr[0])*(b-t);
+  c.strokeStyle=css('--grid');c.lineWidth=1;c.fillStyle=css('--muted');c.textAlign='right';c.textBaseline='middle';
+  ticks(yr[0],yr[1],5).forEach(y=>{if(!noGrid){c.beginPath();c.moveTo(l,Y(y));c.lineTo(r,Y(y));c.stroke();}c.fillText(y,l-5,Y(y));});
+  c.textAlign='center';c.textBaseline='top';ticks(xr[0],xr[1],7).forEach(x=>c.fillText(x,X(x),b+5));
+  c.strokeStyle=css('--muted');c.beginPath();c.moveTo(l,b);c.lineTo(r,b);c.stroke();
+  c.fillText(xl,(l+r)/2,b+20);c.save();c.translate(12,(t+b)/2);c.rotate(-Math.PI/2);c.fillText(yl,0,-6);c.restore();
+  return {X,Y};
+}
+function tip(cv,html,x,y){const t=cv.parentNode.querySelector('.tip');if(!html){t.style.display='none';return;}t.innerHTML=html;t.style.display='block';const pw=cv.parentNode.clientWidth;t.style.left=Math.max(4,Math.min(x+14,pw-t.offsetWidth-4))+'px';t.style.top=(y+10)+'px';}
+function line(c,pts,X,Y,col,w,dash){c.strokeStyle=col;c.lineWidth=w;c.lineJoin='round';c.setLineDash(dash||[]);c.beginPath();pts.forEach(([x,y],k)=>k?c.lineTo(X(x),Y(y)):c.moveTo(X(x),Y(y)));c.stroke();c.setLineDash([]);}
+function dot(c,x,y,col){c.fillStyle=col;c.strokeStyle=css('--bg');c.lineWidth=2;c.beginPath();c.arc(x,y,5,0,7);c.fill();c.stroke();}
+const num=id=>parseFloat($(id).value);
+function hover(cv,box,pick,draw){const c=cv.getContext('2d'),snap=c.getImageData(0,0,cv.width,cv.height);
+  cv.onmousemove=e=>{const rc=cv.getBoundingClientRect(),mx=e.clientX-rc.left,my=e.clientY-rc.top;if(mx<box.l||mx>box.r){c.putImageData(snap,0,0);tip(cv);return;}
+    c.putImageData(snap,0,0);const h=draw(c,pick(mx,my),mx,my);tip(cv,h,mx,my);};
+  cv.onmouseleave=()=>{c.putImageData(snap,0,0);tip(cv);};}
+const rpm=w=>w*60/(2*Math.PI);
+
+// ================= 2章：燃料の量 =================
+function fuelRun(){
+  const D=num('fD'),R=num('fR'),E=num('fE'),A=num('fA'),q=num('fQ');if(!(D>0&&R>0&&A>0&&q>0))return;
+  const ma=1.18*D/4/1000*E*1e6,mf=ma/A,tau=mf/1000/q*1000+0.4,cyc=120/R*1000,gps=ma*R/120*4/1000,lph=mf/1000*R/120*4*3600/745;
+  $('fKpi').innerHTML=`<div><small>1 気筒が 1 回に吸う空気</small><b>${ma.toFixed(0)} mg</b><small>エンジン全体 ${gps.toFixed(1)} g/s</small></div><div><small>1 回の噴射量</small><b>${mf.toFixed(1)} mg</b><small>体積で約 ${(mf/0.745).toFixed(0)} mm³（ガソリンの密度 0.745 g/cm³）</small></div><div><small>噴射の時間（パルス幅）</small><b>${tau.toFixed(2)} ms</b><small>1 サイクル（2 回転）は ${cyc.toFixed(1)} ms</small></div><div><small>燃料の消費</small><b>${lph.toFixed(1)} L/h</b></div>`;
+}
+// ================= 3章：λ と排出ガス =================
+const eoCO=l=>l<1?0.6+28*(1-l):0.1+0.5*Math.exp(-(l-1)*25),eoHC=l=>(400+6000*(l-1.1)**2+(l>1.3?(l-1.3)*9000:0))/100,eoNO=l=>(3200*Math.exp(-(((l-1.08)/0.12)**2))+150)/100;
+function lamChart(){
+  const cv=$('cA'),{c,w,h}=prep(cv),box={l:46,t:12,r:w-12,b:h-42},{X,Y}=frame(c,box,[0.8,1.4],[0,36],'λ（左：リッチ ← 1 → リーン）','CO % ／ HC・NOx ×100 ppm');
+  c.fillStyle=css('--acc3');c.globalAlpha=0.25;c.fillRect(X(0.995),box.t,X(1.005)-X(0.995),box.b-box.t);c.globalAlpha=1;
+  c.fillStyle=css('--muted');c.textAlign='center';c.textBaseline='top';[[0.88,'パワー最大'],[1.1,'燃費が一番よい']].forEach(([l,t])=>{c.strokeStyle=css('--muted');c.setLineDash([3,3]);c.beginPath();c.moveTo(X(l),box.t+14);c.lineTo(X(l),box.b);c.stroke();c.setLineDash([]);c.fillText(t,X(l),box.t)});
+  const L=[];for(let l=0.8;l<=1.4001;l+=0.005)L.push(l);
+  line(c,L.map(l=>[l,eoCO(l)]),X,Y,'#d0402c',2.5);line(c,L.map(l=>[l,Math.min(36,eoHC(l))]),X,Y,css('--acc2'),2.5);line(c,L.map(l=>[l,eoNO(l)]),X,Y,css('--acc4'),2.5);
+  hover(cv,box,mx=>Math.max(0.8,Math.min(1.4,0.8+(mx-box.l)/(box.r-box.l)*0.6)),(c,l)=>{dot(c,X(l),Y(eoNO(l)),css('--acc4'));return `<b>λ = ${l.toFixed(3)}</b>（AFR ${(l*14.7).toFixed(1)}）<br>CO ${eoCO(l).toFixed(2)} %<br>HC ${(eoHC(l)*100).toFixed(0)} ppm<br>NOx ${(eoNO(l)*100).toFixed(0)} ppm`;});
+}
+function co2Run(){const f=num('oF'),k=num('oT');if(!(f>0))return;$('oKpi').innerHTML=`<div><small>CO2 の排出</small><b>${(k/f).toFixed(0)} g/km</b></div><div><small>1 万 km 走ると</small><b>${(k/f*10000/1e6).toFixed(2)} t</b><small>燃料 ${(10000/f).toFixed(0)} L</small></div><div><small>100 km あたりの燃料</small><b>${(100/f).toFixed(1)} L</b></div>`;}
+// ================= 5章：三元触媒の浄化率 =================
+const lg=(x)=>1/(1+Math.exp(-x));
+function twc(l,a){const k=a<1?1.8:1;return{co:100*0.99*a**0.15*lg((l-0.993)/(0.003*k)),hc:100*0.97*a**0.2*lg((l-0.985)/(0.004*k)),no:100*0.985*a**0.15*lg(-(l-1.008)/(0.002*k))}}
+function twcRun(){
+  const L0=num('tL'),a=+$('tA').value;if(isNaN(L0))return;const e=twc(L0,a);
+  let lo=null,hi=null;for(let l=0.97;l<=1.03;l+=0.0002){const x=twc(l,a);if(Math.min(x.co,x.hc,x.no)>=80){if(lo===null)lo=l;hi=l}}
+  $('tKpi').innerHTML=`<div><small>CO の浄化率</small><b>${e.co.toFixed(1)}%</b></div><div><small>HC の浄化率</small><b>${e.hc.toFixed(1)}%</b></div><div><small>NOx の浄化率</small><b class="${e.no<80?'warn':''}">${e.no.toFixed(1)}%</b></div><div><small>3 つとも 80% 以上の λ の幅</small><b>${lo===null?'なし':'±'+((hi-lo)/2*100).toFixed(2)+'%'}</b><small>${lo===null?'':lo.toFixed(4)+' 〜 '+hi.toFixed(4)}</small></div>`;
+  const cv=$('cT'),{c,w,h}=prep(cv),box={l:46,t:12,r:w-12,b:h-42},{X,Y}=frame(c,box,[0.97,1.03],[0,100],'λ','浄化率 [%]');
+  if(lo!==null){c.fillStyle=css('--acc3');c.globalAlpha=0.25;c.fillRect(X(lo),box.t,X(hi)-X(lo),box.b-box.t);c.globalAlpha=1;}
+  c.fillStyle=css('--muted');c.textAlign='left';c.textBaseline='top';c.fillText('← リッチ：CO・HC が残る',box.l+6,box.t+4);c.textAlign='right';c.fillText('リーン：NOx が残る →',box.r-6,box.t+4);
+  const L=[];for(let l=0.97;l<=1.0301;l+=0.0005)L.push(l);
+  line(c,L.map(l=>[l,twc(l,a).co]),X,Y,'#d0402c',2.5);line(c,L.map(l=>[l,twc(l,a).hc]),X,Y,css('--acc2'),2.5);line(c,L.map(l=>[l,twc(l,a).no]),X,Y,css('--acc4'),2.5);
+  c.strokeStyle=css('--fg');c.setLineDash([3,3]);c.beginPath();c.moveTo(X(L0),box.t);c.lineTo(X(L0),box.b);c.stroke();c.setLineDash([]);
+  hover(cv,box,mx=>Math.max(0.97,Math.min(1.03,0.97+(mx-box.l)/(box.r-box.l)*0.06)),(c,l)=>{const x=twc(l,a);dot(c,X(l),Y(x.no),css('--acc4'));return `<b>λ = ${l.toFixed(4)}</b><br>CO ${x.co.toFixed(1)}%<br>HC ${x.hc.toFixed(1)}%<br>NOx ${x.no.toFixed(1)}%`;});
+}
+// ================= 6章：λ フィードバック =================
+function lamSim(p){
+  const dt=0.005,T=8,nd=Math.round(p.d/dt),buf=[];let F=1,v=0.45,rich=false,O=0.5*p.osc,sw=0,last=0,per=[],nox=0,co=0,swd=0,dRich=null;const log=[];
+  for(let k=0,t=0;t<T;k++,t=k*dt){
+    const dist=p.x&&t>=3&&t<6?1.03:1,lamE=dist/F;buf.push(lamE);const lam=buf[Math.max(0,buf.length-1-nd)];
+    v+=((lam<1?0.8:0.1)-v)*dt/0.05;const r=v>0.45;
+    if(r!==rich){rich=r;F+=r?-p.P:p.P;sw++;if(r){if(last)per.push(t-last);last=t}}else F+=(rich?-1:1)*p.I*dt;
+    const flux=(lam-1)*20*dt;let ld=1;O+=flux;if(O>p.osc){nox+=(O-p.osc);ld=lam;O=p.osc}else if(O<0){co+=-O;ld=lam;O=0}
+    const dr=ld<1;if(dRich===null)dRich=dr;if(dr!==dRich&&Math.abs(ld-1)>1e-4){swd++;dRich=dr}
+    if(k%4===0)log.push({t,lam,ld,O:O/p.osc});}
+  const pm=per.length?per.reduce((a,b)=>a+b,0)/per.length:0;return{log,nox,co,sw,swd,pm,amp:Math.max(...log.filter(o=>o.t>1).map(o=>Math.abs(o.lam-1)))};}
+function lamRun(){
+  const p={d:num('qD'),P:num('qP')/100,I:num('qI')/100,osc:+$('qO').value,x:$('qX').value==='1'};if(!(p.d>=0&&p.P>=0&&p.I>=0))return;
+  const S=lamSim(p);
+  $('qKpi').innerHTML=`<div><small>λ の揺れの幅（最大）</small><b>±${(S.amp*100).toFixed(2)}%</b></div><div><small>揺れの周期</small><b>${S.pm?S.pm.toFixed(2)+' s':'—'}</b><small>前のセンサーの切り替え ${S.sw} 回</small></div><div><small>すり抜け（NOx / CO、相当量）</small><b class="${S.nox+S.co>0.02?'warn':''}">${(S.nox*100).toFixed(1)} / ${(S.co*100).toFixed(1)}</b><small>0 なら OSC がすべて吸収</small></div><div><small>後ろのセンサーの切り替え</small><b>${S.swd} 回</b><small>${S.swd>S.sw*0.5?'前と同じように揺れる → 触媒劣化と判定':'ほぼ一定 → 触媒は正常'}</small></div>`;
+  const cv=$('cQ'),{c,w,h}=prep(cv),box={l:50,t:12,r:w-46,b:h-42},{X,Y}=frame(c,box,[0,8],[0.95,1.05],'時間 [s]','λ'),Y2=o=>box.b-o*(box.b-box.t);
+  if(p.x){c.fillStyle=css('--band');c.fillRect(X(3),box.t,X(6)-X(3),box.b-box.t);c.fillStyle=css('--muted');c.textAlign='center';c.textBaseline='top';c.fillText('吸気漏れ（3% リーン）',X(4.5),box.t+2);}
+  c.fillStyle=css('--muted');c.textAlign='left';c.textBaseline='middle';[0,50,100].forEach(v=>c.fillText(v+'%',box.r+3,Y2(v/100)));
+  c.fillStyle='#d0402c';c.globalAlpha=0.3;S.log.forEach(o=>{if(o.ld!==1)c.fillRect(X(o.t)-1,box.t,3,box.b-box.t)});c.globalAlpha=1;
+  c.strokeStyle=css('--acc2');c.lineWidth=2;c.setLineDash([6,4]);c.beginPath();S.log.forEach((o,i)=>i?c.lineTo(X(o.t),Y2(o.O)):c.moveTo(X(o.t),Y2(o.O)));c.stroke();c.setLineDash([]);
+  line(c,S.log.map(o=>[o.t,Math.max(0.95,Math.min(1.05,o.lam))]),X,Y,css('--acc'),2);line(c,S.log.map(o=>[o.t,Math.max(0.95,Math.min(1.05,o.ld))]),X,Y,css('--acc3'),2.5);
+  hover(cv,box,mx=>Math.max(0,Math.min(8,(mx-box.l)/(box.r-box.l)*8)),(c,t)=>{const o=S.log[Math.min(S.log.length-1,Math.round(t/0.02))];dot(c,X(o.t),Y(Math.max(0.95,Math.min(1.05,o.lam))),css('--acc'));return `<b>t = ${o.t.toFixed(2)} s</b><br>前 λ ${o.lam.toFixed(4)}<br>後ろ λ ${o.ld.toFixed(4)}<br>酸素 ${(o.O*100).toFixed(0)}%`;});
+}
+// ================= 10章：冷間始動 =================
+function cold(p){
+  const dt=0.5,cc=p.pos==="cc",C=cc?0.5:1.2,L=cc?0.1:0.5,tp=cc?10:80,ls=cc?20:110,eta=T=>0.98/(1+Math.exp(-(T-p.T50)/22));
+  let Tc=p.Ta,cum={hc:0,co:0,no:0,hce:0},dist=0,lo=null,c60=0;const log=[];
+  if(p.m==="ehc")Tc=Math.max(Tc,300);
+  for(let t=0;t<=300;t+=dt){
+    const drive=t>=20,ret=p.m==="ret"&&t<40,mf=(drive?18+8*Math.sin((t-20)/15):8)*(ret?1.3:1),v=drive?25+15*Math.sin((t-20)/15):0;
+    const Tss=(drive?650:550)+(ret?200:0),Teo=p.Ta+(Tss-p.Ta)*(1-Math.exp(-t/15)),Tin=Teo-(Teo-p.Ta)*L*Math.exp(-t/tp)-ls*(Teo-p.Ta)/600;
+    const boost=1+1.5*Math.exp(-t/15),hcE=25*boost*Math.sqrt(mf/15),coE=200*boost*Math.pow(mf/15,0.6),noE=15*(mf/15)*(1-0.3*Math.exp(-t/20))*(ret?0.7:1);
+    const e=eta(Tc),Qg=0.9*mf/1000*1.1*(Tin-Tc),Qx=e*(hcE*45+coE*10)/1000*0.3,Pe=p.m==='ehc'&&t<30?2*0.6:0;
+    Tc+=(Qg+Qx+Pe-0.004*(Tc-p.Ta))/C*dt;
+    cum.hc+=hcE*(1-e)*dt;cum.co+=coE*(1-e)*dt;cum.no+=noE*(1-0.98*e)*dt;cum.hce+=hcE*dt;dist+=v/3.6*dt;if(lo===null&&e>=0.5)lo=t;if(t<=60)c60=cum.hc;
+    if(Math.round(t*2)%4===0)log.push({t,Teo,Tin,Tc,e,hc:cum.hc,hce:cum.hce});}
+  return{log,cum,dist,lo,c60};}
+function coldRun(){
+  const p={Ta:num('kTa'),pos:$('kP').value,m:$('kM').value,T50:+$('kA').value};if(isNaN(p.Ta))return;
+  const S=cold(p),B=cold({...p,m:'none'});
+  $('kKpi').innerHTML=`<div><small>ライトオフ（浄化率 50%）</small><b>${S.lo===null?'<span class="warn">300 秒で届かない</span>':S.lo.toFixed(0)+' 秒'}</b><small>対策なしなら ${B.lo===null?'300 秒以上':B.lo.toFixed(0)+' 秒'}</small></div><div><small>排気管から出た HC（300 秒）</small><b>${S.cum.hc.toFixed(0)} mg</b><small>対策なしの ${(S.cum.hc/B.cum.hc*100).toFixed(0)}%、最初の 60 秒で ${(S.c60/S.cum.hc*100).toFixed(0)}%</small></div><div><small>CO / NOx（300 秒）</small><b>${(S.cum.co/1000).toFixed(2)} / ${(S.cum.no/1000).toFixed(3)} g</b></div><div><small>走行距離あたり（${(S.dist/1000).toFixed(2)} km）</small><b>HC ${(S.cum.hc/S.dist).toFixed(3)} g/km</b><small>CO ${(S.cum.co/S.dist).toFixed(2)}、NOx ${(S.cum.no/S.dist).toFixed(3)} g/km（始動直後だけの値）</small></div>`;
+  {const cv=$('cK'),{c,w,h}=prep(cv),box={l:46,t:12,r:w-46,b:h-42},{X,Y}=frame(c,box,[0,300],[Math.min(0,Math.floor(p.Ta/50)*50),900],'時間 [s]','温度 [℃]'),Y2=e=>box.b-e*(box.b-box.t);
+   c.fillStyle=css('--muted');c.textAlign='left';c.textBaseline='middle';[0,50,100].forEach(v=>c.fillText(v+'%',box.r+3,Y2(v/100)));
+   c.fillStyle=css('--band');c.fillRect(box.l,box.t,X(20)-box.l,box.b-box.t);c.textAlign='left';c.textBaseline='top';c.fillStyle=css('--muted');c.fillText('アイドル',box.l+3,box.t+2);
+   line(c,S.log.map(o=>[o.t,o.Teo]),X,Y,css('--acc2'),2);line(c,S.log.map(o=>[o.t,o.Tin]),X,Y,css('--acc4'),2,[6,4]);line(c,S.log.map(o=>[o.t,o.Tc]),X,Y,'#d0402c',2.5);
+   c.strokeStyle=css('--acc3');c.lineWidth=2.5;c.beginPath();S.log.forEach((o,i)=>i?c.lineTo(X(o.t),Y2(o.e)):c.moveTo(X(o.t),Y2(o.e)));c.stroke();
+   hover(cv,box,mx=>Math.max(0,Math.min(300,(mx-box.l)/(box.r-box.l)*300)),(c,t)=>{const o=S.log.reduce((u,b)=>Math.abs(b.t-t)<Math.abs(u.t-t)?b:u);dot(c,X(o.t),Y(o.Tc),'#d0402c');return `<b>${o.t.toFixed(0)} 秒</b><br>エンジン出口 ${o.Teo.toFixed(0)} ℃<br>触媒の入口 ${o.Tin.toFixed(0)} ℃<br>触媒 ${o.Tc.toFixed(0)} ℃<br>HC の浄化率 ${(o.e*100).toFixed(0)}%`;});}
+  {const ym=Math.max(B.cum.hc,S.log[S.log.length-1].hce/10)*1.1,cv=$('cH'),{c,w,h}=prep(cv),box={l:52,t:12,r:w-12,b:h-42},{X,Y}=frame(c,box,[0,300],[0,Math.ceil(ym/100)*100],'時間 [s]','HC 累計 [mg]');
+   line(c,S.log.map(o=>[o.t,o.hce/10]),X,Y,css('--muted'),1.5,[2,3]);line(c,B.log.map(o=>[o.t,o.hc]),X,Y,css('--fg'),2,[6,4]);line(c,S.log.map(o=>[o.t,o.hc]),X,Y,'#d0402c',2.5);
+   hover(cv,box,mx=>Math.max(0,Math.min(300,(mx-box.l)/(box.r-box.l)*300)),(c,t)=>{const i=S.log.reduce((u,b,k)=>Math.abs(b.t-t)<Math.abs(S.log[u].t-t)?k:u,0),o=S.log[i],b=B.log[i];dot(c,X(o.t),Y(o.hc),'#d0402c');return `<b>${o.t.toFixed(0)} 秒</b><br>今の設定 ${o.hc.toFixed(0)} mg<br>対策なし ${b.hc.toFixed(0)} mg<br>エンジンから出た HC ${o.hce.toFixed(0)} mg`;});}
+}
+
+let tmr=null;const later=f=>{clearTimeout(tmr);tmr=setTimeout(f,120)};
+function all(){fuelRun();lamChart();co2Run();twcRun();lamRun();coldRun();}
+document.querySelectorAll('.calc input,.calc select').forEach(e=>e.addEventListener('input',()=>later(all)));
+addEventListener('resize',()=>later(all));dark.addEventListener('change',all);
+all();
+</script>
+</body>
+</html>

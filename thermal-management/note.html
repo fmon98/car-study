@@ -1,0 +1,431 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>熱マネジメント学習ノート</title>
+<style>
+:root{--bg:#fbfaf7;--fg:#1f2328;--muted:#5b6470;--line:#d9d5cc;--acc:#1f5fa8;--acc2:#b8561d;--acc3:#2f7d4a;--acc4:#7a4fb0;--box:#f1eee7;--eq:#eef3fa;--grid:#e4e0d8;--band:rgba(184,86,29,.13)}
+@media (prefers-color-scheme:dark){:root{--bg:#17191c;--fg:#e6e6e3;--muted:#a3a9b1;--line:#3a3d42;--acc:#79aef0;--acc2:#f0a06b;--acc3:#6cc58a;--acc4:#b896e8;--box:#212328;--eq:#1d2633;--grid:#2c2f34;--band:rgba(240,160,107,.16)}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.8 "Yu Gothic UI","Meiryo",sans-serif}
+.wrap{max-width:920px;margin:0 auto;padding:24px 16px 80px}
+h1{font-size:1.9em;margin:.2em 0 .1em}
+h2{font-size:1.4em;margin:2.2em 0 .6em;padding-bottom:.2em;border-bottom:2px solid var(--acc)}
+h3{font-size:1.12em;margin:1.6em 0 .4em;color:var(--acc)}
+.lead{color:var(--muted)}
+nav{background:var(--box);border:1px solid var(--line);border-radius:8px;padding:12px 18px;margin:20px 0}
+nav ol{margin:0;padding-left:1.4em;columns:2}
+nav a,.lead a{color:var(--acc);text-decoration:none}
+.eq{background:var(--eq);border-left:4px solid var(--acc);padding:10px 16px;margin:12px 0;font-family:"Cambria Math","Cambria","Times New Roman",serif;font-size:1.12em;overflow-x:auto;white-space:nowrap}
+.eq .c{font-family:"Yu Gothic UI",sans-serif;font-size:.8em;color:var(--muted);margin-left:1.2em}
+.var{font-size:.92em;color:var(--muted);margin:-4px 0 12px 4px}
+.ex{background:var(--box);border:1px solid var(--line);border-left:4px solid var(--acc2);border-radius:6px;padding:10px 16px;margin:14px 0}
+.ex b.t{color:var(--acc2)}
+table{border-collapse:collapse;width:100%;margin:10px 0;font-size:.95em}
+th,td{border:1px solid var(--line);padding:6px 10px;text-align:left;vertical-align:top}
+th{background:var(--box)}
+.tbl{overflow-x:auto}
+figure{margin:16px 0;text-align:center}
+figure svg{max-width:100%;height:auto}
+figcaption{font-size:.9em;color:var(--muted)}
+svg text{fill:var(--fg);font-family:"Yu Gothic UI",sans-serif}
+.s{stroke:var(--fg);fill:none;stroke-width:2}
+.f1{fill:var(--acc);opacity:.25;stroke:var(--acc);stroke-width:2}
+.f2{fill:var(--acc2);opacity:.25;stroke:var(--acc2);stroke-width:2}
+.f3{fill:var(--acc3);opacity:.25;stroke:var(--acc3);stroke-width:2}
+.f4{fill:var(--acc4);opacity:.25;stroke:var(--acc4);stroke-width:2}
+.calc{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px;background:var(--box);padding:14px;border-radius:8px;border:1px solid var(--line)}
+.calc label{font-size:.9em;color:var(--muted);display:block}
+.calc input,.calc select{width:100%;padding:5px 8px;font-size:1em;border:1px solid var(--line);border-radius:4px;background:var(--bg);color:var(--fg)}
+.num td:nth-child(n+2){text-align:right;font-variant-numeric:tabular-nums}
+.note{font-size:.9em;color:var(--muted)}
+.chart{position:relative;background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:8px;margin:12px 0}
+.chart h4{margin:0 0 4px;font-size:.95em}
+.chart canvas{width:100%;display:block}
+.tip{position:absolute;pointer-events:none;background:var(--box);border:1px solid var(--line);border-radius:6px;padding:4px 8px;font-size:.82em;line-height:1.5;display:none;white-space:nowrap;box-shadow:0 2px 6px rgba(0,0,0,.15);z-index:2}
+.legend{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:.82em;color:var(--muted);margin-top:4px;align-items:center}
+.legend i{display:inline-block;width:20px;height:0;margin-right:4px;vertical-align:middle}
+.legend b.sw{display:inline-block;width:12px;height:12px;border-radius:2px;margin-right:4px;vertical-align:-1px}
+.kpi{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin:12px 0}
+.kpi div{background:var(--box);border:1px solid var(--line);border-radius:8px;padding:8px 12px}
+.kpi small{display:block;color:var(--muted);font-size:.82em}
+.kpi b{font-size:1.5em;font-variant-numeric:tabular-nums}
+.warn{color:#d0402c;font-weight:bold}
+.eq .c{display:block;margin:4px 0 0;white-space:normal}
+</style>
+</head>
+<body>
+<div class="wrap">
+<div style="font-size:.9em;margin:0 0 4px"><a href="../index.html" style="color:var(--acc);text-decoration:none">← トップ（目次）へ戻る</a></div>
+<h1>熱マネジメント・空調学習ノート</h1>
+<p class="lead">クルマの中では、エンジン・モーター・インバーター・バッテリーが熱を出し、それぞれに「ちょうどよい温度」があります。さらに乗る人のために、車内を冷やしたり温めたりする必要もあります。この熱を<b>集めて・運んで・捨てる（または使い回す）</b>仕組みが<b>熱マネジメント</b>です。エンジンの冷却、ラジエーター、エアコンの冷凍サイクル、EV のヒートポンプとバッテリーの温度管理を、図と式でまとめ、最後に<b>冬の EV の航続距離が暖房でどれだけ減るか</b>を試すシミュレーションがあります。ブラウザでそのまま開けます（オフライン可）。<br>
+<b>▶ <a href="3d.html">3D構造ビューア</a></b>（エンジンの冷却回路、エアコンとヒートポンプの冷媒の流れ、バッテリーの温度管理を立体的に動かして見られます）<br>
+関連：<b><a href="../engine/note.html">エンジン学習ノート</a></b>（熱効率と損失）／<b><a href="../electric-powertrain/note.html">電動パワートレイン学習ノート</a></b>（モーター・インバーター・バッテリーの損失と充電）</p>
+
+<nav><b>目次</b>
+<ol>
+<li><a href="#s1">熱マネジメントの全体像</a></li>
+<li><a href="#s2">熱の運び方の基礎</a></li>
+<li><a href="#s3">エンジンの冷却系とサーモスタット</a></li>
+<li><a href="#s4">ラジエーターと熱交換器</a></li>
+<li><a href="#s5">エアコンの冷凍サイクル</a></li>
+<li><a href="#s6">ヒートポンプ（EV の暖房）</a></li>
+<li><a href="#s7">バッテリーの温度管理</a></li>
+<li><a href="#s8">統合熱マネジメント</a></li>
+<li><a href="#s9">計算ツール：冬と夏の EV の電費と航続距離</a></li>
+</ol></nav>
+
+<!-- ================= 1 ================= -->
+<h2 id="s1">1. 熱マネジメントの全体像</h2>
+<p>熱マネジメントは、次の 3 つの役割に分けると分かりやすくなります。</p>
+<figure>
+<svg viewBox="0 0 860 220" width="860">
+<defs><marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" style="fill:var(--fg)"/></marker></defs>
+<rect x="20" y="30" width="250" height="150" rx="10" class="f2"/><text x="145" y="58" text-anchor="middle" font-weight="bold">熱を出す</text><text x="145" y="86" text-anchor="middle" font-size="13">エンジン（燃料の熱の 6 割以上が損失）</text><text x="145" y="108" text-anchor="middle" font-size="13">モーター・インバーター</text><text x="145" y="130" text-anchor="middle" font-size="13">バッテリー（充放電の I²R）</text><text x="145" y="152" text-anchor="middle" font-size="13">日射・外気（夏の車内）</text>
+<rect x="305" y="30" width="250" height="150" rx="10" class="f1"/><text x="430" y="58" text-anchor="middle" font-weight="bold">熱を運ぶ</text><text x="430" y="86" text-anchor="middle" font-size="13">冷却水（LLC）＋ポンプ</text><text x="430" y="108" text-anchor="middle" font-size="13">冷媒＋コンプレッサー</text><text x="430" y="130" text-anchor="middle" font-size="13">空気＋ファン・ブロワー</text><text x="430" y="152" text-anchor="middle" font-size="13">バルブで流れる道を切り替える</text>
+<rect x="590" y="30" width="250" height="150" rx="10" class="f3"/><text x="715" y="58" text-anchor="middle" font-weight="bold">捨てる・使う</text><text x="715" y="86" text-anchor="middle" font-size="13">ラジエーターで外気へ捨てる</text><text x="715" y="108" text-anchor="middle" font-size="13">ヒーターコアで車内の暖房に使う</text><text x="715" y="130" text-anchor="middle" font-size="13">ヒートポンプで外気から汲み上げる</text><text x="715" y="152" text-anchor="middle" font-size="13">冷えた部品を温める（暖機・予熱）</text>
+<path d="M270,105 H301" class="s" marker-end="url(#ar)"/><path d="M555,105 H586" class="s" marker-end="url(#ar)"/>
+<text x="430" y="207" text-anchor="middle" font-size="13" style="fill:var(--muted)">目的：部品を適温に保つ（性能・寿命・安全）＋ 乗る人を快適にする ＋ そのための電力・燃料を減らす</text>
+</svg>
+<figcaption>図1　熱マネジメントの 3 つの役割</figcaption>
+</figure>
+<div class="tbl"><table>
+<tr><th>部品</th><th>ちょうどよい温度の目安</th><th>熱くなりすぎると</th><th>冷たすぎると</th><th>主な冷やし方</th></tr>
+<tr><td><b>エンジン</b></td><td>冷却水 80〜105 ℃</td><td>ノッキング、部品の変形・焼き付き（オーバーヒート）</td><td>オイルが硬く摩擦が増え、燃費と排ガスが悪化</td><td>冷却水＋ラジエーター</td></tr>
+<tr><td><b>モーター</b></td><td>巻線 〜150 ℃、磁石 〜120 ℃</td><td>巻線の絶縁が傷む、磁石の磁力が弱まる（減磁）</td><td>特に問題なし（廃熱が少ない）</td><td>冷却水・オイル（ATF）を吹き付ける</td></tr>
+<tr><td><b>インバーター</b></td><td>半導体チップ 〜150〜175 ℃（冷却水は 65 ℃ 以下）</td><td>チップの破壊、寿命の低下</td><td>特に問題なし</td><td>冷却水（冷却板）</td></tr>
+<tr><td><b>バッテリー</b></td><td>20〜40 ℃</td><td>劣化が速まる、最悪は熱暴走（発火）</td><td>出力・充電の制限、リチウムの析出</td><td>冷却水＋チラー、空気</td></tr>
+<tr><td><b>車内</b></td><td>22〜25 ℃、曇らないこと</td><td>熱中症、居眠り</td><td>窓の曇り・凍結（視界＝安全）</td><td>エアコン・ヒーター</td></tr>
+</table></div>
+<p>エンジン車は<b>熱が余っている</b>ので「どう捨てるか」が中心ですが、EV は効率が高く<b>熱が足りない</b>ので「どう作り、どう使い回すか」が中心になります。EV では冬の暖房に走行と同じくらいの電力を使うこともあり、熱マネジメントがそのまま<b>航続距離</b>に効きます（9 章）。</p>
+
+<!-- ================= 2 ================= -->
+<h2 id="s2">2. 熱の運び方の基礎</h2>
+<p>熱の伝わり方には、<b>伝導</b>（物の中を伝わる）、<b>対流</b>（流れる水や空気が運ぶ）、<b>放射</b>（光・赤外線として出る）の 3 つがあります。クルマの冷却は、ほとんどが流体（冷却水・空気・冷媒）で運ぶ<b>対流</b>です。流体が運べる熱は、流す量と温度の変化で決まります。</p>
+<div class="eq">Q = ṁ · c · ΔT 　，　Q = U · A · ΔT<sub>m</sub> <span class="c">ṁ：質量流量 [kg/s]、c：比熱 [kJ/(kg·K)]（水 4.2、冷却水 LLC 50% で約 3.5、空気 1.0）、ΔT：入口と出口の温度差。U·A：熱の通りやすさ（熱通過率 × 面積）、ΔT<sub>m</sub>：2 つの流体の平均の温度差</span></div>
+<div class="calc">
+<div><label>冷却水の流量 [L/min]</label><input id="hQ" type="number" value="100"></div>
+<div><label>入口と出口の温度差 ΔT [K]</label><input id="hT" type="number" value="8"></div>
+<div><label>運びたい熱 [kW]</label><input id="hP" type="number" value="60"></div>
+</div>
+<div class="kpi" id="hKpi"></div>
+<p>水は同じ体積で空気の約 3,000 倍の熱を運べます。だから、エンジンやバッテリーの中は<b>冷却水</b>で熱を集め、最後に面積の大きい<b>ラジエーター</b>で空気へ渡す、という 2 段構えになっています。</p>
+
+<!-- ================= 3 ================= -->
+<h2 id="s3">3. エンジンの冷却系とサーモスタット</h2>
+<p>エンジンの周りには冷却水の通り道（<b>ウォータージャケット</b>）があり、<b>ウォーターポンプ</b>で冷却水を回します。冷却水は凍らず錆びないように、水にエチレングリコールなどを混ぜた <b>LLC</b>（ロングライフクーラント）を使います。</p>
+<figure>
+<svg viewBox="0 0 860 260" width="860">
+<defs><marker id="ar2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" style="fill:var(--acc2)"/></marker><marker id="ar3" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" style="fill:var(--acc)"/></marker></defs>
+<rect x="40" y="50" width="120" height="170" rx="6" class="f1"/><text x="100" y="128" text-anchor="middle" font-weight="bold">ラジエーター</text><text x="100" y="150" text-anchor="middle" font-size="12">外気へ熱を捨てる</text>
+<circle cx="100" cy="240" r="0" />
+<rect x="330" y="80" width="190" height="130" rx="10" class="f2"/><text x="425" y="135" text-anchor="middle" font-weight="bold">エンジン</text><text x="425" y="158" text-anchor="middle" font-size="12">ウォータージャケット</text>
+<rect x="240" y="30" width="80" height="40" rx="6" class="f4"/><text x="280" y="55" text-anchor="middle" font-size="13">サーモ</text>
+<circle cx="280" cy="225" r="22" class="f3"/><text x="280" y="230" text-anchor="middle" font-size="12">ポンプ</text>
+<rect x="640" y="90" width="150" height="70" rx="6" class="f2"/><text x="715" y="120" text-anchor="middle" font-weight="bold">ヒーターコア</text><text x="715" y="142" text-anchor="middle" font-size="12">車内の暖房</text>
+<path d="M425,80 V50 H324" style="stroke:var(--acc2);stroke-width:3;fill:none" marker-end="url(#ar2)"/>
+<path d="M240,50 H164" style="stroke:var(--acc2);stroke-width:3;fill:none" marker-end="url(#ar2)"/><text x="200" y="42" text-anchor="middle" font-size="12">熱い時だけ</text>
+<path d="M100,220 V225 H254" style="stroke:var(--acc);stroke-width:3;fill:none" marker-end="url(#ar3)"/>
+<path d="M280,70 V200" style="stroke:var(--acc2);stroke-width:2.5;fill:none;stroke-dasharray:6 4" marker-end="url(#ar2)"/><text x="292" y="140" font-size="12">バイパス</text>
+<path d="M302,225 H425 V214" style="stroke:var(--acc);stroke-width:3;fill:none" marker-end="url(#ar3)"/>
+<path d="M520,110 H636" style="stroke:var(--acc2);stroke-width:3;fill:none" marker-end="url(#ar2)"/>
+<path d="M715,160 V240 H306" style="stroke:var(--acc);stroke-width:2.5;fill:none" marker-end="url(#ar3)"/>
+</svg>
+<figcaption>図2　エンジンの冷却回路（オレンジ＝熱い冷却水、青＝冷えた冷却水）</figcaption>
+</figure>
+<p><b>サーモスタット</b>は、冷却水の温度で開く弁です。冷たいうちは閉じていて、冷却水はラジエーターを通らずに<b>バイパス</b>でエンジンに戻ります。約 82 ℃ で開き始め、約 95 ℃ で全開になります。これで、始動後はすばやく温まり（<b>暖機</b>）、温まった後は外気温や負荷が変わっても一定の温度に保たれます。最近は、電気で開き具合を決める<b>電子制御サーモスタット</b>や、必要なときだけ回す<b>電動ウォーターポンプ</b>も使われます。</p>
+<p>下は、エンジンに入る熱と、ラジエーター・ヒーターから出ていく熱の釣り合いから、冷却水温を 1 秒ごとに計算したものです。サーモスタットがない（いつも全開）と、冬はいつまでも温まらないことが分かります。</p>
+<div class="eq">C · dT/dt = Q<sub>エンジン</sub> − x · Q<sub>ラジエーター</sub>(T, 車速) − Q<sub>ヒーター</sub> − Q<sub>放熱</sub> <span class="c">C：エンジンと冷却水の熱容量（80 kJ/K）、x：サーモスタットの開き具合（0.005〜1）</span></div>
+<div class="calc">
+<div><label>外気温 [℃]</label><input id="wTa" type="number" value="-5"></div>
+<div><label>走り方</label><select id="wM"><option value="15,30">市街地（30 km/h、冷却水へ 15 kW）</option><option value="25,60" selected>郊外（60 km/h、25 kW）</option><option value="35,100">高速道路（100 km/h、35 kW）</option><option value="55,50">登り坂（50 km/h、55 kW）</option></select></div>
+<div><label>暖房</label><select id="wH"><option value="1" selected>使う</option><option value="0">使わない</option></select></div>
+</div>
+<div class="kpi" id="wKpi"></div>
+<div class="chart"><h4>冷却水温 [℃] とサーモスタットの開き具合</h4><canvas id="cW" height="300"></canvas><div class="tip"></div>
+<div class="legend"><span><i style="border-top:2.5px solid var(--acc2)"></i>サーモスタットあり</span><span><i style="border-top:2.5px dashed var(--acc)"></i>サーモスタットなし（常に全開）</span><span><i style="border-top:2px solid var(--acc3)"></i>サーモスタットの開き具合（右の目盛り）</span></div></div>
+<p class="note">モデル：ラジエーターは 4 章と同じ ε-NTU のモデル（前面 0.45 m²、走行風は車速の 20%）。冷却水が 100 ℃ を超えると電動ファン（コアを通る風速 3 m/s）が回る。ヒーターは最大 5 kW。エンジン表面からの放熱 0.03 kW/K。</p>
+
+<!-- ================= 4 ================= -->
+<h2 id="s4">4. ラジエーターと熱交換器</h2>
+<p><b>ラジエーター</b>は、冷却水が通る細い管（チューブ）と、その間の薄い波形の板（<b>フィン</b>）でできています。フィンで空気に触れる面積を何十倍にも増やしています。冷却水と空気は直角に交わって流れます（<b>直交流</b>）。走っている間は走行風、止まっているときや熱いときは<b>電動ファン</b>で空気を通します。</p>
+<p>熱交換器の性能は、<b>ε-NTU 法</b>で計算します。ε（温度効率）は「理想的に交換できる熱のうち、実際に交換できる割合」です。</p>
+<div class="eq">Q = ε · C<sub>min</sub> · (T<sub>水,入口</sub> − T<sub>空気,入口</sub>) 　，　NTU = U·A / C<sub>min</sub> 　，　C = ṁ · c <span class="c">C<sub>min</sub>：冷却水と空気のうち C の小さい方（ふつうは空気）。NTU が大きい（面積が大きい）ほど ε は 1 に近づく</span></div>
+<div class="eq">ε ≈ 1 − exp[ (NTU<sup>0.22</sup> / C<sub>r</sub>) · (exp(−C<sub>r</sub> · NTU<sup>0.78</sup>) − 1) ] <span class="c">直交流（両方とも混ざらない）の近似式。C<sub>r</sub> = C<sub>min</sub>/C<sub>max</sub></span></div>
+<div class="calc">
+<div><label>冷却水の入口温度 [℃]</label><input id="rTw" type="number" value="95"></div>
+<div><label>外気温 [℃]</label><input id="rTa" type="number" value="35"></div>
+<div><label>冷却水の流量 [L/min]</label><input id="rF" type="number" value="100"></div>
+<div><label>ラジエーターの前面の面積 [m²]</label><input id="rA" type="number" step="0.05" value="0.45"></div>
+</div>
+<div class="kpi" id="rKpi"></div>
+<div class="chart"><h4>車速とラジエーターの放熱量 [kW]</h4><canvas id="cRad" height="280"></canvas><div class="tip"></div>
+<div class="legend"><span><i style="border-top:2.5px solid var(--acc)"></i>ファンを回す</span><span><i style="border-top:2.5px dashed var(--acc2)"></i>ファンなし（走行風だけ）</span></div></div>
+<p>止まっていると走行風がないので、渋滞や登り坂の後にゆっくり走るときが一番オーバーヒートしやすい場面です。逆に高速では冷えすぎて空気抵抗も増えるので、グリルの奥に<b>シャッター（アクティブグリルシャッター）</b>を付けて、必要ないときは閉じる車もあります（空力とNVH学習ノート参照）。</p>
+
+<!-- ================= 5 ================= -->
+<h2 id="s5">5. エアコンの冷凍サイクル</h2>
+<p>エアコンは、<b>冷媒</b>（低い温度で蒸発しやすい液体。現在は地球温暖化への影響が小さい R1234yf が主流）を、「圧縮 → 冷やして液にする → 圧力を下げる → 蒸発させる」とくり返すことで、<b>低い温度の所から熱を奪い、高い温度の所へ捨てます</b>。液体が蒸発するときにまわりから熱を奪う（汗が乾くと涼しいのと同じ）性質を使っています。</p>
+<figure>
+<svg viewBox="0 0 860 300" width="860">
+<defs><marker id="ar4" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" style="fill:var(--fg)"/></marker></defs>
+<rect x="300" y="20" width="260" height="60" rx="8" class="f2"/><text x="430" y="46" text-anchor="middle" font-weight="bold">② コンデンサー（凝縮器）</text><text x="430" y="68" text-anchor="middle" font-size="12">車の前で外気へ熱を捨て、ガス → 液</text>
+<rect x="300" y="220" width="260" height="60" rx="8" class="f1"/><text x="430" y="246" text-anchor="middle" font-weight="bold">④ エバポレーター（蒸発器）</text><text x="430" y="268" text-anchor="middle" font-size="12">車内の空気から熱を奪い、液 → ガス</text>
+<circle cx="150" cy="150" r="52" class="f4"/><text x="150" y="146" text-anchor="middle" font-weight="bold">① コンプ</text><text x="150" y="166" text-anchor="middle" font-size="12">圧縮して高温に</text>
+<rect x="660" y="120" width="140" height="60" rx="8" class="f3"/><text x="730" y="146" text-anchor="middle" font-weight="bold">③ 膨張弁</text><text x="730" y="166" text-anchor="middle" font-size="12">圧力を下げ低温に</text>
+<path d="M150,98 V50 H296" class="s" marker-end="url(#ar4)"/><text x="160" y="80" font-size="12" style="fill:var(--acc2)">高温・高圧のガス</text>
+<path d="M560,50 H730 V116" class="s" marker-end="url(#ar4)"/><text x="640" y="95" font-size="12" style="fill:var(--acc2)">高圧の液</text>
+<path d="M730,180 V250 H564" class="s" marker-end="url(#ar4)"/><text x="640" y="215" font-size="12" style="fill:var(--acc)">低温・低圧の霧（液＋ガス）</text>
+<path d="M300,250 H150 V206" class="s" marker-end="url(#ar4)"/><text x="160" y="232" font-size="12" style="fill:var(--acc)">低圧のガス</text>
+<text x="430" y="150" text-anchor="middle" font-size="13" style="fill:var(--muted)">高圧側（1.0〜1.6 MPa）</text><text x="430" y="172" text-anchor="middle" font-size="13" style="fill:var(--muted)">低圧側（0.2〜0.4 MPa）</text>
+</svg>
+<figcaption>図3　冷凍サイクル（冷房のとき）</figcaption>
+</figure>
+<p>エンジン車のコンプレッサーはベルトでエンジンに回されますが、EV やハイブリッド車は<b>電動コンプレッサー</b>（高電圧のモーターで回す）を使うので、エンジンが止まっていても冷房できます。性能は <b>COP</b>（成績係数：使った電力の何倍の熱を運べたか）で表します。理論上の上限は、蒸発温度と凝縮温度だけで決まる<b>カルノーサイクル</b>の COP です。</p>
+<div class="eq">COP<sub>冷房</sub> = Q<sub>蒸発</sub> / W 　≦　T<sub>L</sub> / (T<sub>H</sub> − T<sub>L</sub>) 　，　Q<sub>凝縮</sub> = Q<sub>蒸発</sub> + W 　，　COP<sub>暖房</sub> = COP<sub>冷房</sub> + 1 <span class="c">T<sub>L</sub>：蒸発温度、T<sub>H</sub>：凝縮温度（絶対温度 K）。実際の COP はカルノーの 40〜50% 程度</span></div>
+<div class="calc">
+<div><label>蒸発温度 [℃]</label><input id="cTe" type="number" value="3"></div>
+<div><label>凝縮温度 [℃]</label><input id="cTc" type="number" value="50"></div>
+<div><label>カルノーに対する効率</label><input id="cEt" type="number" step="0.05" value="0.45"></div>
+<div><label>冷房の負荷 [kW]</label><input id="cQ" type="number" step="0.5" value="3"></div>
+</div>
+<div class="kpi" id="cKpi"></div>
+<p class="note">冷媒の圧力は R1234yf の飽和圧力の近似式 ln p[MPa] = 7.91 − 2471 / T[K] で計算。真夏の車内の冷房負荷は、日射（窓から 0.5〜1 kW）、外気の侵入と換気、人（1 人約 0.1 kW）、内装に溜まった熱などで、走り出した直後は 4〜6 kW、落ち着くと 1.5〜3 kW 程度。</p>
+
+<!-- ================= 6 ================= -->
+<h2 id="s6">6. ヒートポンプ（EV の暖房）</h2>
+<p>エンジン車は、エンジンの廃熱（冷却水）を<b>ヒーターコア</b>に通すだけで暖房できます。EV には大きな廃熱がないので、電気で熱を作る必要があります。</p>
+<div class="tbl"><table>
+<tr><th>方式</th><th>仕組み</th><th>COP</th><th>長所・短所</th></tr>
+<tr><td><b>PTC ヒーター</b></td><td>電気を流すと発熱する素子（温度が上がると抵抗が増えて、熱くなりすぎない）</td><td>約 1（電気 1 kW → 熱 1 kW）</td><td>安く確実で、極寒でも使える。電力をたくさん使う</td></tr>
+<tr><td><b>ヒートポンプ</b></td><td>冷凍サイクルを逆向きに使い、<b>冷たい外気から熱を汲み上げて</b>車内へ運ぶ</td><td>2〜4（外気温で変わる）</td><td>電力が 1/2〜1/3 で済む。外気が寒いほど COP が下がり、外の熱交換器に霜が付く</td></tr>
+<tr><td><b>ヒートポンプ＋廃熱回収</b></td><td>外気だけでなく、モーター・インバーター・バッテリーの冷却水からも熱を汲み上げる</td><td>さらに高い</td><td>配管とバルブが複雑になる（8 章の統合熱マネジメント）</td></tr>
+</table></div>
+<p>ヒートポンプでは、<b>車の前の熱交換器が「蒸発器」</b>になり（外気より冷たい冷媒が、外気から熱を受け取る）、<b>車内の熱交換器が「凝縮器」</b>になります。冷房のときとちょうど逆の役割です（3D 構造ビューア②で切り替えられます）。</p>
+<div class="eq">Q<sub>暖房</sub> = k · (T<sub>室内</sub> − T<sub>外</sub>) 　，　P<sub>PTC</sub> = Q<sub>暖房</sub> / 0.95 　，　P<sub>HP</sub> = Q<sub>暖房</sub> / COP<sub>暖房</sub>(T<sub>外</sub>) <span class="c">k：車体からの熱の逃げやすさ（換気を含む）[kW/K]</span></div>
+<div class="calc">
+<div><label>設定室温 [℃]</label><input id="pTr" type="number" value="22"></div>
+<div><label>熱の逃げやすさ k [kW/K]</label><input id="pK" type="number" step="0.01" value="0.12"></div>
+<div><label>カルノーに対する効率</label><input id="pEt" type="number" step="0.05" value="0.45"></div>
+<div><label>外気温（表示用）[℃]</label><input id="pTa" type="number" value="-5"></div>
+</div>
+<div class="kpi" id="pKpi"></div>
+<div class="chart"><h4>外気温と暖房に使う電力 [kW]</h4><canvas id="cHP" height="280"></canvas><div class="tip"></div>
+<div class="legend"><span><i style="border-top:2px dashed var(--fg)"></i>必要な暖房の熱</span><span><i style="border-top:2.5px solid var(--acc2)"></i>PTC ヒーターの電力</span><span><i style="border-top:2.5px solid var(--acc)"></i>ヒートポンプの電力</span><span><i style="border-top:2px solid var(--acc3)"></i>ヒートポンプの COP（右の目盛り）</span></div></div>
+<p class="note">モデル：凝縮温度 = 室温 + 23 ℃、蒸発温度 = 外気温 − 8 ℃。COP の上限は 5。外気温 −20 ℃ 未満ではヒートポンプを止めて PTC で暖める（霜と能力不足のため。実際の限界は車種で異なる）。</p>
+
+<!-- ================= 7 ================= -->
+<h2 id="s7">7. バッテリーの温度管理</h2>
+<p>リチウムイオン電池は、温度で性質が大きく変わります。</p>
+<ul>
+<li><b>冷たいと</b>：電解液の中をリチウムイオンが動きにくくなり、<b>内部抵抗</b>（電池の中の抵抗）が増えます。出せる電力が減り、急速充電すると負極にリチウムが金属として析出して（<b>リチウム析出</b>）、劣化や故障の原因になるので、充電の電流を制限します。</li>
+<li><b>熱いと</b>：化学反応が速まって<b>劣化が速く</b>なります（目安として 10 ℃ 上がると劣化の速さは約 2 倍）。60 ℃ を大きく超えると、<b>熱暴走</b>（内部の反応が熱を出し、その熱がさらに反応を進める連鎖）の危険があります。</li>
+</ul>
+<div class="eq">P<sub>発熱</sub> = I<sup>2</sup> · R(T) 　，　R(T) = R<sub>25</sub> · exp[ 3500 · (1/T − 1/298) ] 　，　I = P<sub>充電</sub> / V <span class="c">T は絶対温度 [K]。0 ℃ では 25 ℃ の約 3 倍の抵抗になる（係数は電池によって異なる）</span></div>
+<div class="tbl"><table>
+<tr><th>冷却方式</th><th>仕組み</th><th>特徴</th></tr>
+<tr><td>空冷</td><td>車内の空気をファンで電池の間に通す</td><td>簡単で軽い。冷やす力が弱く、急速充電を何度もすると温度が上がる</td></tr>
+<tr><td><b>水冷（冷却板）</b></td><td>電池の下の冷却板に冷却水を流す。暑いときは<b>チラー</b>（冷媒で冷却水を冷やす熱交換器）で外気より低く冷やす</td><td>現在の主流。ヒーターで温めることもできる</td></tr>
+<tr><td>冷媒直冷</td><td>エアコンの冷媒を直接、電池の冷却板で蒸発させる</td><td>部品が少ない。温めるのは別の仕組みが必要</td></tr>
+<tr><td>浸漬冷却</td><td>絶縁性の液体に電池を浸す</td><td>温度のむらが小さい。重く、研究・一部で採用</td></tr>
+</table></div>
+<p>冬は、急速充電の前に電池を温めておく<b>プレコンディショニング</b>（ナビで充電器を目的地にすると自動で温める機能など）が重要です。下は、10% から 80% まで急速充電したときの、充電電力と電池温度の変化です。</p>
+<div class="calc">
+<div><label>充電器の最大出力 [kW]</label><input id="bP" type="number" value="150"></div>
+<div><label>外気温・充電前の電池温度 [℃]</label><input id="bT" type="number" value="0"></div>
+<div><label>電池の冷却・加熱</label><select id="bC"><option value="0">なし</option><option value="1">ラジエーターで冷やす（外気 + 5 ℃、最大 4 kW）</option><option value="2" selected>チラーで冷やす（15 ℃、最大 8 kW）＋ヒーター 5 kW</option></select></div>
+<div><label>充電前の予熱（プレコンディショニング）</label><select id="bW"><option value="0">しない</option><option value="1">25 ℃ まで温めておく</option></select></div>
+</div>
+<div class="kpi" id="bKpi"></div>
+<div class="chart"><h4>充電電力 [kW]（左）と電池温度 [℃]（右）</h4><canvas id="cB" height="300"></canvas><div class="tip"></div>
+<div class="legend"><span><i style="border-top:2.5px solid var(--acc)"></i>充電電力</span><span><i style="border-top:2.5px solid var(--acc2)"></i>電池温度</span><span><i style="border-top:2px dashed var(--acc3)"></i>SOC（充電率。左の目盛りの上端が 100%）</span></div></div>
+<p class="note">モデル：電池 75 kWh、電圧 350 + 70·SOC [V]、25 ℃ の内部抵抗 80 mΩ、熱容量 400 kJ/K。充電電力の上限は、温度（0 ℃ 未満は 15%、20 ℃ で 100%、45 ℃ を超えると下げる）と SOC（50% を超えると徐々に下げる）で決まる。ヒーターは電池が 20 ℃ 未満のとき、充電器の電力で動く。</p>
+
+<!-- ================= 8 ================= -->
+<h2 id="s8">8. 統合熱マネジメント</h2>
+<p>EV では、バッテリー・モーター／インバーター・車内のそれぞれの冷却回路を、<b>多方向バルブ</b>（1 つの部品で何本もの流れを切り替える弁）と<b>チラー</b>でつなぎ、熱を<b>余っている所から足りない所へ回し</b>ます。これを<b>統合熱マネジメント</b>と呼びます。</p>
+<figure>
+<svg viewBox="0 0 860 280" width="860">
+<defs><marker id="ar5" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" style="fill:var(--fg)"/></marker></defs>
+<rect x="340" y="105" width="180" height="70" rx="35" class="f4"/><text x="430" y="135" text-anchor="middle" font-weight="bold">多方向バルブ</text><text x="430" y="156" text-anchor="middle" font-size="12">流れの道を切り替える</text>
+<rect x="30" y="20" width="200" height="60" rx="8" class="f2"/><text x="130" y="46" text-anchor="middle" font-weight="bold">モーター・インバーター</text><text x="130" y="66" text-anchor="middle" font-size="12">走ると数 kW の廃熱</text>
+<rect x="30" y="200" width="200" height="60" rx="8" class="f3"/><text x="130" y="226" text-anchor="middle" font-weight="bold">バッテリー</text><text x="130" y="246" text-anchor="middle" font-size="12">20〜40 ℃ に保ちたい</text>
+<rect x="630" y="20" width="200" height="60" rx="8" class="f1"/><text x="730" y="46" text-anchor="middle" font-weight="bold">ラジエーター</text><text x="730" y="66" text-anchor="middle" font-size="12">外気と熱をやりとり</text>
+<rect x="630" y="200" width="200" height="60" rx="8" class="f1"/><text x="730" y="226" text-anchor="middle" font-weight="bold">チラー ⇔ ヒートポンプ</text><text x="730" y="246" text-anchor="middle" font-size="12">冷却水 ⇔ 冷媒 ⇔ 車内</text>
+<path d="M230,50 L340,125" class="s" marker-end="url(#ar5)"/><path d="M340,155 L230,230" class="s" marker-end="url(#ar5)"/><path d="M520,125 L630,50" class="s" marker-end="url(#ar5)"/><path d="M520,155 L630,230" class="s" marker-end="url(#ar5)"/>
+</svg>
+<figcaption>図4　統合熱マネジメントの考え方（矢印の向きはモードで変わる）</figcaption>
+</figure>
+<div class="tbl"><table>
+<tr><th>場面</th><th>熱の流れ</th></tr>
+<tr><td>夏の急速充電</td><td>電池の熱 → 冷却水 → <b>チラー</b> → 冷媒 → コンデンサーで外気へ。車内の冷房と冷媒を分け合うので、コンプレッサーの能力が足りないと充電が遅くなる</td></tr>
+<tr><td>冬の走行（暖房）</td><td>モーター・インバーターの廃熱と外気 → ヒートポンプ → 車内。外気だけより COP が高い</td></tr>
+<tr><td>冬の急速充電の前</td><td>ヒーター（またはヒートポンプ）で電池を温める。モーターにわざと効率の悪い電流を流して発熱させ、その熱で電池を温める方法もある</td></tr>
+<tr><td>高速・高負荷</td><td>モーター・インバーターの熱 → ラジエーター → 外気。電池が適温なら電池の回路は分ける</td></tr>
+<tr><td>エンジン車・HEV</td><td>暖機中は冷却水をエンジン内だけで回して早く温める。排気の熱で冷却水を温める<b>排気熱回収器</b>で、暖房と燃費を両立</td></tr>
+</table></div>
+
+<!-- ================= 9 ================= -->
+<h2 id="s9">9. 計算ツール：冬と夏の EV の電費と航続距離</h2>
+<p>一定の速さで走り続けるときの電費（1 km 走るのに使う電力量）を、走行抵抗・空調・補機（ライト・ECU など）に分けて計算します。外気温が下がると、空気が重くなり（密度が上がり）、タイヤの転がり抵抗も増え、電池の使える容量も減ります。そこに暖房の電力が加わります。</p>
+<div class="eq">電費 [Wh/km] = (F<sub>転がり</sub> + F<sub>空気</sub>) / (η · 3.6) + 加減速の分 ＋ (P<sub>空調</sub> + P<sub>補機</sub>) [W] / 車速 [km/h] <span class="c">空調と補機の電力は「時間あたり」なので、ゆっくり走るほど 1 km あたりに効く</span></div>
+<div class="calc">
+<div><label>外気温 [℃]</label><input id="eTa" type="number" value="-5"></div>
+<div><label>走り方</label><select id="eV"><option value="30,45">市街地（平均 30 km/h）</option><option value="60,20" selected>郊外（平均 60 km/h）</option><option value="100,5">高速道路（100 km/h）</option></select></div>
+<div><label>電池の容量 [kWh]</label><input id="eC" type="number" value="60"></div>
+<div><label>熱の逃げやすさ k [kW/K]</label><input id="eK" type="number" step="0.01" value="0.12"></div>
+<div><label>出発前の予熱（充電中に電池と車内を温める）</label><select id="eP"><option value="0">しない</option><option value="1" selected>する（電池 15 ℃ まで）</option></select></div>
+</div>
+<div class="kpi" id="eKpi"></div>
+<div class="chart"><h4>外気温と航続距離 [km]</h4><canvas id="cE" height="300"></canvas><div class="tip"></div>
+<div class="legend"><span><i style="border-top:2.5px solid var(--acc2)"></i>PTC ヒーター</span><span><i style="border-top:2.5px solid var(--acc)"></i>ヒートポンプ</span><span><i style="border-top:2.5px solid var(--acc3)"></i>ヒートポンプ＋廃熱回収</span><span><i style="border-top:2px dashed var(--fg)"></i>空調なし</span></div></div>
+<h3>今の外気温での内訳</h3>
+<div class="tbl"><table class="num" id="eTbl"></table></div>
+<p class="note">モデルの仮定：車重 1,900 kg、Cd·A = 0.62 m²、転がり抵抗係数 0.009（20 ℃ より 1 ℃ 下がるごとに 0.6% 増）、駆動系の効率 0.88、空気密度 = 353 / (外気温 + 273)。補機 0.25 kW。暖房は外気温 18 ℃ 未満、冷房は 24 ℃ を超えると使う（冷房負荷 = 0.08 kW/K × (外気温 − 22) + 日射 0.6 kW、COP はカルノーの 45%）。廃熱回収はモーター・インバーターなどの損失（駆動電力の 15%）の 6 割を暖房に使う。電池の使える容量は、電池温度が 20 ℃ より 1 ℃ 低いごとに 0.5% 減る。予熱は充電器の電力で行うので航続距離に含めない。</p>
+</div>
+
+<script>
+const $=id=>document.getElementById(id);
+const dark=matchMedia('(prefers-color-scheme: dark)');
+const css=n=>getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+const G=9.81;
+function prep(cv){const dpr=window.devicePixelRatio||1,w=cv.clientWidth,h=+cv.getAttribute('height');cv.width=w*dpr;cv.height=h*dpr;cv.style.height=h+'px';const c=cv.getContext('2d');c.setTransform(dpr,0,0,dpr,0,0);c.clearRect(0,0,w,h);c.font='12px "Yu Gothic UI",sans-serif';return {c,w,h};}
+const ticks=(lo,hi,n)=>{const st=Math.pow(10,Math.floor(Math.log10((hi-lo)/n)));const s=[1,2,2.5,5,10].map(m=>m*st).find(s=>(hi-lo)/s<=n)||st*10;const a=[];for(let x=Math.ceil(lo/s)*s;x<=hi+1e-9;x+=s)a.push(+x.toFixed(6));return a;};
+function frame(c,box,xr,yr,xl,yl,noGrid){
+  const {l,t,r,b}=box,X=x=>l+(x-xr[0])/(xr[1]-xr[0])*(r-l),Y=y=>b-(y-yr[0])/(yr[1]-yr[0])*(b-t);
+  c.strokeStyle=css('--grid');c.lineWidth=1;c.fillStyle=css('--muted');c.textAlign='right';c.textBaseline='middle';
+  ticks(yr[0],yr[1],5).forEach(y=>{if(!noGrid){c.beginPath();c.moveTo(l,Y(y));c.lineTo(r,Y(y));c.stroke();}c.fillText(y,l-5,Y(y));});
+  c.textAlign='center';c.textBaseline='top';ticks(xr[0],xr[1],7).forEach(x=>c.fillText(x,X(x),b+5));
+  c.strokeStyle=css('--muted');c.beginPath();c.moveTo(l,b);c.lineTo(r,b);c.stroke();
+  c.fillText(xl,(l+r)/2,b+20);c.save();c.translate(12,(t+b)/2);c.rotate(-Math.PI/2);c.fillText(yl,0,-6);c.restore();
+  return {X,Y};
+}
+function tip(cv,html,x,y){const t=cv.parentNode.querySelector('.tip');if(!html){t.style.display='none';return;}t.innerHTML=html;t.style.display='block';const pw=cv.parentNode.clientWidth;t.style.left=Math.max(4,Math.min(x+14,pw-t.offsetWidth-4))+'px';t.style.top=(y+10)+'px';}
+function line(c,pts,X,Y,col,w,dash){c.strokeStyle=col;c.lineWidth=w;c.lineJoin='round';c.setLineDash(dash||[]);c.beginPath();pts.forEach(([x,y],k)=>k?c.lineTo(X(x),Y(y)):c.moveTo(X(x),Y(y)));c.stroke();c.setLineDash([]);}
+function dot(c,x,y,col){c.fillStyle=col;c.strokeStyle=css('--bg');c.lineWidth=2;c.beginPath();c.arc(x,y,5,0,7);c.fill();c.stroke();}
+const num=id=>parseFloat($(id).value);
+function hover(cv,box,pick,draw){const c=cv.getContext('2d'),snap=c.getImageData(0,0,cv.width,cv.height);
+  cv.onmousemove=e=>{const rc=cv.getBoundingClientRect(),mx=e.clientX-rc.left,my=e.clientY-rc.top;if(mx<box.l||mx>box.r){c.putImageData(snap,0,0);tip(cv);return;}
+    c.putImageData(snap,0,0);const h=draw(c,pick(mx,my),mx,my);tip(cv,h,mx,my);};
+  cv.onmouseleave=()=>{c.putImageData(snap,0,0);tip(cv);};}
+const rpm=w=>w*60/(2*Math.PI);
+
+// ================= 2章：熱の運び方 =================
+function heatCalc(){
+  const q=num('hQ'),dT=num('hT'),P=num('hP');if(!(q>0&&dT>0))return;
+  const rho=1.06,c=3.5,m=q/60*rho,Q=m*c*dT,need=P/(c*dT)/rho*60,air=P/(1.005*dT)/1.2;
+  $('hKpi').innerHTML=`<div><small>運べる熱 Q = ṁ·c·ΔT</small><b>${Q.toFixed(1)} kW</b><small>質量流量 ${m.toFixed(2)} kg/s</small></div><div><small>${P} kW を運ぶのに必要な冷却水</small><b>${need.toFixed(0)} L/min</b><small>温度差 ${dT} K のとき</small></div><div><small>同じ熱を空気で運ぶと</small><b>${air.toFixed(1)} m³/s</b><small>冷却水の約 ${(air/(need/60000)).toFixed(0)} 倍の体積</small></div>`;
+}
+
+// ================= 3・4章：ラジエーター =================
+function epsCF(ntu,cr){if(cr<1e-6)return 1-Math.exp(-ntu);return 1-Math.exp(Math.pow(ntu,0.22)/cr*(Math.exp(-cr*Math.pow(ntu,0.78))-1));}
+// u：コアを通る風速 [m/s]、A：前面面積、Cw：冷却水の C [kW/K]、dT：入口温度差 → 放熱 [kW]
+function radQ(u,A,Cw,dT){if(u<=0||dT<=0)return 0;const Ca=1.2*A*u*1.005,UA=2.0*(A/0.45)*Math.pow(u/5,0.6),cmin=Math.min(Ca,Cw),cmax=Math.max(Ca,Cw);return epsCF(UA/cmin,cmin/cmax)*cmin*dT;}
+function warm(p,thermo){
+  const C=80,Cw=100/60*1.06*3.5;let T=p.Ta,fan=false,t80=null,ox=0;const log=[];
+  for(let t=0;t<=1500;t++){
+    const x=thermo?Math.min(1,Math.max(0.005,(T-82)/13)):1;if(T>100)fan=true;if(T<96)fan=false;
+    const u=Math.max(p.v/3.6*0.2,fan?3:0),Qr=radQ(u,0.45,Cw*x,T-p.Ta),Qh=p.heat?Math.min(5,0.1*Math.max(0,T-p.Ta)):0,Ql=0.03*(T-p.Ta);
+    if(t%5===0)log.push({t,T,x,Qr,fan});if(t80===null&&T>=80)t80=t;ox=x;
+    T+=(p.Q-Qr-Qh-Ql)/C;}
+  return {log,t80,T,x:ox};}
+function warmRun(){
+  const [Q,v]=$('wM').value.split(',').map(Number),p={Ta:num('wTa'),Q,v,heat:$('wH').value==='1'};if(isNaN(p.Ta))return;
+  const A=warm(p,true),B=warm(p,false),last=A.log[A.log.length-1];
+  const tt=t=>t===null?'<span class="warn">25 分で届かない</span>':(t/60).toFixed(1)+' 分';
+  $('wKpi').innerHTML=`<div><small>80 ℃ になるまで（サーモスタットあり）</small><b>${tt(A.t80)}</b></div><div><small>80 ℃ になるまで（なし）</small><b>${tt(B.t80)}</b></div><div><small>25 分後の水温　あり / なし</small><b class="${A.T>105?'warn':''}">${A.T.toFixed(0)} / ${B.T.toFixed(0)} ℃</b></div><div><small>25 分後の開き具合・ファン</small><b>${(A.x*100).toFixed(0)}%</b><small>${last.fan?'ファン ON':'ファン OFF'}　放熱 ${last.Qr.toFixed(1)} kW</small></div>`;
+  const cv=$('cW'),{c,w,h}=prep(cv),box={l:46,t:12,r:w-52,b:h-42},{X,Y}=frame(c,box,[0,25],[-20,120],'時間 [分]','水温 [℃]'),Y2=x=>box.b-x*(box.b-box.t);
+  c.fillStyle=css('--band');c.fillRect(box.l,Y(95),box.r-box.l,Y(82)-Y(95));c.fillStyle=css('--muted');c.textAlign='left';c.textBaseline='middle';[0,50,100].forEach(v=>c.fillText(v+'%',box.r+4,Y2(v/100)));c.fillText('サーモスタットが開く範囲',box.l+4,Y(98));
+  line(c,A.log.map(o=>[o.t/60,o.x*140-20]),X,Y,css('--acc3'),2);line(c,B.log.map(o=>[o.t/60,o.T]),X,Y,css('--acc'),2.5,[6,4]);line(c,A.log.map(o=>[o.t/60,o.T]),X,Y,css('--acc2'),2.5);
+  hover(cv,box,mx=>Math.max(0,Math.min(25,(mx-box.l)/(box.r-box.l)*25)),(c,m)=>{const i=Math.min(A.log.length-1,Math.round(m*12)),a=A.log[i],b=B.log[i];dot(c,X(a.t/60),Y(a.T),css('--acc2'));dot(c,X(b.t/60),Y(b.T),css('--acc'));return `<b>${(a.t/60).toFixed(1)} 分</b><br>あり ${a.T.toFixed(1)} ℃（開き ${(a.x*100).toFixed(0)}%、放熱 ${a.Qr.toFixed(1)} kW）<br>なし ${b.T.toFixed(1)} ℃（放熱 ${b.Qr.toFixed(1)} kW）`;});
+}
+function radRun(){
+  const Tw=num('rTw'),Ta=num('rTa'),F=num('rF'),A=num('rA');if(!(F>0&&A>0))return;
+  const Cw=F/60*1.06*3.5,q=(v,fan)=>radQ(Math.max(v/3.6*0.2,fan?3:0),A,Cw,Tw-Ta);
+  const u100=100/3.6*0.2,Ca=1.2*A*u100*1.005,UA=2.0*(A/0.45)*Math.pow(u100/5,0.6),cmin=Math.min(Ca,Cw);
+  $('rKpi').innerHTML=`<div><small>100 km/h の放熱</small><b>${q(100,false).toFixed(1)} kW</b><small>ε = ${epsCF(UA/cmin,cmin/Math.max(Ca,Cw)).toFixed(2)}、NTU = ${(UA/cmin).toFixed(2)}</small></div><div><small>止まってファンだけ</small><b>${q(0,true).toFixed(1)} kW</b></div><div><small>空気の C / 冷却水の C（100 km/h）</small><b>${Ca.toFixed(1)} / ${Cw.toFixed(1)}</b><small>kW/K（小さい方が C<sub>min</sub>）</small></div>`;
+  const pa=[],pb=[];for(let v=0;v<=160;v+=2){pa.push([v,q(v,true)]);pb.push([v,q(v,false)]);}
+  const ym=Math.max(10,...pa.map(p=>p[1]))*1.1,cv=$('cRad'),{c,w,h}=prep(cv),box={l:50,t:12,r:w-12,b:h-42},{X,Y}=frame(c,box,[0,160],[0,Math.ceil(ym/10)*10],'車速 [km/h]','放熱 [kW]');
+  line(c,pb,X,Y,css('--acc2'),2.5,[6,4]);line(c,pa,X,Y,css('--acc'),2.5);
+  hover(cv,box,mx=>Math.max(0,Math.min(160,(mx-box.l)/(box.r-box.l)*160)),(c,v)=>{const a=q(v,true),b=q(v,false);dot(c,X(v),Y(a),css('--acc'));return `<b>${v.toFixed(0)} km/h</b><br>ファンあり ${a.toFixed(1)} kW<br>走行風だけ ${b.toFixed(1)} kW`;});
+}
+
+// ================= 5章：COP =================
+const psat=T=>Math.exp(7.91-2471/(T+273.15));
+function copCalc(){
+  const Te=num('cTe'),Tc=num('cTc'),et=num('cEt'),Q=num('cQ');if(!(Tc>Te))return;
+  const car=(Te+273.15)/(Tc-Te),cop=car*et,W=Q/cop;
+  $('cKpi').innerHTML=`<div><small>カルノーの COP</small><b>${car.toFixed(1)}</b></div><div><small>実際の COP（冷房）</small><b>${cop.toFixed(2)}</b><small>暖房に使えば ${(cop+1).toFixed(2)}</small></div><div><small>コンプレッサーの電力</small><b>${W.toFixed(2)} kW</b><small>コンデンサーで捨てる熱 ${(Q+W).toFixed(2)} kW</small></div><div><small>低圧 / 高圧</small><b>${psat(Te).toFixed(2)} / ${psat(Tc).toFixed(2)} MPa</b><small>圧縮比 ${(psat(Tc)/psat(Te)).toFixed(1)}</small></div>`;
+}
+
+// ================= 6章：ヒートポンプ =================
+function hpCop(Ta,Tr,et){if(Ta<-20)return null;const TH=Tr+23+273.15,TL=Ta-8+273.15;return Math.min(5,Math.max(1,et*TH/(TH-TL)));}
+function hpRun(){
+  const Tr=num('pTr'),k=num('pK'),et=num('pEt'),Ts=num('pTa');if(!(k>0))return;
+  const L=Ta=>Math.max(0,k*(Tr-Ta)),Php=Ta=>{const c=hpCop(Ta,Tr,et);return c===null?L(Ta)/0.95:L(Ta)/c;};
+  const cs=hpCop(Ts,Tr,et);
+  $('pKpi').innerHTML=`<div><small>${Ts} ℃ で必要な暖房</small><b>${L(Ts).toFixed(2)} kW</b></div><div><small>PTC の電力</small><b>${(L(Ts)/0.95).toFixed(2)} kW</b></div><div><small>ヒートポンプの電力</small><b>${Php(Ts).toFixed(2)} kW</b><small>${cs===null?'ヒートポンプは止めて PTC':'COP '+cs.toFixed(2)}</small></div><div><small>ヒートポンプで減る電力</small><b>${((1-Php(Ts)/(L(Ts)/0.95||1))*100).toFixed(0)}%</b></div>`;
+  const xs=[];for(let t=-25;t<=15;t+=0.5)xs.push(t);const ym=Math.ceil(Math.max(2,L(-25)/0.95)*1.1);
+  const cv=$('cHP'),{c,w,h}=prep(cv),box={l:46,t:12,r:w-46,b:h-42},{X,Y}=frame(c,box,[-25,15],[0,ym],'外気温 [℃]','電力・熱 [kW]'),Y2=v=>box.b-v/5*(box.b-box.t);
+  c.fillStyle=css('--muted');c.textAlign='left';c.textBaseline='middle';[0,1,2,3,4,5].forEach(v=>c.fillText('COP '+v,box.r+2,Y2(v)));
+  line(c,xs.map(t=>[t,L(t)]),X,Y,css('--fg'),2,[5,4]);line(c,xs.map(t=>[t,L(t)/0.95]),X,Y,css('--acc2'),2.5);line(c,xs.map(t=>[t,Php(t)]),X,Y,css('--acc'),2.5);
+  c.strokeStyle=css('--acc3');c.lineWidth=2;c.beginPath();let on=false;xs.forEach(t=>{const v=hpCop(t,Tr,et);if(v===null){on=false;return}on?c.lineTo(X(t),Y2(v)):c.moveTo(X(t),Y2(v));on=true;});c.stroke();
+  c.fillStyle=css('--band');c.fillRect(X(-25),box.t,X(-20)-X(-25),box.b-box.t);
+  hover(cv,box,mx=>Math.max(-25,Math.min(15,-25+(mx-box.l)/(box.r-box.l)*40)),(c,t)=>{t=Math.round(t*2)/2;const cp=hpCop(t,Tr,et);dot(c,X(t),Y(Php(t)),css('--acc'));return `<b>外気 ${t.toFixed(1)} ℃</b><br>必要な熱 ${L(t).toFixed(2)} kW<br>PTC ${(L(t)/0.95).toFixed(2)} kW<br>ヒートポンプ ${Php(t).toFixed(2)} kW${cp===null?'（PTC で代用）':'（COP '+cp.toFixed(2)+'）'}`;});
+}
+
+// ================= 7章：急速充電と電池温度 =================
+function chg(p){
+  const Cap=75,Cth=400,R25=0.08;let soc=0.1,T=p.pre?Math.max(p.T0,25):p.T0,t=0,E=0,Tmax=T;const log=[];
+  const fT=T=>T<0?0.15:T<20?0.15+0.85*T/20:T<=45?1:Math.max(0.1,1-(T-45)/10*0.9);
+  const fS=s=>s<0.5?1:Math.max(0.12,1-(s-0.5)/0.3*0.75);
+  while(soc<0.8&&t<5400){
+    const V=350+70*soc,R=R25*Math.exp(3500*(1/(T+273.15)-1/298.15)),P=p.P*Math.min(fT(T),fS(soc)),I=P*1000/V,Qg=I*I*R/1000;
+    let Qc=0;if(p.cool===1)Qc=Math.min(4,Math.max(0,0.6*(T-(p.T0+5))));if(p.cool===2){Qc=T>28?Math.min(8,0.6*(T-15)):0;if(T<20)Qc=-5;}
+    if(t%10===0)log.push({t,P,T,soc,Qg});
+    T+=(Qg-Qc)/Cth;soc+=P/3600/Cap;E+=P/3600;Tmax=Math.max(Tmax,T);t++;}
+  return {log,t,Tmax,T,E};}
+function chgRun(){
+  const p={P:num('bP'),T0:num('bT'),cool:+$('bC').value,pre:$('bW').value==='1'};if(!(p.P>0))return;
+  const S=chg(p),m=S.t/60;
+  $('bKpi').innerHTML=`<div><small>10% → 80% にかかる時間</small><b class="${m>45?'warn':''}">${S.t>=5400?'90 分以上':m.toFixed(0)+' 分'}</b></div><div><small>平均の充電電力</small><b>${(S.E/(S.t/3600)).toFixed(0)} kW</b><small>最大 ${Math.max(...S.log.map(o=>o.P)).toFixed(0)} kW</small></div><div><small>電池の最高温度</small><b class="${S.Tmax>45?'warn':''}">${S.Tmax.toFixed(1)} ℃</b><small>終了時 ${S.T.toFixed(1)} ℃</small></div><div><small>電池の発熱（開始時）</small><b>${S.log[0].Qg.toFixed(1)} kW</b><small>I²R、冷たいほど大きい</small></div>`;
+  const tm=Math.max(10,Math.ceil(S.t/60/10)*10),cv=$('cB'),{c,w,h}=prep(cv),box={l:46,t:12,r:w-46,b:h-42},{X,Y}=frame(c,box,[0,tm],[0,Math.ceil(p.P/50)*50],'時間 [分]','充電電力 [kW]');
+  const tl=Math.min(-10,Math.floor(Math.min(...S.log.map(o=>o.T))/10)*10),Y2=v=>box.b-(v-tl)/(60-tl)*(box.b-box.t);
+  c.fillStyle=css('--muted');c.textAlign='left';c.textBaseline='middle';ticks(tl,60,5).forEach(v=>c.fillText(v+'℃',box.r+3,Y2(v)));
+  const L2=(arr,f,col,wd,ds)=>{c.strokeStyle=col;c.lineWidth=wd;c.setLineDash(ds||[]);c.beginPath();arr.forEach((o,i)=>i?c.lineTo(X(o.t/60),f(o)):c.moveTo(X(o.t/60),f(o)));c.stroke();c.setLineDash([]);};
+  L2(S.log,o=>Y(o.soc*100*Math.ceil(p.P/50)*50/100),css('--acc3'),2,[5,4]);L2(S.log,o=>Y(o.P),css('--acc'),2.5);L2(S.log,o=>Y2(o.T),css('--acc2'),2.5);
+  hover(cv,box,mx=>Math.max(0,Math.min(tm,(mx-box.l)/(box.r-box.l)*tm)),(c,m)=>{const o=S.log[Math.min(S.log.length-1,Math.round(m*6))];dot(c,X(o.t/60),Y(o.P),css('--acc'));dot(c,X(o.t/60),Y2(o.T),css('--acc2'));return `<b>${(o.t/60).toFixed(1)} 分</b><br>充電 ${o.P.toFixed(0)} kW<br>電池 ${o.T.toFixed(1)} ℃（発熱 ${o.Qg.toFixed(1)} kW）<br>SOC ${(o.soc*100).toFixed(0)}%`;});
+}
+
+// ================= 9章：電費と航続距離 =================
+function ev(Ta,o,mode){ // mode: none / ptc / hp / hpw
+  const v=o.v/3.6,rho=353/(Ta+273),crr=0.009*(1+Math.max(0,20-Ta)*0.006),m=1900;
+  const Fr=crr*m*G,Fa=0.5*rho*0.62*v*v,Ed=(Fr+Fa)/0.88/3.6+o.ov,Pd=Ed*o.v/1000; // Ed[Wh/km], Pd[kW]
+  let Ph=0,Q=0,note='';
+  if(mode!=='none'){
+    if(Ta<18){Q=o.k*(22-Ta);if(mode==='ptc')Ph=Q/0.95;else{let q=Q;if(mode==='hpw')q=Math.max(0,Q-0.6*0.15*Pd);const cp=hpCop(Ta,22,0.45);Ph=cp===null?Q/0.95:q/cp;if(cp===null)note='PTC で代用';}}
+    else if(Ta>24){Q=0.08*(Ta-22)+0.6;const Te=278.15,TH=Ta+15+273.15;Ph=Q/Math.max(1.5,0.45*Te/(TH-Te));}}
+  const Pa=0.25,Eh=Ph*1000/o.v,Ea=Pa*1000/o.v,E=Ed+Eh+Ea,Tb=o.pre?Math.max(Ta,15):Ta,f=Tb>=20?1:Math.max(0.75,1-0.005*(20-Tb));
+  return {E,Ed,Eh,Ea,Fr,Fa,Ph,Q,f,R:o.C*f*1000/E,note};}
+function evRun(){
+  const [v,ov]=$('eV').value.split(',').map(Number),o={v,ov,C:num('eC'),k:num('eK'),pre:$('eP').value==='1'},Ta=num('eTa');if(!(o.C>0)||isNaN(Ta))return;
+  const base=ev(20,o,'none'),a=ev(Ta,o,'ptc'),b=ev(Ta,o,'hp'),d=ev(Ta,o,'hpw'),n=ev(Ta,o,'none');
+  $('eKpi').innerHTML=`<div><small>20 ℃・空調なしの航続</small><b>${base.R.toFixed(0)} km</b><small>${base.E.toFixed(0)} Wh/km</small></div><div><small>${Ta} ℃・PTC</small><b>${a.R.toFixed(0)} km</b><small>${((a.R/base.R-1)*100).toFixed(0)}%</small></div><div><small>${Ta} ℃・ヒートポンプ</small><b>${b.R.toFixed(0)} km</b><small>${((b.R/base.R-1)*100).toFixed(0)}%</small></div><div><small>${Ta} ℃・HP＋廃熱回収</small><b>${d.R.toFixed(0)} km</b><small>${((d.R/base.R-1)*100).toFixed(0)}%</small></div>`;
+  const xs=[];for(let t=-20;t<=40;t++)xs.push(t);const ser=[['none',css('--fg'),[5,4]],['ptc',css('--acc2')],['hp',css('--acc')],['hpw',css('--acc3')]].map(([m,col,ds])=>({m,col,ds,p:xs.map(t=>[t,ev(t,o,m).R])}));
+  const ym=Math.ceil(Math.max(...ser[0].p.map(p=>p[1]))*1.08/50)*50,cv=$('cE'),{c,w,h}=prep(cv),box={l:50,t:12,r:w-12,b:h-42},{X,Y}=frame(c,box,[-20,40],[0,ym],'外気温 [℃]','航続距離 [km]');
+  c.strokeStyle=css('--muted');c.setLineDash([3,3]);c.beginPath();c.moveTo(X(Ta),box.t);c.lineTo(X(Ta),box.b);c.stroke();c.setLineDash([]);
+  ser.forEach(s=>line(c,s.p,X,Y,s.col,2.5,s.ds));
+  hover(cv,box,mx=>Math.max(-20,Math.min(40,Math.round(-20+(mx-box.l)/(box.r-box.l)*60))),(c,t)=>{const r=['none','ptc','hp','hpw'].map(m=>ev(t,o,m));ser.forEach((s,i)=>dot(c,X(t),Y(r[i].R),s.col));return `<b>外気 ${t} ℃</b><br>空調なし ${r[0].R.toFixed(0)} km<br>PTC ${r[1].R.toFixed(0)} km<br>ヒートポンプ ${r[2].R.toFixed(0)} km<br>HP＋廃熱 ${r[3].R.toFixed(0)} km`;});
+  const row=(nm,x)=>`<tr><td>${nm}</td><td>${(x.Fr/0.88/3.6).toFixed(0)}</td><td>${(x.Fa/0.88/3.6).toFixed(0)}</td><td>${o.ov}</td><td>${x.Eh.toFixed(0)}${x.note?'（'+x.note+'）':''}</td><td>${x.Ea.toFixed(0)}</td><td><b>${x.E.toFixed(0)}</b></td><td>${(x.Ph).toFixed(2)}</td><td>${(x.f*100).toFixed(0)}%</td><td><b>${x.R.toFixed(0)}</b></td></tr>`;
+  $('eTbl').innerHTML=`<tr><th>空調</th><th>転がり [Wh/km]</th><th>空気 [Wh/km]</th><th>加減速など</th><th>空調 [Wh/km]</th><th>補機</th><th>合計 [Wh/km]</th><th>空調の電力 [kW]</th><th>使える容量</th><th>航続 [km]</th></tr>${row('なし',n)}${row('PTC ヒーター',a)}${row('ヒートポンプ',b)}${row('HP＋廃熱回収',d)}`;
+}
+
+let tmr=null;const later=f=>{clearTimeout(tmr);tmr=setTimeout(f,120)};
+function all(){heatCalc();warmRun();radRun();copCalc();hpRun();chgRun();evRun();}
+document.querySelectorAll('.calc input,.calc select').forEach(e=>e.addEventListener('input',()=>later(all)));
+addEventListener('resize',()=>later(all));dark.addEventListener('change',all);
+all();
+</script>
+</body>
+</html>
