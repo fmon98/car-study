@@ -1,0 +1,397 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>電気・電子学習ノート</title>
+<style>
+:root{--bg:#fbfaf7;--fg:#1f2328;--muted:#5b6470;--line:#d9d5cc;--acc:#1f5fa8;--acc2:#b8561d;--acc3:#2f7d4a;--acc4:#7a4fb0;--box:#f1eee7;--eq:#eef3fa;--grid:#e4e0d8;--band:rgba(184,86,29,.13)}
+@media (prefers-color-scheme:dark){:root{--bg:#17191c;--fg:#e6e6e3;--muted:#a3a9b1;--line:#3a3d42;--acc:#79aef0;--acc2:#f0a06b;--acc3:#6cc58a;--acc4:#b896e8;--box:#212328;--eq:#1d2633;--grid:#2c2f34;--band:rgba(240,160,107,.16)}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.8 "Yu Gothic UI","Meiryo",sans-serif}
+.wrap{max-width:920px;margin:0 auto;padding:24px 16px 80px}
+h1{font-size:1.9em;margin:.2em 0 .1em}
+h2{font-size:1.4em;margin:2.2em 0 .6em;padding-bottom:.2em;border-bottom:2px solid var(--acc)}
+h3{font-size:1.12em;margin:1.6em 0 .4em;color:var(--acc)}
+.lead{color:var(--muted)}
+nav{background:var(--box);border:1px solid var(--line);border-radius:8px;padding:12px 18px;margin:20px 0}
+nav ol{margin:0;padding-left:1.4em;columns:2}
+nav a,.lead a{color:var(--acc);text-decoration:none}
+.eq{background:var(--eq);border-left:4px solid var(--acc);padding:10px 16px;margin:12px 0;font-family:"Cambria Math","Cambria","Times New Roman",serif;font-size:1.12em;overflow-x:auto;white-space:nowrap}
+.eq .c{font-family:"Yu Gothic UI",sans-serif;font-size:.8em;color:var(--muted);margin-left:1.2em}
+.var{font-size:.92em;color:var(--muted);margin:-4px 0 12px 4px}
+.ex{background:var(--box);border:1px solid var(--line);border-left:4px solid var(--acc2);border-radius:6px;padding:10px 16px;margin:14px 0}
+.ex b.t{color:var(--acc2)}
+table{border-collapse:collapse;width:100%;margin:10px 0;font-size:.95em}
+th,td{border:1px solid var(--line);padding:6px 10px;text-align:left;vertical-align:top}
+th{background:var(--box)}
+.tbl{overflow-x:auto}
+figure{margin:16px 0;text-align:center}
+figure svg{max-width:100%;height:auto}
+figcaption{font-size:.9em;color:var(--muted)}
+svg text{fill:var(--fg);font-family:"Yu Gothic UI",sans-serif}
+.s{stroke:var(--fg);fill:none;stroke-width:2}
+.f1{fill:var(--acc);opacity:.25;stroke:var(--acc);stroke-width:2}
+.f2{fill:var(--acc2);opacity:.25;stroke:var(--acc2);stroke-width:2}
+.f3{fill:var(--acc3);opacity:.25;stroke:var(--acc3);stroke-width:2}
+.f4{fill:var(--acc4);opacity:.25;stroke:var(--acc4);stroke-width:2}
+.calc{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px;background:var(--box);padding:14px;border-radius:8px;border:1px solid var(--line)}
+.calc label{font-size:.9em;color:var(--muted);display:block}
+.calc input,.calc select{width:100%;padding:5px 8px;font-size:1em;border:1px solid var(--line);border-radius:4px;background:var(--bg);color:var(--fg)}
+.num td:nth-child(n+2){text-align:right;font-variant-numeric:tabular-nums}
+.note{font-size:.9em;color:var(--muted)}
+.chart{position:relative;background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:8px;margin:12px 0}
+.chart h4{margin:0 0 4px;font-size:.95em}
+.chart canvas{width:100%;display:block}
+.tip{position:absolute;pointer-events:none;background:var(--box);border:1px solid var(--line);border-radius:6px;padding:4px 8px;font-size:.82em;line-height:1.5;display:none;white-space:nowrap;box-shadow:0 2px 6px rgba(0,0,0,.15);z-index:2}
+.legend{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:.82em;color:var(--muted);margin-top:4px;align-items:center}
+.legend i{display:inline-block;width:20px;height:0;margin-right:4px;vertical-align:middle}
+.legend b.sw{display:inline-block;width:12px;height:12px;border-radius:2px;margin-right:4px;vertical-align:-1px}
+.kpi{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin:12px 0}
+.kpi div{background:var(--box);border:1px solid var(--line);border-radius:8px;padding:8px 12px}
+.kpi small{display:block;color:var(--muted);font-size:.82em}
+.kpi b{font-size:1.5em;font-variant-numeric:tabular-nums}
+.warn{color:#d0402c;font-weight:bold}
+.eq .c{display:block;margin:4px 0 0;white-space:normal}
+</style>
+
+</head>
+<body>
+<div class="wrap">
+<div style="font-size:.9em;margin:0 0 4px"><a href="../index.html" style="color:var(--acc);text-decoration:none">← トップ（目次）へ戻る</a></div>
+<h1>基礎編 A6：電気・電子 学習ノート</h1>
+<p class="lead">いまのクルマは、ライトやワイパーから、エンジンの制御、電動パワーステアリング、走行用のモーターまで、電気と電子で動いています。このノートでは、オームの法則と電力、直流回路とハーネスの電圧降下、RC・RL 回路の過渡応答、交流とインピーダンス、三相交流、半導体のスイッチ、PWM とインバーター、電磁気とモーター、センサーと AD 変換・ノイズまでを、クルマの例と計算ツールで学びます。最後に、<b>PWM で DC モーターを動かすシミュレーション</b>があります。<br>
+<b>▶ <a href="3d.html">3Dビューア</a></b>（直列回路と並列回路、RC 回路の充電と PWM、DC モーターと三相の回転磁界を立体的に動かして見られます）<br>
+前に読む：<b><a href="../basics-mechanics/note.html">A1 力学</a></b>　関連：<a href="../electric-powertrain/note.html">電動パワートレイン</a>・<a href="../ee-architecture/note.html">E/E アーキテクチャ</a>・<a href="../control-digital/note.html">ディジタル制御</a></p>
+
+<nav><b>目次</b>
+<ol>
+<li><a href="#s1">オームの法則と電力</a></li>
+<li><a href="#s2">直流回路とハーネスの電圧降下</a></li>
+<li><a href="#s3">RC・RL 回路の過渡応答</a></li>
+<li><a href="#s4">交流：実効値・位相・インピーダンス</a></li>
+<li><a href="#s5">三相交流</a></li>
+<li><a href="#s6">半導体：ダイオード・トランジスタ・MOSFET</a></li>
+<li><a href="#s7">PWM とインバーター</a></li>
+<li><a href="#s8">電磁気とモーター</a></li>
+<li><a href="#s9">センサー・AD 変換・ノイズ</a></li>
+<li><a href="#s10">計算ツール：PWM で DC モーターを動かす</a></li>
+</ol></nav>
+
+<!-- ================= 1 ================= -->
+<h2 id="s1">1. オームの法則と電力</h2>
+<p><b>電圧</b> V [V] は電気を押し出す力、<b>電流</b> I [A] は 1 秒間に流れる電気の量、<b>抵抗</b> R [Ω] は電流の流れにくさです。この 3 つの関係が<b>オームの法則</b>です。電気がする仕事の速さ（<b>電力</b>）は電圧と電流の積です。</p>
+<div class="eq">V = R I　　P = V I = R I² = V² / R<span class="c">P：電力 [W]。電力量（エネルギー）は W = P t [J]。バッテリーの容量は Ah（アンペア時）や kWh で表す</span></div>
+<div class="calc">
+<div><label>電源の電圧 [V]</label><input id="o1V" type="number" step="1" value="12"></div>
+<div><label>機器の消費電力 [W]</label><input id="o1P" type="number" step="5" value="55"></div>
+<div><label>バッテリーの容量 [Ah]</label><input id="o1C" type="number" step="5" value="45"></div>
+</div>
+<div class="kpi" id="o1Kpi"></div>
+<p class="note">例：55 W のハロゲンのヘッドライト。電気自動車の駆動用電池（400 V 級）では、同じ電力を 1/30 以下の電流で送れるので、電線を細くでき、損失（R I²）も小さくなります。</p>
+
+<!-- ================= 2 ================= -->
+<h2 id="s2">2. 直流回路とハーネスの電圧降下</h2>
+<p>回路の分かれ目では、流れ込む電流の和と流れ出る電流の和が等しく（<b>キルヒホッフの電流則</b>）、回路をひと回りすると電圧の上がり下がりの和は 0 です（<b>電圧則</b>）。抵抗を直列につなぐと R = R<sub>1</sub> + R<sub>2</sub>、並列では 1/R = 1/R<sub>1</sub> + 1/R<sub>2</sub> です。</p>
+<p>電線（ハーネス）にも抵抗 R = ρ L / A があります（ρ：抵抗率、銅で 1.72×10<sup>−8</sup> Ω·m）。大きな電流が流れると、電線で電圧が下がり（<b>電圧降下</b>）、熱になります。また、バッテリーにも<b>内部抵抗</b>があり、大電流で端子電圧が下がります。</p>
+<div class="calc">
+<div><label>電流 [A]</label><input id="h2I" type="number" step="10" value="150"></div>
+<div><label>電線の長さ（片道）[m]</label><input id="h2L" type="number" step="0.5" value="1.5"></div>
+<div><label>電線の断面積 [mm²]</label><input id="h2A" type="number" step="5" value="25"></div>
+<div><label>戻りの経路</label><select id="h2R"><option value="body" selected>車体（ボディアース、抵抗 1 mΩ）</option><option value="wire">同じ太さの電線</option></select></div>
+<div><label>バッテリーの内部抵抗 [mΩ]</label><input id="h2B" type="number" step="1" value="8"></div>
+<div><label>バッテリーの電圧（電流 0 のとき）[V]</label><input id="h2V" type="number" step="0.1" value="12.6"></div>
+</div>
+<div class="kpi" id="h2Kpi"></div>
+<p class="note">例：エンジンをかけるときのスターターモーター（100〜200 A）。電圧が下がりすぎると、ほかの電子機器がリセットすることがあります。</p>
+
+<!-- ================= 3 ================= -->
+<h2 id="s3">3. RC・RL 回路の過渡応答</h2>
+<p>コンデンサー（C、電気をためる部品）は電圧の急な変化を、コイル（L、電流で磁界をつくる部品）は電流の急な変化を嫌います。スイッチを入れたあと、電圧や電流は<b>時定数</b> τ で指数関数的に落ち着きます（A5 振動工学や制御工学の一次遅れと同じ形）。</p>
+<div class="eq">RC 回路の充電：v<sub>C</sub>(t) = V ( 1 − e<sup>−t/τ</sup> )、τ = R C　　RL 回路：i(t) = (V/R)( 1 − e<sup>−t/τ</sup> )、τ = L / R<span class="c">τ たつと 63%、3τ で 95%、5τ で 99% まで進む</span></div>
+<div class="calc">
+<div><label>抵抗 R [kΩ]</label><input id="t3R" type="number" step="1" value="10"></div>
+<div><label>コンデンサー C [µF]</label><input id="t3C" type="number" step="1" value="10"></div>
+<div><label>電源の電圧 [V]</label><input id="t3V" type="number" step="1" value="5"></div>
+</div>
+<div class="kpi" id="t3Kpi"></div>
+<div class="chart"><h4>RC 回路の充電と放電（5τ ごとにスイッチを切り替え）</h4><canvas id="cT3" height="220"></canvas><div class="tip"></div></div>
+<p>コイルに流れている電流を急に切ると、コイルは電流を流し続けようとして<b>大きな電圧</b>（v = L di/dt）を出します。リレーのコイルやインジェクターの駆動回路に<b>ダイオード</b>（還流ダイオード）を入れるのは、この電圧で半導体が壊れないようにするためです。</p>
+<div class="calc">
+<div><label>リレーのコイルの抵抗 [Ω]</label><input id="t3r" type="number" step="10" value="80"></div>
+<div><label>コイルのインダクタンス [mH]</label><input id="t3L" type="number" step="10" value="100"></div>
+<div><label>電流を切る時間 [µs]（ダイオードなし）</label><input id="t3T" type="number" step="1" value="5"></div>
+</div>
+<div class="kpi" id="t3Kpi2"></div>
+
+<!-- ================= 4 ================= -->
+<h2 id="s4">4. 交流：実効値・位相・インピーダンス</h2>
+<p>向きが周期的に変わる電流を<b>交流</b>といいます。v = V<sub>m</sub> sin ωt の交流の、熱を出す働きが同じ直流の値を<b>実効値</b>といい、V = V<sub>m</sub> / √2 です（家庭の 100 V は実効値）。コイルとコンデンサーがあると、電流は電圧から<b>位相</b>（タイミング）がずれます。抵抗の役目をまとめたものを<b>インピーダンス</b> Z といいます。</p>
+<div class="eq">Z = R + j ( ωL − 1/(ωC) )、|Z| = √( R² + X² )、I = V / |Z|、φ = tan<sup>−1</sup>( X / R )<span class="c">j：虚数単位、ω = 2π f。電力 P = V I cos φ（cos φ を力率という）。電流と電圧がずれるほど、同じ電流でも仕事をする電力が減る</span></div>
+<div class="calc">
+<div><label>電圧の実効値 [V]</label><input id="z4V" type="number" step="10" value="100"></div>
+<div><label>周波数 [Hz]</label><input id="z4F" type="number" step="10" value="50"></div>
+<div><label>抵抗 R [Ω]</label><input id="z4R" type="number" step="1" value="10"></div>
+<div><label>インダクタンス L [mH]</label><input id="z4L" type="number" step="5" value="30"></div>
+<div><label>キャパシタンス C [µF]（0 でなし）</label><input id="z4C" type="number" step="50" value="0"></div>
+</div>
+<div class="kpi" id="z4Kpi"></div>
+<div class="chart"><h4>電圧・電流・電力の波形</h4><canvas id="cZ4" height="220"></canvas><div class="tip"></div><div class="legend"><span><i style="border-top:3px solid var(--acc)"></i>電圧 [V]</span><span><i style="border-top:3px solid var(--acc2)"></i>電流 [A × 10]</span><span><i style="border-top:3px dashed var(--muted)"></i>瞬時の電力 [W ÷ 10]</span></div></div>
+
+<!-- ================= 5 ================= -->
+<h2 id="s5">5. 三相交流</h2>
+<p>位相を 120° ずつずらした 3 つの交流を<b>三相交流</b>といいます。3 本の電線で電力を送れ、3 つの電流の和はいつも 0 になり、<b>電力が時間で変動しない</b>（モーターのトルクが滑らか）のが利点です。電気自動車の駆動モーターも三相交流で回します。</p>
+<div class="eq">線間電圧 V<sub>L</sub> = √3 × 相電圧　　P = √3 V<sub>L</sub> I<sub>L</sub> cos φ<span class="c">V<sub>L</sub>、I<sub>L</sub>：線間電圧と線電流の実効値</span></div>
+<div class="calc">
+<div><label>線間電圧の実効値 [V]</label><input id="p5V" type="number" step="10" value="250"></div>
+<div><label>線電流の実効値 [A]</label><input id="p5I" type="number" step="10" value="200"></div>
+<div><label>力率 cos φ</label><input id="p5P" type="number" step="0.05" value="0.9"></div>
+</div>
+<div class="kpi" id="p5Kpi"></div>
+<div class="chart"><h4>三相の電流と、その和</h4><canvas id="cP5" height="220"></canvas><div class="tip"></div><div class="legend"><span><i style="border-top:3px solid var(--acc)"></i>U 相</span><span><i style="border-top:3px solid var(--acc2)"></i>V 相</span><span><i style="border-top:3px solid var(--acc3)"></i>W 相</span><span><i style="border-top:3px dashed var(--muted)"></i>3 つの和</span></div></div>
+<p class="note">400 V 級の電池から、インバーターで線間電圧の実効値 250 V 前後の三相交流をつくる例です（電池の電圧で出せる線間電圧の上限は、正弦波の PWM で約 0.61 倍、変調を工夫して約 0.71 倍）。</p>
+
+<!-- ================= 6 ================= -->
+<h2 id="s6">6. 半導体：ダイオード・トランジスタ・MOSFET</h2>
+<div class="tbl"><table>
+<tr><th>部品</th><th>はたらき</th><th>クルマの例</th></tr>
+<tr><td><b>ダイオード</b></td><td>一方向にだけ電流を流す（順方向で約 0.7 V 下がる）</td><td>オルタネーターの整流、還流ダイオード、LED（光るダイオード）</td></tr>
+<tr><td><b>トランジスタ</b>（バイポーラ）</td><td>小さなベース電流で大きな電流を制御する</td><td>昔の点火回路、小信号の増幅</td></tr>
+<tr><td><b>MOSFET</b></td><td>ゲートの電圧で ON/OFF する高速スイッチ。ON のときは小さな抵抗 R<sub>DS(on)</sub> になる</td><td>12 V 系のモーター駆動、電子ヒューズ、DC-DC コンバーター</td></tr>
+<tr><td><b>IGBT</b>・<b>SiC MOSFET</b></td><td>高い電圧・大きな電流のスイッチ</td><td>電気自動車のインバーター</td></tr>
+</table></div>
+<p>スイッチとして使う半導体の損失は、ON のあいだの<b>導通損失</b>と、ON/OFF が切り替わる瞬間の<b>スイッチング損失</b>の和です。切り替えの回数（スイッチング周波数）を上げると、スイッチング損失が増えます。</p>
+<div class="eq">導通損失 P<sub>c</sub> = R<sub>DS(on)</sub> I² × D　　スイッチング損失 P<sub>sw</sub> ≈ ½ V I ( t<sub>r</sub> + t<sub>f</sub> ) f<span class="c">D：ON の時間の割合（デューティ比）、t<sub>r</sub>・t<sub>f</sub>：電流が立ち上がる・下がる時間、f：スイッチング周波数</span></div>
+<div class="calc">
+<div><label>電源の電圧 [V]</label><input id="m6V" type="number" step="1" value="12"></div>
+<div><label>電流 [A]</label><input id="m6I" type="number" step="5" value="30"></div>
+<div><label>R<sub>DS(on)</sub> [mΩ]</label><input id="m6R" type="number" step="0.5" value="2"></div>
+<div><label>デューティ比</label><input id="m6D" type="number" step="0.1" value="0.5"></div>
+<div><label>t<sub>r</sub> + t<sub>f</sub> [ns]</label><input id="m6T" type="number" step="10" value="100"></div>
+<div><label>スイッチング周波数 [kHz]</label><input id="m6F" type="number" step="5" value="20"></div>
+</div>
+<div class="kpi" id="m6Kpi"></div>
+
+<!-- ================= 7 ================= -->
+<h2 id="s7">7. PWM とインバーター</h2>
+<p>電圧を連続的に変える代わりに、スイッチを速く ON/OFF して、<b>ON の時間の割合（デューティ比 D）</b>で平均の電圧を変える方法を <b>PWM</b>（パルス幅変調）といいます。抵抗で電圧を下げるのと違って、スイッチにはほとんど損失が出ません。モーターやコイルは電流の変化に時間がかかるので、速い ON/OFF をならして平均の電圧で動きます。</p>
+<div class="eq">平均の電圧 V<sub>avg</sub> = D × V<sub>電源</sub>　　電流のリプル（脈動）Δi ≈ V D (1 − D) / ( L f )<span class="c">リプルの式は、PWM の周期がコイルの時定数 L/R より十分短いときの目安</span></div>
+<p><b>インバーター</b>は、PWM のデューティ比を正弦波で変えることで、直流から交流をつくります。下のグラフは、三角波（キャリア）と正弦波（指令）を比べて ON/OFF を決める方法です。</p>
+<div class="calc">
+<div><label>キャリアの周波数 ÷ 正弦波の周波数</label><input id="w7N" type="number" step="2" value="12"></div>
+<div><label>変調率（正弦波の振幅 ÷ 三角波の振幅）</label><input id="w7M" type="number" step="0.1" value="0.8"></div>
+</div>
+<div class="chart"><h4>正弦波 PWM（1 相ぶん）</h4><canvas id="cW7" height="250"></canvas><div class="tip"></div><div class="legend"><span><i style="border-top:3px solid var(--muted)"></i>三角波</span><span><i style="border-top:3px solid var(--acc)"></i>正弦波の指令</span><span><i style="border-top:3px solid var(--acc2)"></i>出力（+1 / −1）</span><span><i style="border-top:3px solid var(--acc3)"></i>出力をならした値</span></div></div>
+
+<!-- ================= 8 ================= -->
+<h2 id="s8">8. 電磁気とモーター</h2>
+<p>磁界の中の電線に電流を流すと、力が働きます（<b>フレミングの左手の法則</b>）。逆に、磁界の中で電線を動かすと電圧が生まれます（<b>電磁誘導</b>）。モーターでは、この 2 つが同時に起きます。回るほど大きくなる電圧を<b>逆起電力</b>といい、電流を流しにくくします。</p>
+<div class="eq">F = B I ℓ　　T = K<sub>t</sub> I　　E = K<sub>e</sub> ω　　V = R I + K<sub>e</sub> ω（定常）<span class="c">B：磁束密度、ℓ：電線の長さ。SI 単位では K<sub>t</sub> [N·m/A] = K<sub>e</sub> [V·s/rad]（同じ値 K）</span></div>
+<p>この式から、DC モーターの<b>トルクは回転数とともに直線で下がる</b>ことが分かります。止まっているとき（ストール）に最大のトルクと電流になり、無負荷で最高の回転数になります。<b>出力（T ω）が最大になるのは、無負荷回転数の半分</b>のときです。</p>
+<div class="calc">
+<div><label>電源の電圧 [V]</label><input id="k8V" type="number" step="1" value="12"></div>
+<div><label>巻線の抵抗 R [Ω]</label><input id="k8R" type="number" step="0.1" value="0.5"></div>
+<div><label>モーター定数 K [N·m/A]</label><input id="k8K" type="number" step="0.005" value="0.05"></div>
+</div>
+<div class="kpi" id="k8Kpi"></div>
+<div class="chart"><h4>DC モーターの特性（回転数に対するトルク・出力・効率）</h4><canvas id="cK8" height="240"></canvas><div class="tip"></div><div class="legend"><span><i style="border-top:3px solid var(--acc)"></i>トルク [N·m × 100]</span><span><i style="border-top:3px solid var(--acc2)"></i>出力 [W]</span><span><i style="border-top:3px solid var(--acc3)"></i>効率 [%]</span></div></div>
+<p class="note">効率は銅損（R I²）だけを考えた値です。実際は摩擦や鉄損があるので、無負荷の近くで効率が下がります。電気自動車の駆動モーター（永久磁石同期モーター）も、トルクが電流に比例し、逆起電力が回転数に比例する点は同じです（電動パワートレインの学習ノートを参照）。</p>
+
+<!-- ================= 9 ================= -->
+<h2 id="s9">9. センサー・AD 変換・ノイズ</h2>
+<p>センサーの電圧（アナログ）をマイコンで扱うには、<b>AD 変換</b>で数値（ディジタル）にします。n ビットの AD 変換器は、基準電圧を 2<sup>n</sup> 段階に分けます。また、測る間隔（サンプリング周波数）の半分より速い変化は、遅い変化に見えてしまいます（<b>エイリアシング</b>、ディジタル制御の学習ノートを参照）。そこで、AD 変換の前に<b>ローパスフィルター</b>で速いノイズを落とします。</p>
+<div class="eq">分解能（1 段の幅）= V<sub>ref</sub> / 2<sup>n</sup>　　RC ローパスフィルターの遮断周波数 f<sub>c</sub> = 1 / ( 2π R C )<span class="c">f<sub>c</sub> より十分高い周波数では、周波数が 10 倍になるごとに大きさが 1/10（−20 dB）になる</span></div>
+<div class="calc">
+<div><label>AD 変換のビット数</label><input id="n9B" type="number" step="2" value="12"></div>
+<div><label>基準電圧 [V]</label><input id="n9V" type="number" step="0.5" value="5"></div>
+<div><label>センサーの範囲（例：0〜5 V で 0〜10 bar）[bar]</label><input id="n9S" type="number" step="1" value="10"></div>
+<div><label>フィルターの R [kΩ]</label><input id="n9R" type="number" step="1" value="10"></div>
+<div><label>フィルターの C [nF]</label><input id="n9C" type="number" step="10" value="100"></div>
+<div><label>ノイズの周波数 [kHz]（例：イグニッション・PWM）</label><input id="n9N" type="number" step="1" value="20"></div>
+</div>
+<div class="kpi" id="n9Kpi"></div>
+<div class="chart"><h4>RC ローパスフィルターの周波数特性</h4><canvas id="cN9" height="220"></canvas><div class="tip"></div></div>
+<p>ノイズは、電線どうしの<b>静電結合</b>（電界）や<b>電磁誘導</b>（磁界）で入ってきます。対策は、信号線を<b>より線（ツイストペア）</b>にする（CAN 通信の 2 本の線）、<b>シールド線</b>で包む、アースを 1 点にまとめる、などです。CAN は 2 本の線の<b>電圧の差</b>で信号を送るので、両方に同じように乗ったノイズは打ち消されます（差動伝送）。</p>
+
+<!-- ================= 10 ================= -->
+<h2 id="s10">10. 計算ツール：PWM で DC モーターを動かす</h2>
+<p>12 V のバッテリーから、H ブリッジ（4 つの MOSFET）の PWM で DC モーター（ワイパーやパワーウインドウ程度の大きさ）を動かします。スイッチの ON/OFF を 1 回ずつ計算して、電流のリプルと回転数を求め、デューティ比で平均した簡単なモデルの値と比べます。</p>
+<div class="eq">L di/dt = v − R i − K ω（v は ON で V、OFF で 0）　　J dω/dt = K i − b ω − T<sub>c</sub><span class="c">R = 0.5 Ω、L = 0.5 mH、K = 0.05 N·m/A、J = 2×10<sup>−4</sup> kg·m²、粘性摩擦 b = 1×10<sup>−4</sup> N·m·s/rad、クーロン摩擦 T<sub>c</sub> = 0.02 N·m</span></div>
+<div class="calc">
+<div><label>デューティ比</label><input id="xD" type="number" step="0.1" value="0.6"></div>
+<div><label>PWM の周波数 [kHz]</label><input id="xF" type="number" step="1" value="20"></div>
+<div><label>シミュレーションの時間 [s]</label><input id="xT" type="number" step="0.1" value="0.3"></div>
+</div>
+<div class="kpi" id="xKpi"></div>
+<div class="chart"><h4>回転数と電流（起動から）</h4><canvas id="cX1" height="230"></canvas><div class="tip"></div><div class="legend"><span><i style="border-top:3px solid var(--acc)"></i>回転数 [rpm ÷ 100]</span><span><i style="border-top:3px solid var(--acc2)"></i>電流 [A]</span></div></div>
+<div class="chart"><h4>最後の 3 周期の電流（リプル）</h4><canvas id="cX2" height="200"></canvas><div class="tip"></div></div>
+<p class="note">PWM の周波数を 1 kHz に下げると、周期がコイルの時定数 L/R = 1 ms と同じくらいになり、電流のリプルが大きくなります（モーターから音が出る原因にもなる）。20 kHz 以上にすると人に聞こえません。</p>
+</div>
+
+<script>
+const $=id=>document.getElementById(id);
+const dark=matchMedia('(prefers-color-scheme: dark)');
+const css=n=>getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+const G=9.81;
+function prep(cv){const dpr=window.devicePixelRatio||1,w=cv.clientWidth,h=+cv.getAttribute('height');cv.width=w*dpr;cv.height=h*dpr;cv.style.height=h+'px';const c=cv.getContext('2d');c.setTransform(dpr,0,0,dpr,0,0);c.clearRect(0,0,w,h);c.font='12px "Yu Gothic UI",sans-serif';return {c,w,h};}
+const ticks=(lo,hi,n)=>{const st=Math.pow(10,Math.floor(Math.log10((hi-lo)/n)));const s=[1,2,2.5,5,10].map(m=>m*st).find(s=>(hi-lo)/s<=n)||st*10;const a=[];for(let x=Math.ceil(lo/s)*s;x<=hi+1e-9;x+=s)a.push(+x.toFixed(6));return a;};
+function frame(c,box,xr,yr,xl,yl,noGrid){
+  const {l,t,r,b}=box,X=x=>l+(x-xr[0])/(xr[1]-xr[0])*(r-l),Y=y=>b-(y-yr[0])/(yr[1]-yr[0])*(b-t);
+  c.strokeStyle=css('--grid');c.lineWidth=1;c.fillStyle=css('--muted');c.textAlign='right';c.textBaseline='middle';
+  ticks(yr[0],yr[1],5).forEach(y=>{if(!noGrid){c.beginPath();c.moveTo(l,Y(y));c.lineTo(r,Y(y));c.stroke();}c.fillText(y,l-5,Y(y));});
+  c.textAlign='center';c.textBaseline='top';ticks(xr[0],xr[1],7).forEach(x=>c.fillText(x,X(x),b+5));
+  c.strokeStyle=css('--muted');c.beginPath();c.moveTo(l,b);c.lineTo(r,b);c.stroke();
+  c.fillText(xl,(l+r)/2,b+20);c.save();c.translate(12,(t+b)/2);c.rotate(-Math.PI/2);c.fillText(yl,0,-6);c.restore();
+  return {X,Y};
+}
+function tip(cv,html,x,y){const t=cv.parentNode.querySelector('.tip');if(!html){t.style.display='none';return;}t.innerHTML=html;t.style.display='block';const pw=cv.parentNode.clientWidth;t.style.left=Math.max(4,Math.min(x+14,pw-t.offsetWidth-4))+'px';t.style.top=(y+10)+'px';}
+function line(c,pts,X,Y,col,w,dash){c.strokeStyle=col;c.lineWidth=w;c.lineJoin='round';c.setLineDash(dash||[]);c.beginPath();pts.forEach(([x,y],k)=>k?c.lineTo(X(x),Y(y)):c.moveTo(X(x),Y(y)));c.stroke();c.setLineDash([]);}
+function dot(c,x,y,col){c.fillStyle=col;c.strokeStyle=css('--bg');c.lineWidth=2;c.beginPath();c.arc(x,y,5,0,7);c.fill();c.stroke();}
+const num=id=>parseFloat($(id).value);
+function hover(cv,box,pick,draw){const c=cv.getContext('2d'),snap=c.getImageData(0,0,cv.width,cv.height);
+  cv.onmousemove=e=>{const rc=cv.getBoundingClientRect(),mx=e.clientX-rc.left,my=e.clientY-rc.top;if(mx<box.l||mx>box.r){c.putImageData(snap,0,0);tip(cv);return;}
+    c.putImageData(snap,0,0);const h=draw(c,pick(mx,my),mx,my);tip(cv,h,mx,my);};
+  cv.onmouseleave=()=>{c.putImageData(snap,0,0);tip(cv);};}
+const rpm=w=>w*60/(2*Math.PI);
+const ok=x=>Number.isFinite(x),TAU=2*Math.PI;
+// ---- 多項式・複素数・伝達関数 ----
+const pm=(a,b)=>{const r=new Array(a.length+b.length-1).fill(0);a.forEach((x,i)=>b.forEach((y,j)=>r[i+j]+=x*y));return r};
+const cmul=(a,b)=>[a[0]*b[0]-a[1]*b[1],a[0]*b[1]+a[1]*b[0]],cdiv=(a,b)=>{const d=b[0]*b[0]+b[1]*b[1];return[(a[0]*b[0]+a[1]*b[1])/d,(a[1]*b[0]-a[0]*b[1])/d]};
+function roots(c){let a=c.slice();while(a.length&&Math.abs(a[0])<1e-14)a.shift();const n=a.length-1;if(n<1)return[];a=a.map(x=>x/a[0]);let z=[];for(let i=0;i<n;i++){const ang=TAU*i/n+0.4,r=1+Math.max(...a.map(Math.abs));z.push([r*0.5*Math.cos(ang),r*0.5*Math.sin(ang)])}
+ for(let it=0;it<800;it++){let mx=0;for(let i=0;i<n;i++){let p=[1,0];for(let k=1;k<=n;k++){p=cmul(p,z[i]);p[0]+=a[k]}let q=[1,0];for(let j=0;j<n;j++)if(j!==i)q=cmul(q,[z[i][0]-z[j][0],z[i][1]-z[j][1]]);const d=cdiv(p,q);z[i]=[z[i][0]-d[0],z[i][1]-d[1]];mx=Math.max(mx,Math.hypot(d[0],d[1]))}if(mx<1e-12)break}
+ return z.map(([x,y])=>[Math.abs(x)<1e-9?0:x,Math.abs(y)<1e-7?0:y])}
+// 可制御正準形で数値積分。u(t) 関数、むだ時間 L、インパルスは初期状態で
+function tfSim(num,den,uf,T,opt){opt=opt||{};let a=den.slice();while(a.length&&Math.abs(a[0])<1e-14)a.shift();const n=a.length-1,a0=a[0];a=a.map(x=>x/a0);let b=num.map(x=>x/a0);while(b.length<n+1)b.unshift(0);if(b.length>n+1)return null;
+ const D=b[0],C=[];for(let i=1;i<=n;i++)C.push(b[n-i+1]-a[n-i+1]*D);const L=opt.L||0,N=opt.N||4000,dt=T/N,sub=Math.max(1,Math.ceil(dt*Math.max(1,...roots(den).map(p=>Math.hypot(p[0],p[1])))/0.05)),h=dt/sub;
+ const f=(x,u)=>{const d=new Array(n);for(let i=0;i<n-1;i++)d[i]=x[i+1];let s=u;for(let i=0;i<n;i++)s-=a[n-i]*x[i];d[n-1]=s;return d};
+ let x=new Array(n).fill(0);const ud=t=>t<L?0:uf(t-L);if(opt.imp){if(n===0)return null;if(L===0)x[n-1]=1}let impDone=!opt.imp||L===0;const out=[];
+ for(let k=0;k<=N;k++){const t=k*dt;if(!impDone&&t>=L){x[n-1]+=1;impDone=true}const u=opt.imp?0:ud(t);let y=D*u;for(let i=0;i<n;i++)y+=C[i]*x[i];out.push([t,y,opt.imp?(Math.abs(t-L)<dt/2?1:0):u]);if(!ok(y)||Math.abs(y)>1e9)break;
+  for(let s=0;s<sub;s++){const tt=t+s*h,u1=opt.imp?0:ud(tt),u2=opt.imp?0:ud(tt+h/2),u3=opt.imp?0:ud(tt+h);const k1=f(x,u1),x2=x.map((v,i)=>v+k1[i]*h/2),k2=f(x2,u2),x3=x.map((v,i)=>v+k2[i]*h/2),k3=f(x3,u2),x4=x.map((v,i)=>v+k3[i]*h),k4=f(x4,u3);x=x.map((v,i)=>v+h/6*(k1[i]+2*k2[i]+2*k3[i]+k4[i]))}}
+ return out}
+function stepInfo(d,fv){let mx=-1e9,tp=0,ts=0,t10=null,t90=null;d.forEach(([t,y])=>{if(y>mx){mx=y;tp=t}if(t10===null&&y>=0.1*fv)t10=t;if(t90===null&&y>=0.9*fv)t90=t;if(Math.abs(y-fv)>0.02*Math.abs(fv))ts=t});return{os:fv?Math.max(0,(mx-fv)/Math.abs(fv)*100):0,tp,ts,tr:t90!==null&&t10!==null?t90-t10:NaN,settled:ts<d[d.length-1][0]*0.97,mn:Math.min(...d.map(p=>p[1]))}}
+function plotT(id,series,T,xl,yl,yr,extra){const cv=$(id),{c,w,h}=prep(cv),box={l:46,t:12,r:w-12,b:h-38};let lo=Infinity,hi=-Infinity;series.forEach(s=>s.d.forEach(p=>{if(ok(p[1])){lo=Math.min(lo,p[1]);hi=Math.max(hi,p[1])}}));
+ if(yr){lo=yr[0];hi=yr[1]}else{const m=(hi-lo)*0.08||0.5;lo-=m;hi+=m}const {X,Y}=frame(c,box,[0,T],[lo,hi],xl,yl);c.save();c.beginPath();c.rect(box.l,box.t,box.r-box.l,box.b-box.t);c.clip();if(extra)extra(c,X,Y);
+ series.forEach(s=>line(c,s.d.map(p=>[p[0],Math.max(lo-1e3,Math.min(hi+1e3,p[1]))]),X,Y,s.col,s.w||2.5,s.dash));c.restore();
+ hover(cv,box,mx=>Math.max(0,Math.min(T,(mx-box.l)/(box.r-box.l)*T)),(cc,t)=>{let html=`<b>${t.toFixed(2)} s</b>`;series.forEach(s=>{if(!s.name)return;const i=Math.min(s.d.length-1,Math.max(0,Math.round(t/T*(s.d.length-1))));const p=s.d[i];if(!p)return;if(p[1]>=lo&&p[1]<=hi)dot(cc,X(p[0]),Y(p[1]),s.col);html+=`<br>${s.name} ${p[1].toFixed(3)}`});return html});return{X,Y,box,c}}
+const C=n=>css(n);
+// s 平面の描画
+function splane(id,poles,zeros,opt){opt=opt||{};const cv=$(id),{c,w,h}=prep(cv),box={l:46,t:12,r:w-12,b:h-30};const all=poles.concat(zeros||[]),R=opt.R||Math.max(2,...all.map(p=>Math.max(Math.abs(p[0]),Math.abs(p[1]))))*1.25;
+ const xr=[-R*1.7,R*0.45],yr=[-R,R];const X=x=>box.l+(x-xr[0])/(xr[1]-xr[0])*(box.r-box.l),Y=y=>box.b-(y-yr[0])/(yr[1]-yr[0])*(box.b-box.t);
+ if(opt.region)opt.region(c,X,Y,xr,yr,box);
+ c.fillStyle=css('--acc2');c.globalAlpha=0.07;c.fillRect(X(0),box.t,box.r-X(0),box.b-box.t);c.globalAlpha=1;
+ c.strokeStyle=css('--grid');c.lineWidth=1;c.fillStyle=css('--muted');c.textAlign='center';c.textBaseline='top';ticks(xr[0],xr[1],8).forEach(x=>{c.beginPath();c.moveTo(X(x),box.t);c.lineTo(X(x),box.b);c.stroke();c.fillText(x,X(x),box.b+3)});
+ c.textAlign='right';c.textBaseline='middle';ticks(yr[0],yr[1],6).forEach(y=>{c.beginPath();c.moveTo(box.l,Y(y));c.lineTo(box.r,Y(y));c.stroke();c.fillText(y,box.l-4,Y(y))});
+ c.strokeStyle=css('--fg');c.lineWidth=1.4;c.beginPath();c.moveTo(box.l,Y(0));c.lineTo(box.r,Y(0));c.moveTo(X(0),box.t);c.lineTo(X(0),box.b);c.stroke();
+ c.fillStyle=css('--muted');c.textAlign='right';c.textBaseline='top';c.fillText('虚部 jω',X(0)-4,box.t+2);c.textAlign='right';c.fillText('実部 σ',box.r-2,Y(0)+3);c.fillStyle=css('--acc2');c.fillText('不安定（右半分）',box.r-2,box.t+2);c.fillStyle=css('--acc3');c.textAlign='left';c.fillText('安定（左半分）',box.l+4,box.t+2);
+ c.lineWidth=2.5;poles.forEach(([x,y])=>{const px=X(x),py=Y(y),s=6;c.strokeStyle=x>1e-9?css('--acc2'):css('--acc');c.beginPath();c.moveTo(px-s,py-s);c.lineTo(px+s,py+s);c.moveTo(px+s,py-s);c.lineTo(px-s,py+s);c.stroke()});
+ (zeros||[]).forEach(([x,y])=>{c.strokeStyle=css('--acc4');c.beginPath();c.arc(X(x),Y(y),6,0,7);c.stroke()});
+ hover(cv,box,(mx,my)=>[xr[0]+(mx-box.l)/(box.r-box.l)*(xr[1]-xr[0]),yr[0]+(box.b-my)/(box.b-box.t)*(yr[1]-yr[0])],(cc,p)=>`σ = ${p[0].toFixed(2)}、ω = ${p[1].toFixed(2)}`);return{X,Y}}
+// ---- 共通（A7 と同じ） ----
+const warnK=(id,m)=>$(id).innerHTML=`<div><small>入力</small><b class="warn">${m}</b></div>`;
+const kp=(l,v,s,cls)=>`<div><small>${l}</small><b class="${cls||''}">${v}</b>${s?`<small>${s}</small>`:''}</div>`;
+const DEG=Math.PI/180,KMH=3.6;
+const f1=x=>x.toFixed(1),f2=x=>x.toFixed(2),f3=x=>x.toFixed(3);
+const cross=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]],dot3=(a,b)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2],nrm3=a=>Math.hypot(a[0],a[1],a[2]);
+const mm3=(A,B)=>A.map(r=>B[0].map((_,j)=>r[0]*B[0][j]+r[1]*B[1][j]+r[2]*B[2][j]));
+const RX=a=>{const c=Math.cos(a),s=Math.sin(a);return[[1,0,0],[0,c,-s],[0,s,c]]},RY=a=>{const c=Math.cos(a),s=Math.sin(a);return[[c,0,s],[0,1,0],[-s,0,c]]},RZ=a=>{const c=Math.cos(a),s=Math.sin(a);return[[c,-s,0],[s,c,0],[0,0,1]]};
+function interp(d,x){if(!d.length||x<d[0][0]||x>d[d.length-1][0])return null;let lo=0,hi=d.length-1;while(hi-lo>1){const m=(lo+hi)>>1;if(d[m][0]<=x)lo=m;else hi=m}const a=d[lo],b=d[hi];if(b[0]===a[0])return a[1];return a[1]+(b[1]-a[1])*(x-a[0])/(b[0]-a[0])}
+// 汎用の折れ線グラフ（横軸は任意の量）
+function plotG(id,series,xr,yr,xl,yl,o){o=o||{};const cv=$(id),{c,w,h}=prep(cv),box={l:50,t:12,r:w-12,b:h-38};
+ if(!yr){let lo=Infinity,hi=-Infinity;series.forEach(s=>s.d.forEach(p=>{if(ok(p[1])){lo=Math.min(lo,p[1]);hi=Math.max(hi,p[1])}}));const m=(hi-lo)*0.08||0.5;yr=[lo-m,hi+m]}
+ const {X,Y}=frame(c,box,xr,yr,xl,yl);c.save();c.beginPath();c.rect(box.l,box.t,box.r-box.l,box.b-box.t);c.clip();if(o.extra)o.extra(c,X,Y);
+ series.forEach(s=>line(c,s.d.map(p=>[p[0],Math.max(yr[0]-1e3,Math.min(yr[1]+1e3,p[1]))]),X,Y,s.col,s.w||2.5,s.dash));if(o.after)o.after(c,X,Y);c.restore();
+ hover(cv,box,mx=>xr[0]+(mx-box.l)/(box.r-box.l)*(xr[1]-xr[0]),(cc,x)=>{let html=`<b>${x.toFixed(o.xd===undefined?2:o.xd)}${o.xu||''}</b>`;series.forEach(s=>{if(!s.name)return;const v=interp(s.d,x);if(v===null||!ok(v))return;if(v>=yr[0]&&v<=yr[1])dot(cc,X(x),Y(v),s.col);html+=`<br>${s.name} ${v.toFixed(o.yd===undefined?2:o.yd)}${o.yu||''}`});return html});return{X,Y}}
+const vline=(x,col,dash)=>(c,X,Y)=>{c.strokeStyle=col;c.lineWidth=1.2;c.setLineDash(dash||[3,3]);c.beginPath();c.moveTo(X(x),0);c.lineTo(X(x),2000);c.stroke();c.setLineDash([])};
+const hline=(y,col,dash)=>(c,X,Y)=>{c.strokeStyle=col;c.lineWidth=1.2;c.setLineDash(dash||[4,4]);c.beginPath();c.moveTo(0,Y(y));c.lineTo(4000,Y(y));c.stroke();c.setLineDash([])};
+const both=(...fs)=>(c,X,Y)=>fs.forEach(f=>f&&f(c,X,Y));
+function rk4(f,x,h){const k1=f(x),k2=f(x.map((v,i)=>v+h/2*k1[i])),k3=f(x.map((v,i)=>v+h/2*k2[i])),k4=f(x.map((v,i)=>v+h*k3[i]));return x.map((v,i)=>v+h/6*(k1[i]+2*k2[i]+2*k3[i]+k4[i]))}
+const vecS=(v,u)=>`(${v.map(x=>(Math.abs(x)<5e-10?0:x).toFixed(2)).join(', ')})${u?' '+u:''}`;
+
+// ---- A6 電気・電子 ----
+const RHO_CU=1.72e-8;   // 銅の抵抗率 [Ω·m]（20 °C）
+const wireR=(L,Amm2)=>RHO_CU*L/(Amm2*1e-6);
+// 交流：R・L・C 直列のインピーダンス（複素数 [実部, 虚部]）
+function zRLC(R,L,C,f){const w=TAU*f,X=w*L-(C>0?1/(w*C):0);return{re:R,im:X,mag:Math.hypot(R,X),ph:Math.atan2(X,R)}}
+// DC モーター（ブラシ付き）：V = R i + L di/dt + Ke ω、J dω/dt = Kt i − b ω − Tc
+const MOT={R:0.5,L:0.5e-3,K:0.05,J:2e-4,b:1e-4,Tc:0.02,V:12};
+// PWM で駆動した DC モーターのシミュレーション（スイッチの ON/OFF まで計算する）
+// 戻り値：時間・電流・回転数（間引き）と、最後の数周期の電流の波形
+function pwmSim(o){const{R,L,K,J,b,Tc,V}=o,f=o.f,D=o.D,T=o.T,m=Math.max(100,Math.ceil(1/(f*2e-5))),dt=1/(f*m),non=Math.round(D*m),n=Math.ceil(T/dt),keep=Math.max(1,Math.floor(n/600));let i=0,w=0;const out=[],zoom=[],zs=T-3/f;let sumI=0,sumW=0,cnt=0,imax=-1e9,imin=1e9;
+ for(let k=0;k<n;k++){const t=k*dt,on=(k%m)<non,v=on?V:0,tf=Math.abs(w)>1e-6?Math.sign(w)*Tc:Math.sign(K*i)*Math.min(Math.abs(K*i),Tc);
+  // 半陰的オイラー（電流は時定数 L/R が短いので、1 ステップごとに厳密解で進める）
+  const tau=L/R,iinf=(v-K*w)/R;i=iinf+(i-iinf)*Math.exp(-dt/tau);w+=dt*(K*i-b*w-tf)/J;
+  if(k%keep===0)out.push([t,i,w]);if(t>=zs)zoom.push([(t-zs)*1000,i]);if(t>T*0.8){sumI+=i;sumW+=w;cnt++;imax=Math.max(imax,i);imin=Math.min(imin,i)}}
+ return{out,zoom,iavg:sumI/cnt,wavg:sumW/cnt,ripple:imax-imin}}
+// 平均化したモデルの定常状態（D V を加えたとき）
+function dcSteady(o,Veff){const{R,K,b,Tc}=o;const w=(K*Veff/R-Tc)/(K*K/R+b);return w<0?{w:0,i:Veff/R}:{w,i:(Veff-K*w)/R}}
+// 一次の RC ローパスフィルター
+const rcGain=(f,R,C)=>1/Math.sqrt(1+(TAU*f*R*C)**2);
+// ---- A6 ----
+const OHM="<span style=\"font-family:Segoe UI,Arial,sans-serif\">Ω</span>",PI=Math.PI,f0=x=>x.toFixed(0),dotAt=(x,y,col)=>(c,X,Y)=>{c.fillStyle=col;c.beginPath();c.arc(X(x),Y(y),5,0,TAU);c.fill()};
+const siT=s=>s<1e-3?`${f1(s*1e6)} µs`:s<1?`${f1(s*1e3)} ms`:`${f2(s)} s`;
+// ---- 1 ----
+function o1Run(){const V=num('o1V'),P=num('o1P'),C=num('o1C');if(![V,P,C].every(ok)||V<=0||P<=0||C<=0)return warnK('o1Kpi','入力の範囲を確かめてください');
+ const I=P/V,R=V/I;
+ $('o1Kpi').innerHTML=kp('電流',`${f2(I)} A`,'= P / V')+kp('機器の抵抗',`${f2(R)} ${OHM}`,'= V / I（点灯中）')+kp('バッテリーだけで使える時間',`${f1(C/I)} 時間`,`${C} Ah ÷ ${f2(I)} A（目安）`)+kp('400 V で同じ電力なら',`${f3(P/400)} A`,`電線の損失は同じ抵抗で ${f0((400/V)**2)} 分の 1`)}
+// ---- 2 ----
+function h2Run(){const I=num('h2I'),L=num('h2L'),A=num('h2A'),Rb=num('h2B')/1000,V0=num('h2V'),body=$('h2R').value==='body';if(![I,L,A,Rb,V0].every(ok)||I<0||L<=0||A<=0||Rb<0)return warnK('h2Kpi','入力の範囲を確かめてください');
+ const Rw=wireR(L,A),Rr=body?1e-3:Rw,Rt=Rw+Rr,dV=I*Rt,Vt=V0-I*Rb,Vl=Vt-dV;
+ $('h2Kpi').innerHTML=kp('電線の抵抗（片道）',`${f2(Rw*1000)} m${OHM}`,`= ρ L / A`)+kp('配線の電圧降下',`${f2(dV)} V`,`戻り ${body?'車体 1 mΩ':'電線'} を含む`)+kp('バッテリーの端子電圧',`${f2(Vt)} V`,`内部抵抗で ${f2(I*Rb)} V 下がる`)+kp('機器にかかる電圧',`${f2(Vl)} V`,'',Vl<9?'warn':'')+kp('配線の発熱',`${f0(I*I*Rt)} W`,'= R I²')}
+// ---- 3 ----
+function t3Run(){const R=num('t3R')*1e3,Cv=num('t3C')*1e-6,V=num('t3V');if(![R,Cv,V].every(ok)||R<=0||Cv<=0)return warnK('t3Kpi','入力の範囲を確かめてください');
+ const tau=R*Cv,d=[];for(let i=0;i<=400;i++){const t=i/400*20*tau,ph=Math.floor(t/(5*tau)),tl=t-ph*5*tau;let v;if(ph%2===0){const v0=ph===0?0:V*Math.exp(-5);v=V-(V-v0)*Math.exp(-tl/tau)}else{const v0=V*(1-Math.exp(-5)*(ph>1?1:1));v=v0*Math.exp(-tl/tau)}d.push([t*1000,v])}
+ $('t3Kpi').innerHTML=kp('時定数 τ = R C',siT(tau),'')+kp('63% になる時間',siT(tau),`v = ${f2(V*0.632)} V`)+kp('95% になる時間',siT(3*tau),'3τ')+kp('99% になる時間',siT(5*tau),'5τ');
+ plotG('cT3',[{d,col:C('--acc'),name:'v_C'}],[0,20*tau*1000],[0,V*1.08],'時間 [ms]','コンデンサーの電圧 [V]',{xd:1,xu:' ms',yu:' V',yd:2,extra:both(hline(V*0.632,C('--muted')),vline(tau*1000,C('--muted')))});
+ const r=num('t3r'),Lc=num('t3L')/1000,tc=num('t3T')*1e-6;if(![r,Lc,tc].every(ok)||r<=0||Lc<=0||tc<=0)return warnK('t3Kpi2','入力の範囲を確かめてください');
+ const i0=12/r,vs=Lc*i0/tc;
+ $('t3Kpi2').innerHTML=kp('コイルの電流（12 V）',`${f0(i0*1000)} mA`,'')+kp('時定数 L / R',siT(Lc/r),'電流が立ち上がるまでの目安')+kp('ダイオードなしで切ると',`${f0(vs)} V`,`= L di/dt（${f0(i0*1000)} mA を ${siT(tc)} で）`,'warn')+kp('還流ダイオードがあると',`約 ${f1(12+0.7)} V`,`電流は L/R = ${siT(Lc/r)} で減る`)}
+// ---- 4 ----
+function z4Run(){const V=num('z4V'),f=num('z4F'),R=num('z4R'),L=num('z4L')/1000,Cc=num('z4C')*1e-6;if(![V,f,R,L,Cc].every(ok)||f<=0||R<0||L<0||Cc<0||(R===0&&L===0&&Cc===0))return warnK('z4Kpi','入力の範囲を確かめてください');
+ const z=zRLC(R,L,Cc,f),I=V/z.mag,P=V*I*Math.cos(z.ph),f0r=L>0&&Cc>0?1/(TAU*Math.sqrt(L*Cc)):NaN;
+ $('z4Kpi').innerHTML=kp('インピーダンス |Z|',`${f2(z.mag)} ${OHM}`,`R ${R} Ω、X ${f2(z.im)} Ω`)+kp('電流（実効値）',`${f2(I)} A`,`= V / |Z|`)+kp('位相のずれ φ',`${f1(z.ph*180/PI)}°`,z.ph>0?'電流が遅れる（誘導性）':z.ph<0?'電流が進む（容量性）':'ずれなし')+kp('力率 cos φ',f3(Math.cos(z.ph)),'')+kp('電力（有効電力）',`${f0(P)} W`,`皮相電力 V I = ${f0(V*I)} VA`)+(ok(f0r)?kp('共振周波数',`${f1(f0r)} Hz`,'X = 0 になる'):'');
+ const Vm=V*Math.SQRT2,Im=I*Math.SQRT2,T=1/f,dv=[],di=[],dp=[];for(let k=0;k<=300;k++){const t=2*T*k/300,w=TAU*f*t;const v=Vm*Math.sin(w),i=Im*Math.sin(w-z.ph);dv.push([t*1000,v]);di.push([t*1000,i*10]);dp.push([t*1000,v*i/10])}
+ const ym=Math.max(Vm,Im*10,Vm*Im/10)*1.08;plotG('cZ4',[{d:dv,col:C('--acc'),name:'電圧'},{d:di,col:C('--acc2'),name:'電流 ×10'},{d:dp,col:C('--muted'),dash:[6,4],w:2,name:'電力 ÷10'}],[0,2*T*1000],[-ym,ym],'時間 [ms]','',{xd:2,xu:' ms',yd:1,extra:hline(P/10,C('--muted'),[2,2])})}
+// ---- 5 ----
+function p5Run(){const VL=num('p5V'),I=num('p5I'),pf=num('p5P');if(![VL,I,pf].every(ok)||VL<=0||I<0||pf<0||pf>1)return warnK('p5Kpi','0 ≤ 力率 ≤ 1 にしてください');
+ const P=Math.sqrt(3)*VL*I*pf;
+ $('p5Kpi').innerHTML=kp('電力',`${f1(P/1000)} kW`,'= √3 V<sub>L</sub> I<sub>L</sub> cos φ')+kp('相電圧（星形結線）',`${f0(VL/Math.sqrt(3))} V`,'= V<sub>L</sub> / √3')+kp('電流の最大値',`${f0(I*Math.SQRT2)} A`,'= √2 × 実効値')+kp('400 V の電池から出すのに必要な電池の電流',`${f0(P/400)} A`,'損失なしとして');
+ const d=[[],[],[],[]],Im=I*Math.SQRT2;for(let k=0;k<=240;k++){const th=TAU*2*k/240;let s=0;[0,1,2].forEach(j=>{const v=Im*Math.sin(th-j*TAU/3);d[j].push([th*180/PI,v]);s+=v});d[3].push([th*180/PI,s])}
+ plotG('cP5',[{d:d[0],col:C('--acc'),name:'U'},{d:d[1],col:C('--acc2'),name:'V'},{d:d[2],col:C('--acc3'),name:'W'},{d:d[3],col:C('--muted'),dash:[6,4],w:2,name:'和'}],[0,720],[-Im*1.1,Im*1.1],'電気角 [°]','電流 [A]',{xd:0,xu:'°',yu:' A',yd:1})}
+// ---- 6 ----
+function m6Run(){const V=num('m6V'),I=num('m6I'),R=num('m6R')/1000,D=num('m6D'),ts=num('m6T')*1e-9,f=num('m6F')*1000;if(![V,I,R,D,ts,f].every(ok)||V<=0||I<0||R<0||D<0||D>1||ts<0||f<=0)return warnK('m6Kpi','0 ≤ デューティ比 ≤ 1 にしてください');
+ const Pc=R*I*I*D,Ps=0.5*V*I*ts*f,Pout=V*I*D;
+ $('m6Kpi').innerHTML=kp('導通損失',`${f2(Pc)} W`,'= R<sub>DS(on)</sub> I² D')+kp('スイッチング損失',`${f2(Ps)} W`,'≈ ½ V I (t<sub>r</sub>+t<sub>f</sub>) f')+kp('合計の損失',`${f2(Pc+Ps)} W`,`送る電力 ${f0(Pout)} W の ${f2((Pc+Ps)/Pout*100)} %`)+kp('抵抗で同じ平均電圧にすると',`${f0(V*I*(1-D))} W`,'抵抗に捨てる電力（PWM は損失が小さい）')+kp('周波数を 10 倍にすると',`スイッチング損失 ${f2(Ps*10)} W`,'')}
+// ---- 7 ----
+function w7Run(){const N=num('w7N'),M=num('w7M');if(![N,M].every(ok)||N<1||M<0)return;
+ const tri=t=>{const x=(t*N)%1;return x<0.5?-1+4*x:3-4*x},dt=[],ds=[],dout=[],davg=[],n=1600;let acc=0;const outs=[];
+ for(let k=0;k<=n;k++){const t=k/n,s=M*Math.sin(TAU*t),c=tri(t),o=s>c?1:-1;dt.push([t*360,c]);ds.push([t*360,s]);dout.push([t*360,o*0.95]);outs.push(o)}
+ const win=Math.round(n/N),hw=Math.floor(win/2);for(let k=0;k<=n;k++){let s=0,c=0;for(let j=k-hw;j<k+hw;j++){const jj=((j%n)+n)%n;s+=outs[jj];c++}davg.push([k/n*360,s/c])}
+ plotG('cW7',[{d:dt,col:C('--muted'),w:1.2,name:'三角波'},{d:dout,col:C('--acc2'),w:1.5,name:'出力'},{d:ds,col:C('--acc'),name:'指令'},{d:davg,col:C('--acc3'),name:'ならした値'}],[0,360],[-1.2,1.2],'電気角 [°]','',{xd:0,xu:'°',yd:2})}
+// ---- 8 ----
+function k8Run(){const V=num('k8V'),R=num('k8R'),K=num('k8K');if(![V,R,K].every(ok)||V<=0||R<=0||K<=0)return warnK('k8Kpi','入力の範囲を確かめてください');
+ const w0=V/K,Ts=K*V/R,Is=V/R,Pm=V*V/(4*R);
+ $('k8Kpi').innerHTML=kp('無負荷回転数',`${f0(w0*60/TAU)} rpm`,'= V / K（電流 0）')+kp('ストールトルク',`${f2(Ts)} N·m`,`ストール電流 ${f0(Is)} A`)+kp('最大出力',`${f0(Pm)} W`,`= V² / (4R)、${f0(w0/2*60/TAU)} rpm で`)+kp('最大出力のときの効率',`50 %`,'銅損と出力が等しい');
+ const dT=[],dP=[],dE=[];for(let i=0;i<=100;i++){const w=w0*i/100,I=(V-K*w)/R,T=K*I;dT.push([w*60/TAU,T*100]);dP.push([w*60/TAU,T*w]);dE.push([w*60/TAU,I>0?T*w/(V*I)*100:0])}
+ plotG('cK8',[{d:dT,col:C('--acc'),name:'トルク ×100'},{d:dP,col:C('--acc2'),name:'出力 [W]'},{d:dE,col:C('--acc3'),name:'効率 [%]'}],[0,w0*60/TAU],[0,Math.max(Ts*100,Pm,100)*1.08],'回転数 [rpm]','',{xd:0,xu:' rpm',yd:1})}
+// ---- 9 ----
+function n9Run(){const B=num('n9B'),Vr=num('n9V'),S=num('n9S'),R=num('n9R')*1e3,Cf=num('n9C')*1e-9,fn=num('n9N')*1e3;if(![B,Vr,S,R,Cf,fn].every(ok)||B<1||B>24||Vr<=0||S<=0||R<=0||Cf<=0||fn<=0)return warnK('n9Kpi','入力の範囲を確かめてください');
+ const lsb=Vr/2**B,fc=1/(TAU*R*Cf),g=rcGain(fn,R,Cf);
+ $('n9Kpi').innerHTML=kp('分解能（1 段の幅）',`${f2(lsb*1000)} mV`,`${2**B} 段階`)+kp('圧力に直すと',`${(S/2**B).toFixed(4)} bar`,`0〜${S} bar のセンサー`)+kp('フィルターの遮断周波数',fc<1000?`${f0(fc)} Hz`:`${f2(fc/1000)} kHz`,'f<sub>c</sub> = 1 / (2πRC)')+kp('ノイズの減り方',`${f1(20*Math.log10(g))} dB`,`大きさ ${(g*100).toFixed(1)} %`)+kp('フィルターの時定数',siT(R*Cf),'信号の変化も遅れる');
+ const d=[];for(let i=0;i<=200;i++){const lf=0+i*6/200,f=10**lf;d.push([lf,20*Math.log10(rcGain(f,R,Cf))])}
+ plotG('cN9',[{d,col:C('--acc'),name:'ゲイン [dB]'}],[0,6],[-60,5],'周波数 log₁₀ f（2 = 100 Hz、3 = 1 kHz、4 = 10 kHz）','ゲイン [dB]',{xd:2,yd:1,yu:' dB',extra:both(vline(Math.log10(fc),C('--muted')),hline(-3,C('--muted'))),after:(Math.log10(fn)<=6)?dotAt(Math.log10(fn),20*Math.log10(g),'#d0402c'):null})}
+// ---- 10 ----
+function xRun(){const D=num('xD'),f=num('xF')*1000,T=num('xT');if(![D,f,T].every(ok)||D<0||D>1||f<100||f>100e3||T<=0.01||T>1)return warnK('xKpi','0 ≤ D ≤ 1、0.1〜100 kHz、0.01〜1 s にしてください');
+ const r=pwmSim({...MOT,f,D,T}),zr=Math.max(...r.zoom.map(p=>p[1]))-Math.min(...r.zoom.map(p=>p[1])),st=dcSteady(MOT,D*MOT.V),dI=MOT.V*D*(1-D)/(MOT.L*f),rpm=w=>w*60/TAU;
+ $('xKpi').innerHTML=kp('回転数（シミュレーション）',`${f0(rpm(r.wavg))} rpm`,`平均化モデル ${f0(rpm(st.w))} rpm`)+kp('平均の電流',`${f2(r.iavg)} A`,`平均化モデル ${f2(st.i)} A`)+kp('電流のリプル（山と谷の差）',`${f2(zr)} A`,`目安の式 ${f2(dI)} A（最後の 3 周期）`,zr>1?'warn':'')+kp('電気の時定数 L/R',siT(MOT.L/MOT.R),`PWM の周期 ${siT(1/f)}`)+kp('機械の時定数 J R / K²',siT(MOT.J*MOT.R/MOT.K**2),'回転数が落ち着くまでの目安');
+ const dw=r.out.map(p=>[p[0],rpm(p[2])/100]),di=r.out.map(p=>[p[0],p[1]]),ym=Math.max(...dw.map(p=>p[1]),...di.map(p=>p[1]),1)*1.08;
+ plotG('cX1',[{d:dw,col:C('--acc'),name:'rpm ÷ 100'},{d:di,col:C('--acc2'),name:'電流 [A]'}],[0,T],[Math.min(0,...di.map(p=>p[1]))*1.1,ym],'時間 [s]','',{xd:3,xu:' s',yd:2});
+ const lo=Math.min(...r.zoom.map(p=>p[1])),hi=Math.max(...r.zoom.map(p=>p[1])),m=Math.max(0.05,(hi-lo)*0.2);plotG('cX2',[{d:r.zoom,col:C('--acc2'),name:'電流 [A]'}],[0,3000/f],[lo-m,hi+m],'時間 [ms]','電流 [A]',{xd:3,xu:' ms',yu:' A',yd:3})}
+
+let tmr=null;const later=f=>{clearTimeout(tmr);tmr=setTimeout(f,150)};
+function all(){o1Run();h2Run();t3Run();z4Run();p5Run();m6Run();w7Run();k8Run();n9Run();xRun();}
+document.querySelectorAll('input,select').forEach(e=>e.addEventListener('input',()=>later(all)));
+addEventListener('resize',()=>later(all));dark.addEventListener('change',all);
+all();
+</script>
+</body>
+</html>
