@@ -1,0 +1,389 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>二輪の運動と安定性学習ノート</title>
+<style>
+:root{--bg:#fbfaf7;--fg:#1f2328;--muted:#5b6470;--line:#d9d5cc;--acc:#1f5fa8;--acc2:#b8561d;--acc3:#2f7d4a;--acc4:#7a4fb0;--box:#f1eee7;--eq:#eef3fa;--grid:#e4e0d8;--band:rgba(184,86,29,.13)}
+@media (prefers-color-scheme:dark){:root{--bg:#17191c;--fg:#e6e6e3;--muted:#a3a9b1;--line:#3a3d42;--acc:#79aef0;--acc2:#f0a06b;--acc3:#6cc58a;--acc4:#b896e8;--box:#212328;--eq:#1d2633;--grid:#2c2f34;--band:rgba(240,160,107,.16)}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.8 "Yu Gothic UI","Meiryo",sans-serif}
+.wrap{max-width:920px;margin:0 auto;padding:24px 16px 80px}
+h1{font-size:1.9em;margin:.2em 0 .1em}
+h2{font-size:1.4em;margin:2.2em 0 .6em;padding-bottom:.2em;border-bottom:2px solid var(--acc)}
+h3{font-size:1.12em;margin:1.6em 0 .4em;color:var(--acc)}
+.lead{color:var(--muted)}
+nav{background:var(--box);border:1px solid var(--line);border-radius:8px;padding:12px 18px;margin:20px 0}
+nav ol{margin:0;padding-left:1.4em;columns:2}
+nav a,.lead a{color:var(--acc);text-decoration:none}
+.eq{background:var(--eq);border-left:4px solid var(--acc);padding:10px 16px;margin:12px 0;font-family:"Cambria Math","Cambria","Times New Roman",serif;font-size:1.12em;overflow-x:auto;white-space:nowrap}
+.eq .c{font-family:"Yu Gothic UI",sans-serif;font-size:.8em;color:var(--muted);margin-left:1.2em}
+.var{font-size:.92em;color:var(--muted);margin:-4px 0 12px 4px}
+.ex{background:var(--box);border:1px solid var(--line);border-left:4px solid var(--acc2);border-radius:6px;padding:10px 16px;margin:14px 0}
+.ex b.t{color:var(--acc2)}
+table{border-collapse:collapse;width:100%;margin:10px 0;font-size:.95em}
+th,td{border:1px solid var(--line);padding:6px 10px;text-align:left;vertical-align:top}
+th{background:var(--box)}
+.tbl{overflow-x:auto}
+figure{margin:16px 0;text-align:center}
+figure svg{max-width:100%;height:auto}
+figcaption{font-size:.9em;color:var(--muted)}
+svg text{fill:var(--fg);font-family:"Yu Gothic UI",sans-serif}
+.s{stroke:var(--fg);fill:none;stroke-width:2}
+.f1{fill:var(--acc);opacity:.25;stroke:var(--acc);stroke-width:2}
+.f2{fill:var(--acc2);opacity:.25;stroke:var(--acc2);stroke-width:2}
+.f3{fill:var(--acc3);opacity:.25;stroke:var(--acc3);stroke-width:2}
+.f4{fill:var(--acc4);opacity:.25;stroke:var(--acc4);stroke-width:2}
+.calc{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px;background:var(--box);padding:14px;border-radius:8px;border:1px solid var(--line)}
+.calc label{font-size:.9em;color:var(--muted);display:block}
+.calc input,.calc select{width:100%;padding:5px 8px;font-size:1em;border:1px solid var(--line);border-radius:4px;background:var(--bg);color:var(--fg)}
+.num td:nth-child(n+2){text-align:right;font-variant-numeric:tabular-nums}
+.note{font-size:.9em;color:var(--muted)}
+.chart{position:relative;background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:8px;margin:12px 0}
+.chart h4{margin:0 0 4px;font-size:.95em}
+.chart canvas{width:100%;display:block}
+.tip{position:absolute;pointer-events:none;background:var(--box);border:1px solid var(--line);border-radius:6px;padding:4px 8px;font-size:.82em;line-height:1.5;display:none;white-space:nowrap;box-shadow:0 2px 6px rgba(0,0,0,.15);z-index:2}
+.legend{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:.82em;color:var(--muted);margin-top:4px;align-items:center}
+.legend i{display:inline-block;width:20px;height:0;margin-right:4px;vertical-align:middle}
+.legend b.sw{display:inline-block;width:12px;height:12px;border-radius:2px;margin-right:4px;vertical-align:-1px}
+.kpi{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin:12px 0}
+.kpi div{background:var(--box);border:1px solid var(--line);border-radius:8px;padding:8px 12px}
+.kpi small{display:block;color:var(--muted);font-size:.82em}
+.kpi b{font-size:1.5em;font-variant-numeric:tabular-nums}
+.warn{color:#d0402c;font-weight:bold}
+.eq .c{display:block;margin:4px 0 0;white-space:normal}
+</style>
+
+</head>
+<body>
+<div class="wrap">
+<div style="font-size:.9em;margin:0 0 4px"><a href="../index.html" style="color:var(--acc);text-decoration:none">← トップ（目次）へ戻る</a></div>
+<h1>二輪編 C2：二輪の運動と安定性 学習ノート</h1>
+<p class="lead">止まると倒れる二輪車が、走るとなぜ倒れないのでしょうか。このノートでは、自転車の基本モデルである <b>Whipple モデル</b>（ロールとステアの 2 自由度）を使い、速度によって安定性がどう変わるかを<b>固有値</b>で調べます。手放しでも倒れない<b>自己安定速度域</b>、安定を決めるもの、オートバイの <b>Sharp モデル</b>と 3 つの振動モード（<b>キャプサイズ・ウィーブ・ウォブル</b>）、ハンドルが振れる<b>ウォブル</b>とステアリングダンパーまでを学びます。最後に、<b>自転車の寸法を変えて安定性を計算するツール</b>があります。<br>
+<b>▶ <a href="3d.html">3Dビューア</a></b>（速度を変えた手放しの自転車、3 つのモードの動き方、ウォブルとステアリングダンパーを立体的に動かして見られます）<br>
+前に読む：<b><a href="../twowheel-tyre-geometry/note.html">C1 二輪のタイヤとジオメトリ</a></b>・<b><a href="../basics-rigid-body/note.html">A7 剛体の 3 次元運動</a></b>・<b><a href="../control-stability/note.html">B5 安定性</a></b>・<b><a href="../control-modern/note.html">B7 現代制御</a></b>　このあと：C3 二輪の操縦と制御（作成予定）</p>
+
+<nav><b>目次</b>
+<ol>
+<li><a href="#s1">二輪車はなぜ倒れないか</a></li>
+<li><a href="#s2">モデルの組み立て</a></li>
+<li><a href="#s3">Whipple モデルの運動方程式</a></li>
+<li><a href="#s4">速度と固有値：自己安定速度域</a></li>
+<li><a href="#s5">手放し運転のシミュレーション</a></li>
+<li><a href="#s6">何が安定を決めるか</a></li>
+<li><a href="#s7">オートバイのモデルと 3 つのモード</a></li>
+<li><a href="#s8">ウォブルとステアリングダンパー</a></li>
+<li><a href="#s9">ウィーブ</a></li>
+<li><a href="#s10">計算ツール：自転車の安定性</a></li>
+</ol></nav>
+
+<!-- ================= 1 ================= -->
+<h2 id="s1">1. 二輪車はなぜ倒れないか</h2>
+<p>止まった二輪車は倒立振子なので倒れます（A7 の 8 章）。それでも走っていると倒れにくいのは、<b>車体が傾くと、ハンドルが傾いた側へ切れ、前輪が車体の下にもぐり込む</b>からです（C1 のセルフステア）。曲がると遠心力が生まれて、車体が起き上がります。人が乗っていれば、ライダーも無意識に同じ操作（倒れる側へハンドルを切る）をしています。</p>
+<div class="tbl"><table>
+<tr><th>よく言われる理由</th><th>実際</th></tr>
+<tr><td>車輪のジャイロ効果で立っている</td><td>ジャイロモーメントは小さく、それだけでは立たない。ただし、傾いたときに前輪を切る向きに働き、セルフステアを助ける（A7 の 6 章）</td></tr>
+<tr><td>トレールがあるから立っている</td><td>トレールはセルフステアの大きな要因だが、トレールがなくても安定する例がある（6 章）</td></tr>
+<tr><td>速く走れば必ず安定する</td><td>手放しで安定するのは、ある速度の範囲だけ（4 章）。遅すぎると倒れ、速すぎてもゆっくり倒れていく</td></tr>
+</table></div>
+<p>これを確かめるには、運動方程式を立てて<b>固有値</b>（B5・B7）を調べます。固有値の実部がすべてマイナスなら、手放しでも倒れずに元に戻ります。</p>
+
+<!-- ================= 2 ================= -->
+<h2 id="s2">2. モデルの組み立て</h2>
+<p>自転車を 4 つの剛体に分けます：<b>後輪 R、後ろのフレーム B</b>（フレームとライダー）、<b>前のフレーム H</b>（ハンドルとフォーク）、<b>前輪 F</b>。次のように仮定します。</p>
+<ul>
+<li>車輪は薄い円板で、<b>横すべりせずに転がる</b>（タイヤの変形やスリップは考えない）</li>
+<li>路面は平らで、ライダーはフレームに固定されている（体を動かさない）</li>
+<li>速度 v は一定。まっすぐ直立して走っている状態のまわりで<b>線形化</b>する</li>
+</ul>
+<p>すると、動きを表す変数は<b>ロール角 φ</b>（車体の傾き）と<b>ステア角 δ</b>（ハンドルの角度）の 2 つだけになります。進む向きや位置は、この 2 つから決まります。この標準的なモデルを <b>Whipple モデル</b>（1899 年に Whipple が導いた）と呼び、2007 年に Meijaard らが数値を確かめた<b>ベンチマーク自転車</b>の値がよく使われます。</p>
+<div class="tbl"><table>
+<tr><th>量</th><th>ベンチマーク自転車の値</th></tr>
+<tr><td>ホイールベース w ・トレール c ・ハンドル軸の傾き λ（鉛直から）</td><td>1.02 m ・ 0.08 m ・ 18°</td></tr>
+<tr><td>後輪：半径・質量・回転軸まわりの慣性モーメント</td><td>0.3 m ・ 2 kg ・ 0.12 kg·m²</td></tr>
+<tr><td>前輪：半径・質量・回転軸まわりの慣性モーメント</td><td>0.35 m ・ 3 kg ・ 0.28 kg·m²</td></tr>
+<tr><td>後ろのフレーム（ライダー込み）：質量・重心（後輪の接地点から前、高さ）</td><td>85 kg ・ 0.3 m、0.9 m</td></tr>
+<tr><td>前のフレーム：質量・重心</td><td>4 kg ・ 0.9 m、0.7 m</td></tr>
+</table></div>
+<p class="note">ベンチマークの式では、z 軸を下向きにとり、右に傾く φ と右に切る δ をプラスとしています。このノートでもそれにしたがいます。</p>
+
+<!-- ================= 3 ================= -->
+<h2 id="s3">3. Whipple モデルの運動方程式</h2>
+<p>A7 のラグランジュの方法で運動方程式を導き、直立・直進のまわりで線形化すると、次の形になります。</p>
+<div class="eq">M q″ + v C<sub>1</sub> q′ + ( g K<sub>0</sub> + v² K<sub>2</sub> ) q = f　　q = [ φ, δ ]<sup>T</sup>　f = [ T<sub>φ</sub>, T<sub>δ</sub> ]<sup>T</sup><span class="c">T<sub>φ</sub>：車体を傾けるトルク（横風など）、T<sub>δ</sub>：ハンドルを回すトルク（操舵トルク）</span></div>
+<div class="tbl"><table>
+<tr><th>行列</th><th>意味</th><th>中身の例</th></tr>
+<tr><td>M（質量行列）</td><td>動かしにくさ</td><td>ロールの慣性、ハンドルの慣性、両者の連成</td></tr>
+<tr><td>v C<sub>1</sub>（速度に比例する項）</td><td>動いている速さに比例する力</td><td>車輪のジャイロ効果、ハンドルを切る速さで生じる遠心力</td></tr>
+<tr><td>g K<sub>0</sub>（重力の項）</td><td>傾くと倒れる向きの力（マイナス）</td><td>倒立振子、セルフステア（傾くとハンドルが切れる）</td></tr>
+<tr><td>v² K<sub>2</sub>（速度の 2 乗に比例する項）</td><td>ハンドルを切ると生じる遠心力</td><td>切った向きと逆へ車体を起こす（速いほど強い）</td></tr>
+</table></div>
+<p>各行列の成分は、2 章の寸法と質量から計算できます（式は Meijaard ら 2007）。このノートの計算で、ベンチマーク自転車の行列を求め、論文の値と比べた結果です。</p>
+<div id="mOut" style="overflow-x:auto;margin:10px 0"></div>
+<div class="kpi" id="mKpi"></div>
+
+<!-- ================= 4 ================= -->
+<h2 id="s4">4. 速度と固有値：自己安定速度域</h2>
+<p>f = 0（手放し）として q = u e<sup>st</sup> を代入すると、<b>det( s² M + s v C<sub>1</sub> + g K<sub>0</sub> + v² K<sub>2</sub> ) = 0</b> という s の 4 次式になり、固有値が 4 つ出ます。速度を変えながら固有値を描くと、次のようになります（B5 の根軌跡と同じ見方）。</p>
+<div class="chart"><h4>固有値の実部と速度（0 より下なら減衰、上なら発散）</h4><canvas id="cS1" height="260"></canvas><div class="tip"></div><div class="legend"><span><b class="sw" style="background:var(--acc)"></b>振動するモード（ウィーブ）</span><span><b class="sw" style="background:var(--acc2)"></b>振動しないモード（キャプサイズ・キャスター）</span><span><b class="sw" style="background:var(--band)"></b>自己安定速度域</span></div></div>
+<div class="chart"><h4>振動するモードの振動数（虚部 ÷ 2π）と速度</h4><canvas id="cS2" height="200"></canvas><div class="tip"></div></div>
+<div class="kpi" id="sKpi"></div>
+<div class="tbl"><table>
+<tr><th>モード</th><th>動き</th><th>速度による変化</th></tr>
+<tr><td><b>ウィーブ</b>（蛇行）</td><td>ロールとステアが少しずれて振動する。車体が左右に揺れながら蛇行する</td><td>遅いと発散（倒れる）。ウィーブ速度 v<sub>w</sub> を超えると減衰する</td></tr>
+<tr><td><b>キャプサイズ</b>（転倒）</td><td>振動せずに、ゆっくり傾いていく。ハンドルは傾いた側へ少し切れている</td><td>キャプサイズ速度 v<sub>c</sub> を超えると、ごくゆっくり発散する（人が乗れば簡単に直せる）</td></tr>
+<tr><td><b>キャスター</b></td><td>ハンドルが進む向きにすばやくそろう</td><td>いつも速く減衰する</td></tr>
+</table></div>
+
+<!-- ================= 5 ================= -->
+<h2 id="s5">5. 手放し運転のシミュレーション</h2>
+<p>ベンチマーク自転車を手放しで走らせ、最初に車体を横から押した（ロール角速度を与えた）あとの動きを計算します。自己安定速度域の中なら、ゆれながら直立に戻ります。遅いと揺れが大きくなって倒れ、速いとゆっくり傾いていきます。</p>
+<div class="calc">
+<div><label>速度 v [m/s]</label><input id="pV" type="number" step="0.5" value="5"></div>
+<div><label>押したときのロール角速度 [°/s]</label><input id="pP" type="number" step="5" value="30"></div>
+<div><label>計算する時間 [s]</label><input id="pT" type="number" step="1" value="8"></div>
+</div>
+<div class="kpi" id="pKpi"></div>
+<div class="chart"><h4>ロール角 φ とステア角 δ（右がプラス）</h4><canvas id="cP" height="240"></canvas><div class="tip"></div><div class="legend"><span><i style="border-top:3px solid var(--acc)"></i>ロール角 φ</span><span><i style="border-top:3px solid var(--acc2)"></i>ステア角 δ</span></div></div>
+<p class="note">線形のモデルなので、角度が大きくなると実際とは合いません（グラフは ±60° で止めています）。</p>
+
+<!-- ================= 6 ================= -->
+<h2 id="s6">6. 何が安定を決めるか</h2>
+<p>ベンチマーク自転車の一部を変えて、自己安定速度域がどう変わるかを計算しました（下の表はこのページで計算した値です）。</p>
+<div id="xOut" class="tbl"></div>
+<p>ジャイロ効果をなくすと、このベンチマーク自転車では安定な速度がなくなります。一方、2011 年に Kooijman らは、<b>ジャイロ効果もトレールもないのに手放しで安定する自転車</b>を作り、安定の鍵は「傾いたときにハンドルが傾いた側へ切れること（セルフステア）」で、それを生むのはジャイロ・トレール・<b>前のフレームの重心の位置</b>などの組み合わせだと示しました。どれか 1 つが必須というわけではありません。</p>
+<p>人が乗る二輪車では、ライダーが倒れる側へハンドルを切る<b>フィードバック制御</b>（B1）で安定させるので、自己安定速度域の外でも乗れます。自己安定性が高いと、ライダーの仕事が少なくなり「乗りやすい」と感じます。</p>
+
+<!-- ================= 7 ================= -->
+<h2 id="s7">7. オートバイのモデルと 3 つのモード</h2>
+<p>オートバイは速度が高く、タイヤの横すべりを無視できません。<b>Sharp モデル</b>（1971 年）は、Whipple モデルに<b>横すべり（横方向の速度）とヨー</b>を加え、タイヤの横力を C1 のスリップ角・キャンバー角と<b>緩和長</b>で表します。自由度は横すべり・ヨー・ロール・ステアの 4 つと、タイヤの力の遅れ 2 つです。このモデルから、オートバイの 3 つの代表的なモードが出てきます。</p>
+<div class="tbl"><table>
+<tr><th>モード</th><th>振動数（目安）</th><th>動き</th><th>危ない条件</th></tr>
+<tr><td><b>キャプサイズ</b></td><td>振動しない</td><td>ゆっくり傾いていく</td><td>ほぼ問題ない（ライダーが直す）</td></tr>
+<tr><td><b>ウィーブ</b></td><td>2〜4 Hz</td><td>車体全体がロール・ヨー・ステアしながら蛇行する</td><td><b>高速</b>で減衰が小さくなる。後ろに重い荷物、柔らかいフレーム</td></tr>
+<tr><td><b>ウォブル</b></td><td>6〜10 Hz</td><td>前まわりだけがハンドル軸のまわりに速く振れる</td><td><b>中速</b>（50〜100 km/h 付近）で減衰が小さくなりやすい。フォークの剛性不足、タイヤの摩耗</td></tr>
+</table></div>
+<p class="note">振動数や危ない速度の目安は、文献にもとづく一般的な傾向です。車種で大きく変わります。このノートでは Sharp モデルそのものは計算せず、8 章でウォブルだけを簡単なモデルで調べます。</p>
+
+<!-- ================= 8 ================= -->
+<h2 id="s8">8. ウォブルとステアリングダンパー</h2>
+<p>ウォブルは、前まわり（ハンドル・フォーク・前輪）がハンドル軸のまわりに振れる振動です。車体は動かないとして、前まわりだけを取り出した簡単なモデルで考えます。</p>
+<div class="eq">I<sub>s</sub> δ″ + c<sub>d</sub> δ′ + ( a<sub>n</sub> + t<sub>p</sub> ) F = 0　　( σ / V ) F′ + F = C<sub>α</sub> ( δ + a<sub>n</sub> δ′ / V )<span class="c">I<sub>s</sub>：前まわりのハンドル軸まわりの慣性モーメント、c<sub>d</sub>：ステアリングダンパーの減衰係数、a<sub>n</sub>：ノーマルトレール、t<sub>p</sub>：ニューマチックトレール、F：前輪の横力、C<sub>α</sub>：前輪のコーナリングスティフネス、σ：緩和長（C1 の 8 章）</span></div>
+<p>タイヤの横力が<b>緩和長のぶん遅れる</b>ので、ハンドルの振れに対して力が遅れて働き、振動を大きくする向きになります（σ がトレールより長いと不安定になりやすい）。<b>ステアリングダンパー</b>（ハンドルの動きに比例した抵抗を出す部品）で減衰を足すと抑えられます。実際の車両では、フレームのねじれやタイヤの減衰なども効きます。</p>
+<h3>ツール：ウォブルの振動数と減衰</h3>
+<div class="calc">
+<div><label>前まわりの慣性モーメント I<sub>s</sub> [kg·m²]</label><input id="wI" type="number" step="0.1" value="0.6"></div>
+<div><label>ステアリングダンパー c<sub>d</sub> [N·m·s/rad]</label><input id="wC" type="number" step="5" value="15"></div>
+<div><label>ノーマルトレール a<sub>n</sub> [mm]</label><input id="wE" type="number" step="5" value="90"></div>
+<div><label>ニューマチックトレール t<sub>p</sub> [mm]</label><input id="wT" type="number" step="5" value="30"></div>
+<div><label>C<sub>α</sub> [N/rad]</label><input id="wK" type="number" step="1000" value="18200"></div>
+<div><label>緩和長 σ [m]</label><input id="wS" type="number" step="0.05" value="0.2"></div>
+<div><label>車速 [km/h]</label><input id="wV" type="number" step="10" value="60"></div>
+</div>
+<div class="kpi" id="wKpi"></div>
+<div class="chart"><h4>ウォブルの減衰比と車速（マイナスなら振れが大きくなる）</h4><canvas id="cW1" height="220"></canvas><div class="tip"></div><div class="legend"><span><i style="border-top:3px solid var(--muted)"></i>ダンパーなし</span><span><i style="border-top:3px solid var(--acc)"></i>入力した c<sub>d</sub></span><span><i style="border-top:3px solid var(--acc3)"></i>2 倍の c<sub>d</sub></span></div></div>
+<div class="chart"><h4>ハンドルを 1° 振ったあとのステア角（入力した車速）</h4><canvas id="cW2" height="200"></canvas><div class="tip"></div></div>
+
+<!-- ================= 9 ================= -->
+<h2 id="s9">9. ウィーブ</h2>
+<p>ウィーブは車体全体が蛇行するモードです。自転車（4 章）では速度とともに減衰が増えますが、オートバイでは<b>高速になると減衰が再び小さくなります</b>。高速ではタイヤの横すべりと緩和長による遅れ、フレームのねじれが効いてくるためです。次のような傾向が知られています。</p>
+<div class="tbl"><table>
+<tr><th>変えるもの</th><th>ウィーブの減衰</th><th>理由</th></tr>
+<tr><td>速度を上げる</td><td>高速で下がる</td><td>タイヤの力の遅れの影響が大きくなる</td></tr>
+<tr><td>後ろに重い荷物を積む</td><td>下がる</td><td>ヨーの慣性モーメントが増え、重心が後ろへ移る</td></tr>
+<tr><td>フレーム・スイングアームのねじれ剛性を上げる</td><td>上がる</td><td>車体のねじれによる遅れが減る</td></tr>
+<tr><td>リアタイヤのコーナリングスティフネスを上げる</td><td>上がる</td><td>後輪の横力が早く立ち上がる</td></tr>
+<tr><td>ライダーが上体の力を抜く</td><td>上がることが多い</td><td>上体が減衰として働く</td></tr>
+</table></div>
+<p class="note">一般的な傾向です。車種や条件によって変わることがあります。</p>
+
+<!-- ================= 10 ================= -->
+<h2 id="s10">10. 計算ツール：自転車の安定性</h2>
+<p>Whipple モデルの主な寸法・質量を変えて、自己安定速度域と固有値を計算します。そのほかの値（慣性モーメントなど）はベンチマーク自転車のままです。</p>
+<div class="calc">
+<div><label>ホイールベース w [m]</label><input id="tW" type="number" step="0.05" value="1.02"></div>
+<div><label>トレール c [m]</label><input id="tC" type="number" step="0.01" value="0.08"></div>
+<div><label>ハンドル軸の傾き λ [°]（鉛直から）</label><input id="tL" type="number" step="1" value="18"></div>
+<div><label>後ろのフレームの質量 [kg]</label><input id="tMB" type="number" step="5" value="85"></div>
+<div><label>その重心の高さ [m]</label><input id="tZB" type="number" step="0.05" value="0.9"></div>
+<div><label>その重心の位置（後輪から前）[m]</label><input id="tXB" type="number" step="0.05" value="0.3"></div>
+<div><label>前のフレームの質量 [kg]</label><input id="tMH" type="number" step="1" value="4"></div>
+<div><label>前輪・後輪の回転軸まわりの慣性（ベンチマークに対する倍率）</label><input id="tG" type="number" step="0.5" value="1"></div>
+<div><label>応答を見る速度 [m/s]</label><input id="tV" type="number" step="0.5" value="5"></div>
+</div>
+<div class="kpi" id="tKpi"></div>
+<div class="chart"><h4>固有値の実部と速度</h4><canvas id="cT1" height="240"></canvas><div class="tip"></div></div>
+<div class="chart"><h4>手放しで押したあとの応答（ロール角速度 30 °/s を与える）</h4><canvas id="cT2" height="200"></canvas><div class="tip"></div><div class="legend"><span><i style="border-top:3px solid var(--acc)"></i>ロール角 φ</span><span><i style="border-top:3px solid var(--acc2)"></i>ステア角 δ</span></div></div>
+<p class="note">ライダーはフレームに固定され、タイヤは横すべりしないと仮定しています。</p>
+</div>
+
+<script>
+const $=id=>document.getElementById(id);
+const dark=matchMedia('(prefers-color-scheme: dark)');
+const css=n=>getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+const G=9.81;
+function prep(cv){const dpr=window.devicePixelRatio||1,w=cv.clientWidth,h=+cv.getAttribute('height');cv.width=w*dpr;cv.height=h*dpr;cv.style.height=h+'px';const c=cv.getContext('2d');c.setTransform(dpr,0,0,dpr,0,0);c.clearRect(0,0,w,h);c.font='12px "Yu Gothic UI",sans-serif';return {c,w,h};}
+const ticks=(lo,hi,n)=>{const st=Math.pow(10,Math.floor(Math.log10((hi-lo)/n)));const s=[1,2,2.5,5,10].map(m=>m*st).find(s=>(hi-lo)/s<=n)||st*10;const a=[];for(let x=Math.ceil(lo/s)*s;x<=hi+1e-9;x+=s)a.push(+x.toFixed(6));return a;};
+function frame(c,box,xr,yr,xl,yl,noGrid){
+  const {l,t,r,b}=box,X=x=>l+(x-xr[0])/(xr[1]-xr[0])*(r-l),Y=y=>b-(y-yr[0])/(yr[1]-yr[0])*(b-t);
+  c.strokeStyle=css('--grid');c.lineWidth=1;c.fillStyle=css('--muted');c.textAlign='right';c.textBaseline='middle';
+  ticks(yr[0],yr[1],5).forEach(y=>{if(!noGrid){c.beginPath();c.moveTo(l,Y(y));c.lineTo(r,Y(y));c.stroke();}c.fillText(y,l-5,Y(y));});
+  c.textAlign='center';c.textBaseline='top';ticks(xr[0],xr[1],7).forEach(x=>c.fillText(x,X(x),b+5));
+  c.strokeStyle=css('--muted');c.beginPath();c.moveTo(l,b);c.lineTo(r,b);c.stroke();
+  c.fillText(xl,(l+r)/2,b+20);c.save();c.translate(12,(t+b)/2);c.rotate(-Math.PI/2);c.fillText(yl,0,-6);c.restore();
+  return {X,Y};
+}
+function tip(cv,html,x,y){const t=cv.parentNode.querySelector('.tip');if(!html){t.style.display='none';return;}t.innerHTML=html;t.style.display='block';const pw=cv.parentNode.clientWidth;t.style.left=Math.max(4,Math.min(x+14,pw-t.offsetWidth-4))+'px';t.style.top=(y+10)+'px';}
+function line(c,pts,X,Y,col,w,dash){c.strokeStyle=col;c.lineWidth=w;c.lineJoin='round';c.setLineDash(dash||[]);c.beginPath();pts.forEach(([x,y],k)=>k?c.lineTo(X(x),Y(y)):c.moveTo(X(x),Y(y)));c.stroke();c.setLineDash([]);}
+function dot(c,x,y,col){c.fillStyle=col;c.strokeStyle=css('--bg');c.lineWidth=2;c.beginPath();c.arc(x,y,5,0,7);c.fill();c.stroke();}
+const num=id=>parseFloat($(id).value);
+function hover(cv,box,pick,draw){const c=cv.getContext('2d'),snap=c.getImageData(0,0,cv.width,cv.height);
+  cv.onmousemove=e=>{const rc=cv.getBoundingClientRect(),mx=e.clientX-rc.left,my=e.clientY-rc.top;if(mx<box.l||mx>box.r){c.putImageData(snap,0,0);tip(cv);return;}
+    c.putImageData(snap,0,0);const h=draw(c,pick(mx,my),mx,my);tip(cv,h,mx,my);};
+  cv.onmouseleave=()=>{c.putImageData(snap,0,0);tip(cv);};}
+const rpm=w=>w*60/(2*Math.PI);
+const ok=x=>Number.isFinite(x),TAU=2*Math.PI;
+// ---- 多項式・複素数・伝達関数 ----
+const pm=(a,b)=>{const r=new Array(a.length+b.length-1).fill(0);a.forEach((x,i)=>b.forEach((y,j)=>r[i+j]+=x*y));return r};
+const cmul=(a,b)=>[a[0]*b[0]-a[1]*b[1],a[0]*b[1]+a[1]*b[0]],cdiv=(a,b)=>{const d=b[0]*b[0]+b[1]*b[1];return[(a[0]*b[0]+a[1]*b[1])/d,(a[1]*b[0]-a[0]*b[1])/d]};
+function roots(c){let a=c.slice();while(a.length&&Math.abs(a[0])<1e-14)a.shift();const n=a.length-1;if(n<1)return[];a=a.map(x=>x/a[0]);let z=[];for(let i=0;i<n;i++){const ang=TAU*i/n+0.4,r=1+Math.max(...a.map(Math.abs));z.push([r*0.5*Math.cos(ang),r*0.5*Math.sin(ang)])}
+ for(let it=0;it<800;it++){let mx=0;for(let i=0;i<n;i++){let p=[1,0];for(let k=1;k<=n;k++){p=cmul(p,z[i]);p[0]+=a[k]}let q=[1,0];for(let j=0;j<n;j++)if(j!==i)q=cmul(q,[z[i][0]-z[j][0],z[i][1]-z[j][1]]);const d=cdiv(p,q);z[i]=[z[i][0]-d[0],z[i][1]-d[1]];mx=Math.max(mx,Math.hypot(d[0],d[1]))}if(mx<1e-12)break}
+ return z.map(([x,y])=>[Math.abs(x)<1e-9?0:x,Math.abs(y)<1e-7?0:y])}
+// 可制御正準形で数値積分。u(t) 関数、むだ時間 L、インパルスは初期状態で
+function tfSim(num,den,uf,T,opt){opt=opt||{};let a=den.slice();while(a.length&&Math.abs(a[0])<1e-14)a.shift();const n=a.length-1,a0=a[0];a=a.map(x=>x/a0);let b=num.map(x=>x/a0);while(b.length<n+1)b.unshift(0);if(b.length>n+1)return null;
+ const D=b[0],C=[];for(let i=1;i<=n;i++)C.push(b[n-i+1]-a[n-i+1]*D);const L=opt.L||0,N=opt.N||4000,dt=T/N,sub=Math.max(1,Math.ceil(dt*Math.max(1,...roots(den).map(p=>Math.hypot(p[0],p[1])))/0.05)),h=dt/sub;
+ const f=(x,u)=>{const d=new Array(n);for(let i=0;i<n-1;i++)d[i]=x[i+1];let s=u;for(let i=0;i<n;i++)s-=a[n-i]*x[i];d[n-1]=s;return d};
+ let x=new Array(n).fill(0);const ud=t=>t<L?0:uf(t-L);if(opt.imp){if(n===0)return null;if(L===0)x[n-1]=1}let impDone=!opt.imp||L===0;const out=[];
+ for(let k=0;k<=N;k++){const t=k*dt;if(!impDone&&t>=L){x[n-1]+=1;impDone=true}const u=opt.imp?0:ud(t);let y=D*u;for(let i=0;i<n;i++)y+=C[i]*x[i];out.push([t,y,opt.imp?(Math.abs(t-L)<dt/2?1:0):u]);if(!ok(y)||Math.abs(y)>1e9)break;
+  for(let s=0;s<sub;s++){const tt=t+s*h,u1=opt.imp?0:ud(tt),u2=opt.imp?0:ud(tt+h/2),u3=opt.imp?0:ud(tt+h);const k1=f(x,u1),x2=x.map((v,i)=>v+k1[i]*h/2),k2=f(x2,u2),x3=x.map((v,i)=>v+k2[i]*h/2),k3=f(x3,u2),x4=x.map((v,i)=>v+k3[i]*h),k4=f(x4,u3);x=x.map((v,i)=>v+h/6*(k1[i]+2*k2[i]+2*k3[i]+k4[i]))}}
+ return out}
+function stepInfo(d,fv){let mx=-1e9,tp=0,ts=0,t10=null,t90=null;d.forEach(([t,y])=>{if(y>mx){mx=y;tp=t}if(t10===null&&y>=0.1*fv)t10=t;if(t90===null&&y>=0.9*fv)t90=t;if(Math.abs(y-fv)>0.02*Math.abs(fv))ts=t});return{os:fv?Math.max(0,(mx-fv)/Math.abs(fv)*100):0,tp,ts,tr:t90!==null&&t10!==null?t90-t10:NaN,settled:ts<d[d.length-1][0]*0.97,mn:Math.min(...d.map(p=>p[1]))}}
+function plotT(id,series,T,xl,yl,yr,extra){const cv=$(id),{c,w,h}=prep(cv),box={l:46,t:12,r:w-12,b:h-38};let lo=Infinity,hi=-Infinity;series.forEach(s=>s.d.forEach(p=>{if(ok(p[1])){lo=Math.min(lo,p[1]);hi=Math.max(hi,p[1])}}));
+ if(yr){lo=yr[0];hi=yr[1]}else{const m=(hi-lo)*0.08||0.5;lo-=m;hi+=m}const {X,Y}=frame(c,box,[0,T],[lo,hi],xl,yl);c.save();c.beginPath();c.rect(box.l,box.t,box.r-box.l,box.b-box.t);c.clip();if(extra)extra(c,X,Y);
+ series.forEach(s=>line(c,s.d.map(p=>[p[0],Math.max(lo-1e3,Math.min(hi+1e3,p[1]))]),X,Y,s.col,s.w||2.5,s.dash));c.restore();
+ hover(cv,box,mx=>Math.max(0,Math.min(T,(mx-box.l)/(box.r-box.l)*T)),(cc,t)=>{let html=`<b>${t.toFixed(2)} s</b>`;series.forEach(s=>{if(!s.name)return;const i=Math.min(s.d.length-1,Math.max(0,Math.round(t/T*(s.d.length-1))));const p=s.d[i];if(!p)return;if(p[1]>=lo&&p[1]<=hi)dot(cc,X(p[0]),Y(p[1]),s.col);html+=`<br>${s.name} ${p[1].toFixed(3)}`});return html});return{X,Y,box,c}}
+const C=n=>css(n);
+// s 平面の描画
+function splane(id,poles,zeros,opt){opt=opt||{};const cv=$(id),{c,w,h}=prep(cv),box={l:46,t:12,r:w-12,b:h-30};const all=poles.concat(zeros||[]),R=opt.R||Math.max(2,...all.map(p=>Math.max(Math.abs(p[0]),Math.abs(p[1]))))*1.25;
+ const xr=[-R*1.7,R*0.45],yr=[-R,R];const X=x=>box.l+(x-xr[0])/(xr[1]-xr[0])*(box.r-box.l),Y=y=>box.b-(y-yr[0])/(yr[1]-yr[0])*(box.b-box.t);
+ if(opt.region)opt.region(c,X,Y,xr,yr,box);
+ c.fillStyle=css('--acc2');c.globalAlpha=0.07;c.fillRect(X(0),box.t,box.r-X(0),box.b-box.t);c.globalAlpha=1;
+ c.strokeStyle=css('--grid');c.lineWidth=1;c.fillStyle=css('--muted');c.textAlign='center';c.textBaseline='top';ticks(xr[0],xr[1],8).forEach(x=>{c.beginPath();c.moveTo(X(x),box.t);c.lineTo(X(x),box.b);c.stroke();c.fillText(x,X(x),box.b+3)});
+ c.textAlign='right';c.textBaseline='middle';ticks(yr[0],yr[1],6).forEach(y=>{c.beginPath();c.moveTo(box.l,Y(y));c.lineTo(box.r,Y(y));c.stroke();c.fillText(y,box.l-4,Y(y))});
+ c.strokeStyle=css('--fg');c.lineWidth=1.4;c.beginPath();c.moveTo(box.l,Y(0));c.lineTo(box.r,Y(0));c.moveTo(X(0),box.t);c.lineTo(X(0),box.b);c.stroke();
+ c.fillStyle=css('--muted');c.textAlign='right';c.textBaseline='top';c.fillText('虚部 jω',X(0)-4,box.t+2);c.textAlign='right';c.fillText('実部 σ',box.r-2,Y(0)+3);c.fillStyle=css('--acc2');c.fillText('不安定（右半分）',box.r-2,box.t+2);c.fillStyle=css('--acc3');c.textAlign='left';c.fillText('安定（左半分）',box.l+4,box.t+2);
+ c.lineWidth=2.5;poles.forEach(([x,y])=>{const px=X(x),py=Y(y),s=6;c.strokeStyle=x>1e-9?css('--acc2'):css('--acc');c.beginPath();c.moveTo(px-s,py-s);c.lineTo(px+s,py+s);c.moveTo(px+s,py-s);c.lineTo(px-s,py+s);c.stroke()});
+ (zeros||[]).forEach(([x,y])=>{c.strokeStyle=css('--acc4');c.beginPath();c.arc(X(x),Y(y),6,0,7);c.stroke()});
+ hover(cv,box,(mx,my)=>[xr[0]+(mx-box.l)/(box.r-box.l)*(xr[1]-xr[0]),yr[0]+(box.b-my)/(box.b-box.t)*(yr[1]-yr[0])],(cc,p)=>`σ = ${p[0].toFixed(2)}、ω = ${p[1].toFixed(2)}`);return{X,Y}}
+// ---- 共通（A7 と同じ） ----
+const warnK=(id,m)=>$(id).innerHTML=`<div><small>入力</small><b class="warn">${m}</b></div>`;
+const kp=(l,v,s,cls)=>`<div><small>${l}</small><b class="${cls||''}">${v}</b>${s?`<small>${s}</small>`:''}</div>`;
+const DEG=Math.PI/180,KMH=3.6;
+const f1=x=>x.toFixed(1),f2=x=>x.toFixed(2),f3=x=>x.toFixed(3);
+const matHTML=(A,name)=>`<span style="display:inline-flex;align-items:center;gap:6px;margin:4px 14px 4px 0">${name?`<b>${name}</b> =`:''}<table style="width:auto;margin:0;border-left:2px solid var(--fg);border-right:2px solid var(--fg)">${A.map(r=>`<tr>${r.map(x=>`<td style="border:none;padding:1px 8px;text-align:right;font-variant-numeric:tabular-nums">${(Math.abs(x)<5e-10?0:x).toFixed(3)}</td>`).join('')}</tr>`).join('')}</table></span>`;
+const cross=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]],dot3=(a,b)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2],nrm3=a=>Math.hypot(a[0],a[1],a[2]);
+const mm3=(A,B)=>A.map(r=>B[0].map((_,j)=>r[0]*B[0][j]+r[1]*B[1][j]+r[2]*B[2][j]));
+const RX=a=>{const c=Math.cos(a),s=Math.sin(a);return[[1,0,0],[0,c,-s],[0,s,c]]},RY=a=>{const c=Math.cos(a),s=Math.sin(a);return[[c,0,s],[0,1,0],[-s,0,c]]},RZ=a=>{const c=Math.cos(a),s=Math.sin(a);return[[c,-s,0],[s,c,0],[0,0,1]]};
+function interp(d,x){if(!d.length||x<d[0][0]||x>d[d.length-1][0])return null;let lo=0,hi=d.length-1;while(hi-lo>1){const m=(lo+hi)>>1;if(d[m][0]<=x)lo=m;else hi=m}const a=d[lo],b=d[hi];if(b[0]===a[0])return a[1];return a[1]+(b[1]-a[1])*(x-a[0])/(b[0]-a[0])}
+// 汎用の折れ線グラフ（横軸は任意の量）
+function plotG(id,series,xr,yr,xl,yl,o){o=o||{};const cv=$(id),{c,w,h}=prep(cv),box={l:50,t:12,r:w-12,b:h-38};
+ if(!yr){let lo=Infinity,hi=-Infinity;series.forEach(s=>s.d.forEach(p=>{if(ok(p[1])){lo=Math.min(lo,p[1]);hi=Math.max(hi,p[1])}}));const m=(hi-lo)*0.08||0.5;yr=[lo-m,hi+m]}
+ const {X,Y}=frame(c,box,xr,yr,xl,yl);c.save();c.beginPath();c.rect(box.l,box.t,box.r-box.l,box.b-box.t);c.clip();if(o.extra)o.extra(c,X,Y);
+ series.forEach(s=>line(c,s.d.map(p=>[p[0],Math.max(yr[0]-1e3,Math.min(yr[1]+1e3,p[1]))]),X,Y,s.col,s.w||2.5,s.dash));if(o.after)o.after(c,X,Y);c.restore();
+ hover(cv,box,mx=>xr[0]+(mx-box.l)/(box.r-box.l)*(xr[1]-xr[0]),(cc,x)=>{let html=`<b>${x.toFixed(o.xd===undefined?2:o.xd)}${o.xu||''}</b>`;series.forEach(s=>{if(!s.name)return;const v=interp(s.d,x);if(v===null||!ok(v))return;if(v>=yr[0]&&v<=yr[1])dot(cc,X(x),Y(v),s.col);html+=`<br>${s.name} ${v.toFixed(o.yd===undefined?2:o.yd)}${o.yu||''}`});return html});return{X,Y}}
+const vline=(x,col,dash)=>(c,X,Y)=>{c.strokeStyle=col;c.lineWidth=1.2;c.setLineDash(dash||[3,3]);c.beginPath();c.moveTo(X(x),0);c.lineTo(X(x),2000);c.stroke();c.setLineDash([])};
+const hline=(y,col,dash)=>(c,X,Y)=>{c.strokeStyle=col;c.lineWidth=1.2;c.setLineDash(dash||[4,4]);c.beginPath();c.moveTo(0,Y(y));c.lineTo(4000,Y(y));c.stroke();c.setLineDash([])};
+const both=(...fs)=>(c,X,Y)=>fs.forEach(f=>f&&f(c,X,Y));
+function rk4(f,x,h){const k1=f(x),k2=f(x.map((v,i)=>v+h/2*k1[i])),k3=f(x.map((v,i)=>v+h/2*k2[i])),k4=f(x.map((v,i)=>v+h*k3[i]));return x.map((v,i)=>v+h/6*(k1[i]+2*k2[i]+2*k3[i]+k4[i]))}
+const vecS=(v,u)=>`(${v.map(x=>(Math.abs(x)<5e-10?0:x).toFixed(2)).join(', ')})${u?' '+u:''}`;
+
+// ---- Whipple モデル（Meijaard ら 2007 のベンチマーク自転車の式）----
+// 座標：x 前、z 下向き。φ：右に傾くとプラス、δ：右に切るとプラス
+const BM={w:1.02,c:0.08,lam:Math.PI/10,rR:0.3,mR:2,IRxx:0.0603,IRyy:0.12,xB:0.3,zB:-0.9,mB:85,IBxx:9.2,IByy:11,IBzz:2.8,IBxz:2.4,xH:0.9,zH:-0.7,mH:4,IHxx:0.05892,IHyy:0.06,IHzz:0.00708,IHxz:-0.00756,rF:0.35,mF:3,IFxx:0.1405,IFyy:0.28};
+function whipple(P){const{w,c,lam,rR,mR,IRxx,IRyy,xB,zB,mB,IBxx,IBzz,IBxz,xH,zH,mH,IHxx,IHzz,IHxz,rF,mF,IFxx,IFyy}=P,sl=Math.sin(lam),cl=Math.cos(lam);
+ const mT=mR+mB+mH+mF,xT=(xB*mB+xH*mH+w*mF)/mT,zT=(-rR*mR+zB*mB+zH*mH-rF*mF)/mT;
+ const ITxx=IRxx+IBxx+IHxx+IFxx+mR*rR*rR+mB*zB*zB+mH*zH*zH+mF*rF*rF,ITxz=IBxz+IHxz-mB*xB*zB-mH*xH*zH+mF*w*rF,ITzz=IRxx+IBzz+IHzz+IFxx+mB*xB*xB+mH*xH*xH+mF*w*w;
+ const mA=mH+mF,xA=(xH*mH+w*mF)/mA,zA=(zH*mH-rF*mF)/mA;
+ const IAxx=IHxx+IFxx+mH*(zH-zA)**2+mF*(rF+zA)**2,IAxz=IHxz-mH*(xH-xA)*(zH-zA)+mF*(w-xA)*(rF+zA),IAzz=IHzz+IFxx+mH*(xH-xA)**2+mF*(w-xA)**2;
+ const uA=(xA-w-c)*cl-zA*sl,IAll=mA*uA*uA+IAxx*sl*sl+2*IAxz*sl*cl+IAzz*cl*cl,IAlx=-mA*uA*zA+IAxx*sl+IAxz*cl,IAlz=mA*uA*xA+IAxz*sl+IAzz*cl;
+ const mu=c/w*cl,SR=IRyy/rR,SF=IFyy/rF,ST=SR+SF,SA=mA*uA+mu*mT*xT;
+ const M=[[ITxx,IAlx+mu*ITxz],[IAlx+mu*ITxz,IAll+2*mu*IAlz+mu*mu*ITzz]];
+ const K0=[[mT*zT,-SA],[-SA,-SA*sl]];
+ const K2=[[0,(ST-mT*zT)*cl/w],[0,(SA+SF*sl)*cl/w]];
+ const C1=[[0,mu*ST+SF*cl+ITxz*cl/w-mu*mT*zT],[-(mu*ST+SF*cl),IAlz*cl/w+mu*(SA+ITzz*cl/w)]];
+ return{M,C1,K0,K2,mT,xT,zT}}
+const BM_PUB={M:[[80.81722,2.31941332208709],[2.31941332208709,0.29784188199686]],C1:[[0,33.86641391492494],[-0.85035641456978,1.68540397397560]],K0:[[-80.95,-2.59951685249872],[-2.59951685249872,-0.80329488458618]],K2:[[0,76.59734589573222],[0,2.65431523794604]]};
+// 特性多項式 det(λ²M + λvC1 + gK0 + v²K2)（λ の 4 次式、高次から）
+function wPoly(m,v){const p=(i,j)=>[m.M[i][j],v*m.C1[i][j],9.81*m.K0[i][j]+v*v*m.K2[i][j]];const a=pm(p(0,0),p(1,1)),b=pm(p(0,1),p(1,0));return a.map((x,i)=>x-b[i])}
+const wEig=(m,v)=>roots(wPoly(m,v));
+const maxRe=ev=>Math.max(...ev.map(p=>p[0]));
+// 速度 0〜vmax で固有値を追う。自己安定速度域も返す
+function wSweep(m,vmax,n){const out=[];let lo=null,hi=null;for(let i=0;i<=n;i++){const v=vmax*i/n,ev=wEig(m,v),st=maxRe(ev)<0;out.push({v,ev});if(st&&lo===null)lo=v;if(st)hi=v}
+ const fine=(a,b,f)=>{for(let k=0;k<40;k++){const mid=(a+b)/2;if(f(mid))b=mid;else a=mid}return(a+b)/2},S=v=>maxRe(wEig(m,v))<0;
+ let vw=null,vc=null;if(lo!==null&&lo>0)vw=fine(lo-vmax/n,lo,S);if(hi!==null&&hi<vmax)vc=fine(hi+vmax/n,hi,S);return{out,vw,vc,stable:lo!==null}}
+// 線形の時間応答（RK4）。x = [φ, δ, φ′, δ′]、T：外から加えるトルク関数 [Tφ, Tδ]
+function wSim(m,v,x0,Tend,dt,Tf){const K=[[0,0],[0,0]].map((r,i)=>r.map((_,j)=>9.81*m.K0[i][j]+v*v*m.K2[i][j])),Mi=(()=>{const a=m.M,d=a[0][0]*a[1][1]-a[0][1]*a[1][0];return[[a[1][1]/d,-a[0][1]/d],[-a[1][0]/d,a[0][0]/d]]})();
+ const f=(x,t)=>{const q=[x[0],x[1]],qd=[x[2],x[3]],u=Tf?Tf(t):[0,0],r=[0,1].map(i=>u[i]-v*(m.C1[i][0]*qd[0]+m.C1[i][1]*qd[1])-(K[i][0]*q[0]+K[i][1]*q[1]));return[qd[0],qd[1],Mi[0][0]*r[0]+Mi[0][1]*r[1],Mi[1][0]*r[0]+Mi[1][1]*r[1]]};
+ let x=x0.slice(),t=0;const out=[[0,...x]],N=Math.round(Tend/dt);for(let n=1;n<=N;n++){const k1=f(x,t),k2=f(x.map((y,i)=>y+dt/2*k1[i]),t+dt/2),k3=f(x.map((y,i)=>y+dt/2*k2[i]),t+dt/2),k4=f(x.map((y,i)=>y+dt*k3[i]),t+dt);x=x.map((y,i)=>y+dt/6*(k1[i]+2*k2[i]+2*k3[i]+k4[i]));t=n*dt;out.push([t,...x]);if(Math.abs(x[0])>1.2)break}return out}
+// ---- ウォブルの簡単なモデル（前まわり 1 自由度＋タイヤの緩和）----
+// x = [δ, δ′, F]：Is δ″ = −cd δ′ − (e+tp) F、 (σ/V) F′ + F = Cα (δ + e δ′ / V)
+function wobA(o){const V=o.V;return[[0,1,0],[0,-o.cd/o.Is,-(o.e+o.tp)/o.Is],[V*o.Ca/o.s,o.Ca*o.e/o.s,-V/o.s]]}
+function charPoly3(A){const tr=A[0][0]+A[1][1]+A[2][2],m2=A[0][0]*A[1][1]-A[0][1]*A[1][0]+A[0][0]*A[2][2]-A[0][2]*A[2][0]+A[1][1]*A[2][2]-A[1][2]*A[2][1],
+ det=A[0][0]*(A[1][1]*A[2][2]-A[1][2]*A[2][1])-A[0][1]*(A[1][0]*A[2][2]-A[1][2]*A[2][0])+A[0][2]*(A[1][0]*A[2][1]-A[1][1]*A[2][0]);return[1,-tr,m2,-det]}
+function wobMode(o){const ev=roots(charPoly3(wobA(o))),c=ev.filter(p=>p[1]>1e-6).sort((a,b)=>b[1]-a[1])[0];if(!c)return null;const wn=Math.hypot(c[0],c[1]);return{re:c[0],f:c[1]/(2*Math.PI),z:-c[0]/wn,ev}}
+// ---- C2 ----
+const BMm=whipple(BM);
+const rng2=s=>s.stable?(s.vw!==null&&s.vc!==null?`${s.vw.toFixed(2)}〜${s.vc.toFixed(2)} m/s`:s.vw!==null?`${s.vw.toFixed(2)} m/s 以上`:s.vc!==null?`${s.vc.toFixed(2)} m/s 以下`:'すべての速度'):'なし';
+const kmh=v=>(v*3.6).toFixed(1);
+// 固有値の散布図（速度ごと）
+function plotEig(id,sw,yr,band,mode){const vmax=sw.out[sw.out.length-1].v;
+ plotG(id,[],[0,vmax],yr,'速度 v [m/s]',mode==='im'?'振動数 [Hz]':'固有値の実部 [1/s]',{xu:' m/s',xd:2,extra:(c,X,Y)=>{if(band&&band[0]!==null&&band[1]!==null){c.fillStyle=css('--band');c.fillRect(X(band[0]),Y(yr[1]),X(band[1])-X(band[0]),Y(yr[0])-Y(yr[1]))}if(mode!=='im')hline(0,C('--muted'))(c,X,Y)},
+  after:(c,X,Y)=>{sw.out.forEach(o=>o.ev.forEach(p=>{const osc=Math.abs(p[1])>1e-6,y=mode==='im'?Math.abs(p[1])/TAU:p[0];if(mode==='im'&&!osc)return;if(y<yr[0]||y>yr[1])return;c.fillStyle=osc?C('--acc'):C('--acc2');c.beginPath();c.arc(X(o.v),Y(y),1.8,0,7);c.fill()}))}})}
+
+// ---- 3. 行列 ----
+function mRun(){let d=0;['M','C1','K0','K2'].forEach(k=>BMm[k].forEach((r,i)=>r.forEach((x,j)=>d=Math.max(d,Math.abs(x-BM_PUB[k][i][j])))));
+ $('mOut').innerHTML=matHTML(BMm.M,'M')+matHTML(BMm.C1,'C<sub>1</sub>')+matHTML(BMm.K0,'K<sub>0</sub>')+matHTML(BMm.K2,'K<sub>2</sub>');
+ $('mKpi').innerHTML=kp('論文の値との差（最大）',d.toExponential(1),'計算の確かめ：一致している',d>1e-8?'warn':'')+kp('全体の質量・重心',`${BMm.mT.toFixed(0)} kg`,`後輪から ${BMm.xT.toFixed(3)} m 前、高さ ${(-BMm.zT).toFixed(3)} m`)+kp('K<sub>0</sub> の φφ 成分',`${BMm.K0[0][0].toFixed(2)}`,'= m z（マイナス＝倒立振子で倒れる向き）')+kp('K<sub>0</sub> の δφ 成分',`${BMm.K0[1][0].toFixed(3)}`,'傾くとハンドルが切れる（セルフステア）')}
+
+// ---- 4. 速度と固有値 ----
+let BMsw=null;
+function sRun(){if(!BMsw)BMsw=wSweep(BMm,10,500);const s=BMsw,e5=wEig(BMm,5).filter(p=>p[1]>1e-6)[0];
+ plotEig('cS1',s,[-10,10],[s.vw,s.vc]);plotEig('cS2',s,[0,2],[s.vw,s.vc],'im');
+ $('sKpi').innerHTML=kp('ウィーブ速度 v<sub>w</sub>',`${s.vw.toFixed(3)} m/s`,`= ${kmh(s.vw)} km/h（論文 4.292 m/s）`)+kp('キャプサイズ速度 v<sub>c</sub>',`${s.vc.toFixed(3)} m/s`,`= ${kmh(s.vc)} km/h（論文 6.024 m/s）`)+kp('自己安定速度域',`${kmh(s.vw)}〜${kmh(s.vc)} km/h`,'手放しでも倒れない')+kp('5 m/s のウィーブ',`${(e5[1]/TAU).toFixed(2)} Hz`,`実部 ${e5[0].toFixed(3)} 1/s（論文 −0.775 ± 4.465i）`)}
+
+// ---- 5. 手放し ----
+function pRun(){const v=num('pV'),p=num('pP')*DEG,T=num('pT');if(![v,p,T].every(ok)||v<0||v>20||T<=0||T>30)return warnK('pKpi','速度 0〜20 m/s、時間 0〜30 s にしてください');
+ const r=wSim(BMm,v,[0,0,p,0],T,0.002),mr=maxRe(wEig(BMm,v)),last=r[r.length-1],fell=r.find(x=>Math.abs(x[1])>45*DEG);
+ $('pKpi').innerHTML=kp('結果',mr<0?'直立に戻る':'倒れる',mr<0?'自己安定速度域の中':v<BMsw.vw?'ウィーブ速度より遅い（揺れながら倒れる）':'キャプサイズ速度より速い（ゆっくり傾く）',mr<0?'':'warn')+kp('固有値の実部の最大',`${mr.toFixed(3)} 1/s`,mr<0?'すべてマイナス':'プラスがある')+kp('ロール角の最大',`${(Math.max(...r.map(x=>Math.abs(x[1])))/DEG).toFixed(1)}°`,fell?`${fell[0].toFixed(2)} s で 45° を超える`:'')+kp('最後のロール角',`${(last[1]/DEG).toFixed(1)}°`,`${last[0].toFixed(1)} s`);
+ const cl=x=>Math.max(-60,Math.min(60,x/DEG));plotG('cP',[{d:r.map(x=>[x[0],cl(x[1])]),col:C('--acc'),name:'φ'},{d:r.map(x=>[x[0],cl(x[2])]),col:C('--acc2'),name:'δ'}],[0,T],[-60,60],'時間 [s]','角度 [°]',{xu:' s',yu:'°',yd:1,extra:hline(0,C('--muted'))})}
+
+// ---- 6. 何が安定を決めるか ----
+function xRun(){const cases=[['ベンチマーク自転車',{}],['ジャイロ効果なし（車輪の回転軸まわりの慣性 0）',{IRyy:0,IFyy:0}],['トレール 0',{c:0}],['トレール −0.04 m（接地点がハンドル軸より前）',{c:-0.04}],['ハンドル軸を鉛直に（λ = 0）',{lam:0}],['前のフレームの重心を 0.1 m 前へ',{xH:1.0}],['前のフレームを重く（4 → 10 kg）',{mH:10}],['後ろのフレームの重心を低く（0.9 → 0.6 m）',{zB:-0.6}]];
+ $('xOut').innerHTML='<table class="num"><tr><th>変更</th><th>自己安定速度域</th><th>ウィーブ速度</th><th>キャプサイズ速度</th></tr>'+cases.map(([n,o])=>{const s=wSweep(whipple({...BM,...o}),12,240);return`<tr><td style="text-align:left">${n}</td><td class="${s.stable?'':'warn'}">${rng2(s)}</td><td>${s.vw!==null?s.vw.toFixed(2)+' m/s':'—'}</td><td>${s.vc!==null?s.vc.toFixed(2)+' m/s':'—'}</td></tr>`}).join('')+'</table><p class="note">速度 0〜12 m/s の範囲で計算。</p>'}
+
+// ---- 8. ウォブル ----
+function wRun(){const o={Is:num('wI'),cd:num('wC'),e:num('wE')/1000,tp:num('wT')/1000,Ca:num('wK'),s:num('wS')},V=num('wV')/KMH;
+ if(![...Object.values(o),V].every(ok)||o.Is<=0||o.cd<0||o.Ca<=0||o.s<=0||V<=0)return warnK('wKpi','入力の範囲を確かめてください');
+ const r=wobMode({...o,V}),zs=cd=>{const d=[];for(let i=0;i<=150;i++){const v=5+195*i/150,q=wobMode({...o,cd,V:v/KMH});if(q)d.push([v,q.z])}return d},cur=zs(o.cd),mn=cur.reduce((a,p)=>p[1]<a[1]?p:a,[0,9]);
+ $('wKpi').innerHTML=kp('ウォブルの振動数',r?`${r.f.toFixed(1)} Hz`:'—',`${(V*KMH).toFixed(0)} km/h のとき`)+kp('減衰比',r?r.z.toFixed(3):'—',r&&r.z<0?'マイナス：振れが大きくなる':'振れは収まる',r&&r.z<0.02?'warn':'')+kp('減衰がいちばん小さい速度',`${mn[0].toFixed(0)} km/h`,`減衰比 ${mn[1].toFixed(3)}`,mn[1]<0?'warn':'')+kp('ダンパーなしのとき',(()=>{const q=wobMode({...o,cd:0,V});return q?q.z.toFixed(3):'—'})(),'このモデルではダンパーがないと不安定になりやすい');
+ plotG('cW1',[{d:zs(0),col:C('--muted'),name:'なし',w:2},{d:cur,col:C('--acc'),name:`c<sub>d</sub> = ${o.cd}`},{d:zs(2*o.cd),col:C('--acc3'),name:`c<sub>d</sub> = ${2*o.cd}`}],[0,200],null,'車速 [km/h]','減衰比',{xu:' km/h',xd:0,yd:3,extra:both(hline(0,'#d0402c'),vline(V*KMH,C('--muted')))});
+ const A=wobA({...o,V}),f=x=>A.map(r=>r[0]*x[0]+r[1]*x[1]+r[2]*x[2]);let x=[DEG,0,0];const d=[[0,1]],dt=2e-4;for(let n=1;n<=5000;n++){x=rk4(f,x,dt);if(n%10===0)d.push([n*dt,Math.max(-20,Math.min(20,x[0]/DEG))])}
+ plotG('cW2',[{d,col:C('--acc2'),name:'δ',w:2}],[0,1],[-Math.min(20,Math.max(1.2,...d.map(p=>Math.abs(p[1])))*1.05),Math.min(20,Math.max(1.2,...d.map(p=>Math.abs(p[1])))*1.05)],'時間 [s]','ステア角 [°]',{xu:' s',xd:3,yu:'°',yd:2,extra:hline(0,C('--muted'))})}
+
+// ---- 10. 計算ツール ----
+function tRun(){const P={w:num('tW'),c:num('tC'),lam:num('tL')*DEG,mB:num('tMB'),zB:-num('tZB'),xB:num('tXB'),mH:num('tMH')},g=num('tG'),v=num('tV');
+ if(![...Object.values(P),g,v].every(ok)||P.w<=0.3||P.mB<=0||-P.zB<=0||P.mH<=0||g<0||v<0||v>20||Math.abs(P.lam)>=80*DEG)return warnK('tKpi','入力の範囲を確かめてください');
+ const m=whipple({...BM,...P,IRyy:BM.IRyy*g,IFyy:BM.IFyy*g}),s=wSweep(m,10,300),mr=maxRe(wEig(m,v));
+ $('tKpi').innerHTML=kp('自己安定速度域',s.stable&&s.vw!==null&&s.vc!==null?`${kmh(s.vw)}〜${kmh(s.vc)} km/h`:rng2(s),rng2(s),s.stable?'':'warn')+kp('ベンチマーク自転車',`${kmh(BMsw.vw)}〜${kmh(BMsw.vc)} km/h`,'4.29〜6.02 m/s')+kp(`${v} m/s での固有値の実部の最大`,`${mr.toFixed(3)} 1/s`,mr<0?'手放しで直立に戻る':'手放しでは倒れる',mr<0?'':'warn')+kp('全体の重心',`${m.mT.toFixed(0)} kg`,`後輪から ${m.xT.toFixed(2)} m 前、高さ ${(-m.zT).toFixed(2)} m`);
+ plotEig('cT1',s,[-10,10],[s.vw!==null?s.vw:(s.stable?0:null),s.vc!==null?s.vc:(s.stable?10:null)]);
+ const r=wSim(m,v,[0,0,30*DEG,0],8,0.002),cl=x=>Math.max(-60,Math.min(60,x/DEG));plotG('cT2',[{d:r.map(x=>[x[0],cl(x[1])]),col:C('--acc'),name:'φ'},{d:r.map(x=>[x[0],cl(x[2])]),col:C('--acc2'),name:'δ'}],[0,8],[-60,60],'時間 [s]','角度 [°]',{xu:' s',yu:'°',yd:1,extra:hline(0,C('--muted'))})}
+
+let tmr=null;const later=f=>{clearTimeout(tmr);tmr=setTimeout(f,150)};
+function all(){mRun();sRun();pRun();xRun();wRun();tRun();}
+document.querySelectorAll('input,select').forEach(e=>e.addEventListener('input',()=>later(all)));
+addEventListener('resize',()=>later(all));dark.addEventListener('change',all);
+all();
+</script>
+</body>
+</html>
