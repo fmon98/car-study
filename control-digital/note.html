@@ -1,0 +1,537 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ディジタル制御学習ノート</title>
+<style>
+:root{--bg:#fbfaf7;--fg:#1f2328;--muted:#5b6470;--line:#d9d5cc;--acc:#1f5fa8;--acc2:#b8561d;--acc3:#2f7d4a;--acc4:#7a4fb0;--box:#f1eee7;--eq:#eef3fa;--grid:#e4e0d8;--band:rgba(184,86,29,.13)}
+@media (prefers-color-scheme:dark){:root{--bg:#17191c;--fg:#e6e6e3;--muted:#a3a9b1;--line:#3a3d42;--acc:#79aef0;--acc2:#f0a06b;--acc3:#6cc58a;--acc4:#b896e8;--box:#212328;--eq:#1d2633;--grid:#2c2f34;--band:rgba(240,160,107,.16)}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.8 "Yu Gothic UI","Meiryo",sans-serif}
+.wrap{max-width:920px;margin:0 auto;padding:24px 16px 80px}
+h1{font-size:1.9em;margin:.2em 0 .1em}
+h2{font-size:1.4em;margin:2.2em 0 .6em;padding-bottom:.2em;border-bottom:2px solid var(--acc)}
+h3{font-size:1.12em;margin:1.6em 0 .4em;color:var(--acc)}
+.lead{color:var(--muted)}
+nav{background:var(--box);border:1px solid var(--line);border-radius:8px;padding:12px 18px;margin:20px 0}
+nav ol{margin:0;padding-left:1.4em;columns:2}
+nav a,.lead a{color:var(--acc);text-decoration:none}
+.eq{background:var(--eq);border-left:4px solid var(--acc);padding:10px 16px;margin:12px 0;font-family:"Cambria Math","Cambria","Times New Roman",serif;font-size:1.12em;overflow-x:auto;white-space:nowrap}
+.eq .c{font-family:"Yu Gothic UI",sans-serif;font-size:.8em;color:var(--muted);margin-left:1.2em}
+.var{font-size:.92em;color:var(--muted);margin:-4px 0 12px 4px}
+.ex{background:var(--box);border:1px solid var(--line);border-left:4px solid var(--acc2);border-radius:6px;padding:10px 16px;margin:14px 0}
+.ex b.t{color:var(--acc2)}
+table{border-collapse:collapse;width:100%;margin:10px 0;font-size:.95em}
+th,td{border:1px solid var(--line);padding:6px 10px;text-align:left;vertical-align:top}
+th{background:var(--box)}
+.tbl{overflow-x:auto}
+figure{margin:16px 0;text-align:center}
+figure svg{max-width:100%;height:auto}
+figcaption{font-size:.9em;color:var(--muted)}
+svg text{fill:var(--fg);font-family:"Yu Gothic UI",sans-serif}
+.s{stroke:var(--fg);fill:none;stroke-width:2}
+.f1{fill:var(--acc);opacity:.25;stroke:var(--acc);stroke-width:2}
+.f2{fill:var(--acc2);opacity:.25;stroke:var(--acc2);stroke-width:2}
+.f3{fill:var(--acc3);opacity:.25;stroke:var(--acc3);stroke-width:2}
+.f4{fill:var(--acc4);opacity:.25;stroke:var(--acc4);stroke-width:2}
+.calc{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px;background:var(--box);padding:14px;border-radius:8px;border:1px solid var(--line)}
+.calc label{font-size:.9em;color:var(--muted);display:block}
+.calc input,.calc select{width:100%;padding:5px 8px;font-size:1em;border:1px solid var(--line);border-radius:4px;background:var(--bg);color:var(--fg)}
+.num td:nth-child(n+2){text-align:right;font-variant-numeric:tabular-nums}
+.note{font-size:.9em;color:var(--muted)}
+.chart{position:relative;background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:8px;margin:12px 0}
+.chart h4{margin:0 0 4px;font-size:.95em}
+.chart canvas{width:100%;display:block}
+.tip{position:absolute;pointer-events:none;background:var(--box);border:1px solid var(--line);border-radius:6px;padding:4px 8px;font-size:.82em;line-height:1.5;display:none;white-space:nowrap;box-shadow:0 2px 6px rgba(0,0,0,.15);z-index:2}
+.legend{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:.82em;color:var(--muted);margin-top:4px;align-items:center}
+.legend i{display:inline-block;width:20px;height:0;margin-right:4px;vertical-align:middle}
+.legend b.sw{display:inline-block;width:12px;height:12px;border-radius:2px;margin-right:4px;vertical-align:-1px}
+.kpi{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin:12px 0}
+.kpi div{background:var(--box);border:1px solid var(--line);border-radius:8px;padding:8px 12px}
+.kpi small{display:block;color:var(--muted);font-size:.82em}
+.kpi b{font-size:1.5em;font-variant-numeric:tabular-nums}
+.warn{color:#d0402c;font-weight:bold}
+.eq .c{display:block;margin:4px 0 0;white-space:normal}
+</style>
+
+</head>
+<body>
+<div class="wrap">
+<div style="font-size:.9em;margin:0 0 4px"><a href="../index.html" style="color:var(--acc);text-decoration:none">← トップ（目次）へ戻る</a></div>
+<h1>制御工学 B8：ディジタル制御と実装 学習ノート</h1>
+<p class="lead">クルマの制御は、ほとんどが <b>ECU</b>（電子制御ユニット：マイコン）の中のプログラムで行われます。マイコンは、決まった周期で<b>センサーの値を読み（サンプリング）、計算し、出力する</b>ことを繰り返します。このノートでは、サンプリングと<b>エイリアシング</b>（速い信号が遅い波に化ける現象）、<b>量子化</b>（値が飛び飛びになること）、<b>ゼロ次ホールド</b>による遅れ、差分方程式と <b>z 変換</b>、連続の制御器をマイコン向けに直す<b>離散化</b>、ディジタル PID とディジタルフィルタの実装、タスクの周期・固定小数点・コード生成までを学びます。最後に、<b>制御周期・計算の遅れ・センサーの分解能を変えてディジタル制御の応答を確かめるツール</b>があります。<br>
+<b>▶ <a href="3d.html">3Dビューア</a></b>（カメラで撮ると逆回転に見えるホイール、制御周期を伸ばすと振動し始めるモーター、エンコーダの分解能と速度の計算を立体的に動かして見られます）<br>
+前に読む：<b><a href="../control-pid/note.html">B6 PID 制御</a></b>・<b><a href="../control-stability/note.html">B5 安定性</a></b>・<b><a href="../control-modern/note.html">B7 現代制御</a></b></p>
+
+<nav><b>目次</b>
+<ol>
+<li><a href="#s1">アナログ制御とディジタル制御</a></li>
+<li><a href="#s2">サンプリングとエイリアシング</a></li>
+<li><a href="#s3">量子化と分解能</a></li>
+<li><a href="#s4">ゼロ次ホールドと遅れ</a></li>
+<li><a href="#s5">差分方程式と z 変換</a></li>
+<li><a href="#s6">離散化の方法の比較</a></li>
+<li><a href="#s7">ディジタル PID の実装</a></li>
+<li><a href="#s8">ディジタルフィルタ</a></li>
+<li><a href="#s9">実装の実際（タスク・固定小数点・コード生成）</a></li>
+<li><a href="#s10">計算ツール：ディジタル制御のシミュレーター</a></li>
+</ol></nav>
+
+<!-- ================= 1 ================= -->
+<h2 id="s1">1. アナログ制御とディジタル制御</h2>
+<p>ECU は、次の流れを<b>制御周期 T</b>（例：1 ms、10 ms）ごとに繰り返します。</p>
+<div class="tbl"><table>
+<tr><th>段階</th><th>部品</th><th>起きること</th></tr>
+<tr><td>① 読む</td><td>A/D 変換器（アナログ → ディジタル）、エンコーダのカウンタ</td><td><b>サンプリング</b>（時間が飛び飛びになる）と<b>量子化</b>（値が飛び飛びになる）</td></tr>
+<tr><td>② 計算する</td><td>マイコン（CPU）</td><td>差分方程式で制御量を計算。<b>計算時間</b>だけ遅れる</td></tr>
+<tr><td>③ 出す</td><td>D/A 変換器、PWM（オン・オフの時間の割合で平均の電圧を変える）</td><td>次の周期まで同じ値を保つ（<b>ゼロ次ホールド</b>）→ 階段状の出力</td></tr>
+</table></div>
+<p>ディジタル制御の良い点は、<b>複雑な計算・切り替え・診断・ソフトの更新（OTA）</b>ができ、部品のばらつきや温度で特性が変わらないことです。代わりに、<b>サンプリングによる情報の欠け、量子化、遅れ</b>が加わります。制御周期を十分短くすれば、連続の制御（B3〜B7）とほぼ同じに扱えます。目安は「<b>閉ループの帯域幅の 10〜30 倍</b>のサンプリング周波数」です。</p>
+<div class="calc">
+<div><label>制御周期 T [ms]</label><input id="aT" type="number" step="10" value="100"></div>
+</div>
+<div class="chart"><h4>連続の信号（点線）、サンプリングした値（点）、ゼロ次ホールドの出力（階段）</h4><canvas id="cA" height="220"></canvas><div class="tip"></div></div>
+
+<!-- ================= 2 ================= -->
+<h2 id="s2">2. サンプリングとエイリアシング</h2>
+<p>サンプリング周波数を f<sub>s</sub> = 1/T とすると、その半分の <b>ナイキスト周波数 f<sub>s</sub>/2</b> より速い信号は正しく捉えられず、<b>遅い別の波に化けて</b>見えます（<b>エイリアシング</b>）。映画で車のホイールが逆に回って見えるのも同じ現象です。</p>
+<div class="eq">見かけの周波数 f<sub>a</sub> = | f − round(f / f<sub>s</sub>) × f<sub>s</sub> | <span class="c">サンプリング定理：f<sub>s</sub>/2 より遅い成分だけなら、サンプルから元の信号を完全に復元できる</span></div>
+<p>一度化けた波は、サンプリングしたあとでは区別できません。そこで、<b>A/D 変換の前に</b>、ナイキスト周波数より速い成分を落とすアナログのローパスフィルタ（<b>アンチエイリアスフィルタ</b>）を入れます。例：エンジンの振動が乗った加速度センサーを 100 Hz で読むと、130 Hz の振動が 30 Hz のゆれに化けて、制御を乱します。</p>
+<div class="calc">
+<div><label>信号の周波数 f [Hz]</label><input id="bF" type="number" step="1" value="9"></div>
+<div><label>サンプリング周波数 f<sub>s</sub> [Hz]</label><input id="bS" type="number" step="1" value="10"></div>
+</div>
+<div class="kpi" id="bKpi"></div>
+<div class="chart"><h4>本当の信号（灰）、サンプル（点）、サンプルから見える波（赤い点線）</h4><canvas id="cB" height="230"></canvas><div class="tip"></div></div>
+
+<!-- ================= 3 ================= -->
+<h2 id="s3">3. 量子化と分解能</h2>
+<p>A/D 変換器は、電圧を <b>n ビット</b>（2<sup>n</sup> 段階）の整数に直します。1 段階の幅を <b>LSB</b>（最下位ビット）と呼び、値は最大 ±LSB/2 ずれます（<b>量子化誤差</b>）。エンコーダ（回転を数えるセンサー）も同じで、1 回転のパルス数で角度の分解能が決まります。</p>
+<div class="eq" style="white-space:normal">LSB = 測定範囲 / 2<sup>n</sup>　，　量子化誤差の RMS = LSB / √12　，　S/N 比 ≈ 6.02n ＋ 1.76 [dB] <span class="c">エンコーダで速度を求めると、速度の分解能 = 1 パルスの角度 ÷ T。周期が短いほど、速度は粗くなる</span></div>
+<div class="calc">
+<div><label>A/D 変換のビット数 n</label><input id="cN" type="number" step="1" value="4"></div>
+<div><label>エンコーダの 1 回転のパルス数</label><input id="cP" type="number" step="10" value="100"></div>
+<div><label>速度を計算する周期 T [ms]</label><input id="cT" type="number" step="1" value="5"></div>
+</div>
+<div class="kpi" id="cKpi"></div>
+<div class="chart"><h4>A/D 変換：0〜5 V のセンサー信号（点線）と変換した値（階段）</h4><canvas id="cC1" height="200"></canvas><div class="tip"></div></div>
+<div class="chart"><h4>エンコーダ：本当の回転数（点線）と、パルス数の差から求めた回転数（実線）[rpm]</h4><canvas id="cC2" height="200"></canvas><div class="tip"></div></div>
+
+<!-- ================= 4 ================= -->
+<h2 id="s4">4. ゼロ次ホールドと遅れ</h2>
+<p>出力を次の周期まで保つ<b>ゼロ次ホールド</b>の階段は、平均すると元の信号より<b>約 T/2 遅れ</b>ます。さらに計算時間（多くは「次の周期の頭で出力」なので最大 T）が加わります。B5 で学んだように、遅れは位相を ωL だけ減らすので、<b>制御周期が長いと位相余裕が減り、振動しやすく</b>なります。</p>
+<div class="eq">ゼロ次ホールドの遅れ ≈ T/2 → 位相の遅れ = ω<sub>c</sub>T/2 [rad]　，　計算の遅れ L<sub>c</sub> を加えると ω<sub>c</sub>(T/2 ＋ L<sub>c</sub>)</div>
+<p>例：DC モーターの角度制御 P(s) = 50/(s(s＋5))（B7 と同じ）を、PD 制御 u = K<sub>p</sub>(r − θ) − K<sub>d</sub>ω（K<sub>p</sub> = 8、K<sub>d</sub> = 0.3）で制御します。連続なら ζ = 0.5 の応答ですが、マイコンで T ごとに計算すると、T が長いほど行き過ぎが増えます。</p>
+<div class="calc">
+<div><label>制御周期 T [ms]</label><input id="dT" type="number" step="5" value="20"></div>
+</div>
+<div class="kpi" id="dKpi"></div>
+<div class="chart"><h4>角度 θ：連続の制御（点線）とディジタル制御（実線）</h4><canvas id="cD1" height="210"></canvas><div class="tip"></div></div>
+<div class="chart"><h4>入力 u：ディジタル制御はゼロ次ホールドの階段になる</h4><canvas id="cD2" height="180"></canvas><div class="tip"></div></div>
+
+<!-- ================= 5 ================= -->
+<h2 id="s5">5. 差分方程式と z 変換</h2>
+<p>マイコンでは、微分方程式の代わりに、<b>今の値を、1 つ前・2 つ前の値から計算する式（差分方程式）</b>を使います。例えば 1 次遅れ τy' ＋ y = u をゼロ次ホールドで正確に離散化すると、次の式になります。</p>
+<div class="eq">y[k] = a·y[k−1] ＋ (1 − a)·u[k−1]，　a = e<sup>−T/τ</sup> <span class="c">k は何回目の周期か。y[k−1] は 1 周期前の値</span></div>
+<p>差分方程式を扱う道具が <b>z 変換</b>で、「1 周期遅らせる」を z<sup>−1</sup> で表します。連続の極 s と離散の極 z は <b>z = e<sup>sT</sup></b> で対応し、s 平面の左半分（安定）は z 平面の<b>単位円の内側</b>に、虚軸は単位円の上に移ります。<b>ディジタル制御系が安定 ⇔ すべての極が単位円の内側（|z| &lt; 1）</b>です。</p>
+<div class="calc">
+<div><label>連続の極の実部 σ [1/s]</label><input id="zS" type="number" step="0.5" value="-2"></div>
+<div><label>連続の極の虚部 ω [rad/s]</label><input id="zW" type="number" step="0.5" value="6"></div>
+<div><label>周期 T [s]</label><input id="zT" type="number" step="0.01" value="0.1"></div>
+</div>
+<div class="kpi" id="zKpi"></div>
+<div class="chart"><h4>z 平面（点線の円が単位円）：× が z = e<sup>sT</sup>、灰色の線は T を 0 から増やしたときの動き</h4><canvas id="cZ1" height="300"></canvas><div class="tip"></div></div>
+<div class="chart"><h4>その極のインパルス応答（点が各周期の値、点線が連続の応答）</h4><canvas id="cZ2" height="200"></canvas><div class="tip"></div></div>
+
+<!-- ================= 6 ================= -->
+<h2 id="s6">6. 離散化の方法の比較</h2>
+<p>連続で設計した制御器やモデルを、マイコンで計算できる差分方程式に直す方法はいくつかあります。s をどう置き換えるかが違います。</p>
+<div class="tbl"><table>
+<tr><th>方法</th><th>置き換え</th><th>特徴</th></tr>
+<tr><td>前進差分（オイラー法）</td><td>s → (z − 1)/T</td><td>いちばん簡単。T が長いと<b>不安定になることがある</b></td></tr>
+<tr><td>後退差分</td><td>s → (z − 1)/(zT)</td><td>必ず安定だが、減衰が強めになる</td></tr>
+<tr><td><b>双一次変換（タスティン法）</b></td><td>s → (2/T)(z − 1)/(z ＋ 1)</td><td>安定性を保ち、周波数応答もよく合う。<b>制御器の離散化でよく使う</b></td></tr>
+<tr><td>ゼロ次ホールド（厳密）</td><td>z = e<sup>sT</sup>（入力が階段のとき正確）</td><td>制御対象のモデルの離散化に使う</td></tr>
+</table></div>
+<p>例：減衰の少ない 2 次系 ω<sub>n</sub>²/(s² ＋ 2ζω<sub>n</sub>s ＋ ω<sub>n</sub>²)（ζ = 0.2、f<sub>n</sub> = 1 Hz）のステップ応答を、それぞれの方法で計算します。T を長くすると違いが大きくなります。</p>
+<div class="calc">
+<div><label>周期 T [s]</label><input id="mT" type="number" step="0.01" value="0.08"></div>
+</div>
+<div class="kpi" id="mKpi"></div>
+<div class="chart"><h4>ステップ応答：連続（太い灰色）と各方法</h4><canvas id="cM" height="260"></canvas><div class="tip"></div><div class="legend"><span><i style="border-top:4px solid var(--muted)"></i>連続</span><span><i style="border-top:2px solid var(--acc2)"></i>前進差分</span><span><i style="border-top:2px solid var(--acc4)"></i>後退差分</span><span><i style="border-top:2px solid var(--acc)"></i>タスティン</span><span><i style="border-top:2px dashed var(--acc3)"></i>ゼロ次ホールド</span></div></div>
+
+<!-- ================= 7 ================= -->
+<h2 id="s7">7. ディジタル PID の実装</h2>
+<p>PID をマイコンで計算する形は 2 つあります。</p>
+<div class="eq" style="white-space:normal"><b>位置形</b>：u[k] = K<sub>p</sub>e[k] ＋ K<sub>i</sub>T Σe ＋ K<sub>d</sub>(e[k] − e[k−1])/T　，　<b>速度形</b>：u[k] = u[k−1] ＋ K<sub>p</sub>(e[k] − e[k−1]) ＋ K<sub>i</sub>T e[k] ＋ K<sub>d</sub>(e[k] − 2e[k−1] ＋ e[k−2])/T <span class="c">速度形は「操作量の変化分」を計算する。出力を上限で止めると自然に積分のため込み（ワインドアップ）が起きず、手動 ↔ 自動の切り替えもなめらか</span></div>
+<div class="tbl"><table>
+<tr><th>実装の注意</th><th>対策</th></tr>
+<tr><td>微分が雑音や量子化を拡大する</td><td>微分に 1 次のフィルタを入れる（不完全微分、時定数 T<sub>d</sub>/N、N = 5〜20）。偏差でなく測定値を微分する（微分先行型）</td></tr>
+<tr><td>積分のため込み（ワインドアップ）</td><td>出力が上限に当たっている間は積分を止める（クランプ）、または速度形にする</td></tr>
+<tr><td>整数演算のあふれ（オーバーフロー）</td><td>積分値に上限を設ける、計算の順番と桁を工夫する（9 章）</td></tr>
+<tr><td>ゲインを変えたときの段差</td><td>積分値を調整して出力が飛ばないようにする（バンプレス切り替え）</td></tr>
+</table></div>
+<p>例：モーターの回転数制御（P(s) = 2/(0.5s ＋ 1)、目標 1）。操作量は 0〜0.6 に制限されているので、立ち上がりで出力が上限に張り付きます。微分は測定値にかけます（微分先行型）。速度形は、上限に張り付いている間の P の変化分も捨てるので、行き過ぎはありませんが立ち上がりがゆっくりになります。</p>
+<div class="calc">
+<div><label>形</label><select id="pF"><option value="pos">位置形（対策なし）</option><option value="clamp" selected>位置形 ＋ クランプ</option><option value="vel">速度形</option></select></div>
+<div><label>周期 T [ms]</label><input id="pT" type="number" step="5" value="10"></div>
+<div><label>K<sub>p</sub></label><input id="pP" type="number" step="0.1" value="1.5"></div>
+<div><label>K<sub>i</sub></label><input id="pI" type="number" step="0.5" value="4"></div>
+<div><label>K<sub>d</sub></label><input id="pD" type="number" step="0.01" value="0.05"></div>
+<div><label>微分のフィルタ N（0 = なし）</label><input id="pN" type="number" step="1" value="10"></div>
+<div><label>センサーの雑音（標準偏差）</label><input id="pW" type="number" step="0.005" value="0.01"></div>
+</div>
+<div class="kpi" id="pKpi"></div>
+<div class="chart"><h4>回転数（目標 1）</h4><canvas id="cP1" height="210"></canvas><div class="tip"></div></div>
+<div class="chart"><h4>操作量 u（上限 0.6）と、P・I・D それぞれの成分</h4><canvas id="cP2" height="200"></canvas><div class="tip"></div><div class="legend"><span><i style="border-top:2.5px solid var(--acc)"></i>u</span><span><i style="border-top:1.5px solid var(--acc3)"></i>P</span><span><i style="border-top:1.5px solid var(--acc2)"></i>I</span><span><i style="border-top:1.5px solid var(--acc4)"></i>D</span></div></div>
+
+<!-- ================= 8 ================= -->
+<h2 id="s8">8. ディジタルフィルタ</h2>
+<div class="tbl"><table>
+<tr><th>フィルタ</th><th>式</th><th>特徴</th></tr>
+<tr><td><b>移動平均</b>（FIR の一種）</td><td>y[k] = (x[k] ＋ x[k−1] ＋ … ＋ x[k−N＋1]) / N</td><td>分かりやすい。遅れは (N − 1)T/2。周期 NT の振動をちょうど消す</td></tr>
+<tr><td><b>1 次 IIR</b>（1 次遅れ）</td><td>y[k] = y[k−1] ＋ α(x[k] − y[k−1])</td><td>メモリ 1 つで済む。α が小さいほど強く平滑化し、遅れも大きい</td></tr>
+<tr><td>FIR（一般）</td><td>y[k] = Σ b<sub>i</sub>x[k−i]（入力だけを使う）</td><td>必ず安定。位相を周波数に比例させられる（波形がゆがまない）</td></tr>
+<tr><td>IIR（一般）</td><td>過去の出力も使う</td><td>少ない計算で急な特性を作れる。係数の量子化で不安定になることがある</td></tr>
+</table></div>
+<p>例：周期 1 ms で読んだ信号（2 Hz の変化）に、50 Hz の電源ノイズとランダムな雑音が乗っています。</p>
+<div class="calc">
+<div><label>フィルタ</label><select id="fK"><option value="ma" selected>移動平均</option><option value="iir">1 次 IIR</option></select></div>
+<div><label>移動平均の点数 N</label><input id="fN" type="number" step="1" value="20"></div>
+<div><label>IIR の係数 α（0〜1）</label><input id="fA" type="number" step="0.01" value="0.05"></div>
+</div>
+<div class="kpi" id="fKpi"></div>
+<div class="chart"><h4>入力（灰）、本当の信号（点線）、フィルタの出力（青）</h4><canvas id="cF1" height="220"></canvas><div class="tip"></div></div>
+<div class="chart"><h4>フィルタのゲイン（横軸は周波数 [Hz]、ナイキスト周波数 500 Hz まで）</h4><canvas id="cF2" height="200"></canvas><div class="tip"></div></div>
+
+<!-- ================= 9 ================= -->
+<h2 id="s9">9. 実装の実際（タスク・固定小数点・コード生成）</h2>
+<div class="tbl"><table>
+<tr><th>項目</th><th>内容</th><th>クルマの例</th></tr>
+<tr><td><b>タスクの周期</b></td><td>速い制御ほど短い周期で、優先度を高くする（RTOS：リアルタイム OS が切り替える）</td><td>モーターの電流 50〜100 µs、回転数 1 ms、車両の制御 10 ms、温度 100 ms〜1 s</td></tr>
+<tr><td><b>ジッタ</b></td><td>周期のばらつき。割り込みや優先度の高いタスクで起きる。遅れと同じく位相余裕を減らす</td><td>CPU 負荷率は 60〜70% 程度までに抑えるのが一般的</td></tr>
+<tr><td>通信の遅れ</td><td>別の ECU のセンサー値は、CAN の周期と待ち時間だけ古い（B5 の 8 章）</td><td>10 ms 周期の CAN で最大 10〜20 ms</td></tr>
+<tr><td><b>固定小数点</b></td><td>小数を扱う回路（FPU）がないマイコンでは、整数に 2<sup>m</sup> を掛けた値で小数を表す（Q 形式）。範囲と精度のバランスが大切</td><td>安価な ECU、計算を速くしたい処理</td></tr>
+<tr><td>AUTOSAR</td><td>ソフトの部品化と、ECU の違いを吸収する共通の土台（EE アーキテクチャのノートを参照）</td><td>ランナブル（関数）を決まった周期のタスクに割り当てる</td></tr>
+<tr><td><b>MBD とコード生成</b></td><td>Simulink などのモデルから C コードを自動生成。MIL → SIL → PIL → HIL の順に確かめる</td><td>MIL：モデルだけ、SIL：生成コードを PC で、PIL：実際のマイコンで、HIL：本物の ECU と模擬の車両で</td></tr>
+</table></div>
+<p><b>固定小数点の練習</b>：16 ビットの符号付き整数（−32768〜32767）で、小数点以下 m ビットの Q 形式を使うと、表せる範囲は ±32768/2<sup>m</sup>、刻みは 1/2<sup>m</sup> です。</p>
+<div class="calc">
+<div><label>表したい値</label><input id="qV" type="number" step="0.001" value="3.14159"></div>
+<div><label>小数点以下のビット数 m（Q 形式）</label><input id="qM" type="number" step="1" value="12"></div>
+</div>
+<div class="kpi" id="qKpi"></div>
+
+<!-- ================= 10 ================= -->
+<h2 id="s10">10. 計算ツール：ディジタル制御のシミュレーター</h2>
+<p>4 章の DC モーターの角度制御（目標 1 rad）を、マイコンで実装したときの応答を計算します。センサーは<b>エンコーダ</b>（角度を量子化）で、角速度は<b>角度の差 ÷ T</b> から求めます（微分のフィルタつき）。計算の遅れは、サンプリングしてから出力するまでの時間を、周期に対する割合で入れてください。</p>
+<div class="calc">
+<div><label>制御周期 T [ms]</label><input id="tT" type="number" step="1" value="10"></div>
+<div><label>計算の遅れ（T に対する割合 0〜1）</label><input id="tL" type="number" step="0.1" value="0.5"></div>
+<div><label>エンコーダの 1 回転のパルス数（0 = 量子化なし）</label><input id="tC" type="number" step="100" value="1000"></div>
+<div><label>周期のジッタ（T に対する割合 0〜0.5）</label><input id="tJ" type="number" step="0.05" value="0"></div>
+<div><label>K<sub>p</sub></label><input id="tP" type="number" step="0.5" value="8"></div>
+<div><label>K<sub>d</sub></label><input id="tD" type="number" step="0.05" value="0.3"></div>
+<div><label>微分のフィルタ時定数 [ms]</label><input id="tF" type="number" step="1" value="2"></div>
+</div>
+<div class="kpi" id="tKpi"></div>
+<div class="chart"><h4>角度 θ：連続の制御（点線）とディジタル制御（実線）</h4><canvas id="cT1" height="230"></canvas><div class="tip"></div></div>
+<div class="chart"><h4>入力 u（ディジタル）</h4><canvas id="cT2" height="180"></canvas><div class="tip"></div></div>
+<div class="chart"><h4>開ループのゲイン（点線：連続、実線：ゼロ次ホールドと計算の遅れ・微分のフィルタを含む）</h4><canvas id="cT3" height="200"></canvas><div class="tip"></div></div>
+<div class="chart"><h4>開ループの位相（−180° との差が位相余裕）</h4><canvas id="cT4" height="200"></canvas><div class="tip"></div></div>
+</div>
+
+<script>
+const $=id=>document.getElementById(id);
+const dark=matchMedia('(prefers-color-scheme: dark)');
+const css=n=>getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+const G=9.81;
+function prep(cv){const dpr=window.devicePixelRatio||1,w=cv.clientWidth,h=+cv.getAttribute('height');cv.width=w*dpr;cv.height=h*dpr;cv.style.height=h+'px';const c=cv.getContext('2d');c.setTransform(dpr,0,0,dpr,0,0);c.clearRect(0,0,w,h);c.font='12px "Yu Gothic UI",sans-serif';return {c,w,h};}
+const ticks=(lo,hi,n)=>{const st=Math.pow(10,Math.floor(Math.log10((hi-lo)/n)));const s=[1,2,2.5,5,10].map(m=>m*st).find(s=>(hi-lo)/s<=n)||st*10;const a=[];for(let x=Math.ceil(lo/s)*s;x<=hi+1e-9;x+=s)a.push(+x.toFixed(6));return a;};
+function frame(c,box,xr,yr,xl,yl,noGrid){
+  const {l,t,r,b}=box,X=x=>l+(x-xr[0])/(xr[1]-xr[0])*(r-l),Y=y=>b-(y-yr[0])/(yr[1]-yr[0])*(b-t);
+  c.strokeStyle=css('--grid');c.lineWidth=1;c.fillStyle=css('--muted');c.textAlign='right';c.textBaseline='middle';
+  ticks(yr[0],yr[1],5).forEach(y=>{if(!noGrid){c.beginPath();c.moveTo(l,Y(y));c.lineTo(r,Y(y));c.stroke();}c.fillText(y,l-5,Y(y));});
+  c.textAlign='center';c.textBaseline='top';ticks(xr[0],xr[1],7).forEach(x=>c.fillText(x,X(x),b+5));
+  c.strokeStyle=css('--muted');c.beginPath();c.moveTo(l,b);c.lineTo(r,b);c.stroke();
+  c.fillText(xl,(l+r)/2,b+20);c.save();c.translate(12,(t+b)/2);c.rotate(-Math.PI/2);c.fillText(yl,0,-6);c.restore();
+  return {X,Y};
+}
+function tip(cv,html,x,y){const t=cv.parentNode.querySelector('.tip');if(!html){t.style.display='none';return;}t.innerHTML=html;t.style.display='block';const pw=cv.parentNode.clientWidth;t.style.left=Math.max(4,Math.min(x+14,pw-t.offsetWidth-4))+'px';t.style.top=(y+10)+'px';}
+function line(c,pts,X,Y,col,w,dash){c.strokeStyle=col;c.lineWidth=w;c.lineJoin='round';c.setLineDash(dash||[]);c.beginPath();pts.forEach(([x,y],k)=>k?c.lineTo(X(x),Y(y)):c.moveTo(X(x),Y(y)));c.stroke();c.setLineDash([]);}
+function dot(c,x,y,col){c.fillStyle=col;c.strokeStyle=css('--bg');c.lineWidth=2;c.beginPath();c.arc(x,y,5,0,7);c.fill();c.stroke();}
+const num=id=>parseFloat($(id).value);
+function hover(cv,box,pick,draw){const c=cv.getContext('2d'),snap=c.getImageData(0,0,cv.width,cv.height);
+  cv.onmousemove=e=>{const rc=cv.getBoundingClientRect(),mx=e.clientX-rc.left,my=e.clientY-rc.top;if(mx<box.l||mx>box.r){c.putImageData(snap,0,0);tip(cv);return;}
+    c.putImageData(snap,0,0);const h=draw(c,pick(mx,my),mx,my);tip(cv,h,mx,my);};
+  cv.onmouseleave=()=>{c.putImageData(snap,0,0);tip(cv);};}
+const rpm=w=>w*60/(2*Math.PI);
+const ok=x=>Number.isFinite(x),TAU=2*Math.PI;
+// ---- 多項式・複素数・伝達関数 ----
+const pm=(a,b)=>{const r=new Array(a.length+b.length-1).fill(0);a.forEach((x,i)=>b.forEach((y,j)=>r[i+j]+=x*y));return r};
+const cmul=(a,b)=>[a[0]*b[0]-a[1]*b[1],a[0]*b[1]+a[1]*b[0]],cdiv=(a,b)=>{const d=b[0]*b[0]+b[1]*b[1];return[(a[0]*b[0]+a[1]*b[1])/d,(a[1]*b[0]-a[0]*b[1])/d]};
+function roots(c){let a=c.slice();while(a.length&&Math.abs(a[0])<1e-14)a.shift();const n=a.length-1;if(n<1)return[];a=a.map(x=>x/a[0]);let z=[];for(let i=0;i<n;i++){const ang=TAU*i/n+0.4,r=1+Math.max(...a.map(Math.abs));z.push([r*0.5*Math.cos(ang),r*0.5*Math.sin(ang)])}
+ for(let it=0;it<800;it++){let mx=0;for(let i=0;i<n;i++){let p=[1,0];for(let k=1;k<=n;k++){p=cmul(p,z[i]);p[0]+=a[k]}let q=[1,0];for(let j=0;j<n;j++)if(j!==i)q=cmul(q,[z[i][0]-z[j][0],z[i][1]-z[j][1]]);const d=cdiv(p,q);z[i]=[z[i][0]-d[0],z[i][1]-d[1]];mx=Math.max(mx,Math.hypot(d[0],d[1]))}if(mx<1e-12)break}
+ return z.map(([x,y])=>[Math.abs(x)<1e-9?0:x,Math.abs(y)<1e-7?0:y])}
+// 可制御正準形で数値積分。u(t) 関数、むだ時間 L、インパルスは初期状態で
+function tfSim(num,den,uf,T,opt){opt=opt||{};let a=den.slice();while(a.length&&Math.abs(a[0])<1e-14)a.shift();const n=a.length-1,a0=a[0];a=a.map(x=>x/a0);let b=num.map(x=>x/a0);while(b.length<n+1)b.unshift(0);if(b.length>n+1)return null;
+ const D=b[0],C=[];for(let i=1;i<=n;i++)C.push(b[n-i+1]-a[n-i+1]*D);const L=opt.L||0,N=opt.N||4000,dt=T/N,sub=Math.max(1,Math.ceil(dt*Math.max(1,...roots(den).map(p=>Math.hypot(p[0],p[1])))/0.05)),h=dt/sub;
+ const f=(x,u)=>{const d=new Array(n);for(let i=0;i<n-1;i++)d[i]=x[i+1];let s=u;for(let i=0;i<n;i++)s-=a[n-i]*x[i];d[n-1]=s;return d};
+ let x=new Array(n).fill(0);const ud=t=>t<L?0:uf(t-L);if(opt.imp){if(n===0)return null;if(L===0)x[n-1]=1}let impDone=!opt.imp||L===0;const out=[];
+ for(let k=0;k<=N;k++){const t=k*dt;if(!impDone&&t>=L){x[n-1]+=1;impDone=true}const u=opt.imp?0:ud(t);let y=D*u;for(let i=0;i<n;i++)y+=C[i]*x[i];out.push([t,y,opt.imp?(Math.abs(t-L)<dt/2?1:0):u]);if(!ok(y)||Math.abs(y)>1e9)break;
+  for(let s=0;s<sub;s++){const tt=t+s*h,u1=opt.imp?0:ud(tt),u2=opt.imp?0:ud(tt+h/2),u3=opt.imp?0:ud(tt+h);const k1=f(x,u1),x2=x.map((v,i)=>v+k1[i]*h/2),k2=f(x2,u2),x3=x.map((v,i)=>v+k2[i]*h/2),k3=f(x3,u2),x4=x.map((v,i)=>v+k3[i]*h),k4=f(x4,u3);x=x.map((v,i)=>v+h/6*(k1[i]+2*k2[i]+2*k3[i]+k4[i]))}}
+ return out}
+function stepInfo(d,fv){let mx=-1e9,tp=0,ts=0,t10=null,t90=null;d.forEach(([t,y])=>{if(y>mx){mx=y;tp=t}if(t10===null&&y>=0.1*fv)t10=t;if(t90===null&&y>=0.9*fv)t90=t;if(Math.abs(y-fv)>0.02*Math.abs(fv))ts=t});return{os:fv?Math.max(0,(mx-fv)/Math.abs(fv)*100):0,tp,ts,tr:t90!==null&&t10!==null?t90-t10:NaN,settled:ts<d[d.length-1][0]*0.97,mn:Math.min(...d.map(p=>p[1]))}}
+function plotT(id,series,T,xl,yl,yr,extra){const cv=$(id),{c,w,h}=prep(cv),box={l:46,t:12,r:w-12,b:h-38};let lo=Infinity,hi=-Infinity;series.forEach(s=>s.d.forEach(p=>{if(ok(p[1])){lo=Math.min(lo,p[1]);hi=Math.max(hi,p[1])}}));
+ if(yr){lo=yr[0];hi=yr[1]}else{const m=(hi-lo)*0.08||0.5;lo-=m;hi+=m}const {X,Y}=frame(c,box,[0,T],[lo,hi],xl,yl);c.save();c.beginPath();c.rect(box.l,box.t,box.r-box.l,box.b-box.t);c.clip();if(extra)extra(c,X,Y);
+ series.forEach(s=>line(c,s.d.map(p=>[p[0],Math.max(lo-1e3,Math.min(hi+1e3,p[1]))]),X,Y,s.col,s.w||2.5,s.dash));c.restore();
+ hover(cv,box,mx=>Math.max(0,Math.min(T,(mx-box.l)/(box.r-box.l)*T)),(cc,t)=>{let html=`<b>${t.toFixed(2)} s</b>`;series.forEach(s=>{if(!s.name)return;const i=Math.min(s.d.length-1,Math.max(0,Math.round(t/T*(s.d.length-1))));const p=s.d[i];if(!p)return;if(p[1]>=lo&&p[1]<=hi)dot(cc,X(p[0]),Y(p[1]),s.col);html+=`<br>${s.name} ${p[1].toFixed(3)}`});return html});return{X,Y,box,c}}
+const C=n=>css(n);
+// s 平面の描画
+function splane(id,poles,zeros,opt){opt=opt||{};const cv=$(id),{c,w,h}=prep(cv),box={l:46,t:12,r:w-12,b:h-30};const all=poles.concat(zeros||[]),R=opt.R||Math.max(2,...all.map(p=>Math.max(Math.abs(p[0]),Math.abs(p[1]))))*1.25;
+ const xr=[-R*1.7,R*0.45],yr=[-R,R];const X=x=>box.l+(x-xr[0])/(xr[1]-xr[0])*(box.r-box.l),Y=y=>box.b-(y-yr[0])/(yr[1]-yr[0])*(box.b-box.t);
+ if(opt.region)opt.region(c,X,Y,xr,yr,box);
+ c.fillStyle=css('--acc2');c.globalAlpha=0.07;c.fillRect(X(0),box.t,box.r-X(0),box.b-box.t);c.globalAlpha=1;
+ c.strokeStyle=css('--grid');c.lineWidth=1;c.fillStyle=css('--muted');c.textAlign='center';c.textBaseline='top';ticks(xr[0],xr[1],8).forEach(x=>{c.beginPath();c.moveTo(X(x),box.t);c.lineTo(X(x),box.b);c.stroke();c.fillText(x,X(x),box.b+3)});
+ c.textAlign='right';c.textBaseline='middle';ticks(yr[0],yr[1],6).forEach(y=>{c.beginPath();c.moveTo(box.l,Y(y));c.lineTo(box.r,Y(y));c.stroke();c.fillText(y,box.l-4,Y(y))});
+ c.strokeStyle=css('--fg');c.lineWidth=1.4;c.beginPath();c.moveTo(box.l,Y(0));c.lineTo(box.r,Y(0));c.moveTo(X(0),box.t);c.lineTo(X(0),box.b);c.stroke();
+ c.fillStyle=css('--muted');c.textAlign='right';c.textBaseline='top';c.fillText('虚部 jω',X(0)-4,box.t+2);c.textAlign='right';c.fillText('実部 σ',box.r-2,Y(0)+3);c.fillStyle=css('--acc2');c.fillText('不安定（右半分）',box.r-2,box.t+2);c.fillStyle=css('--acc3');c.textAlign='left';c.fillText('安定（左半分）',box.l+4,box.t+2);
+ c.lineWidth=2.5;poles.forEach(([x,y])=>{const px=X(x),py=Y(y),s=6;c.strokeStyle=x>1e-9?css('--acc2'):css('--acc');c.beginPath();c.moveTo(px-s,py-s);c.lineTo(px+s,py+s);c.moveTo(px+s,py-s);c.lineTo(px-s,py+s);c.stroke()});
+ (zeros||[]).forEach(([x,y])=>{c.strokeStyle=css('--acc4');c.beginPath();c.arc(X(x),Y(y),6,0,7);c.stroke()});
+ hover(cv,box,(mx,my)=>[xr[0]+(mx-box.l)/(box.r-box.l)*(xr[1]-xr[0]),yr[0]+(box.b-my)/(box.b-box.t)*(yr[1]-yr[0])],(cc,p)=>`σ = ${p[0].toFixed(2)}、ω = ${p[1].toFixed(2)}`);return{X,Y}}
+// ---- 周波数応答（B4・B5 共通） ----
+const DEGR=180/Math.PI;
+const logspace=(a,b,n)=>Array.from({length:n},(_,i)=>Math.pow(10,a+(b-a)*i/(n-1)));
+const trim=p=>{let a=p.slice();while(a.length>1&&Math.abs(a[0])<1e-14)a.shift();return a};
+const padd=(a,b)=>{const n=Math.max(a.length,b.length),r=new Array(n).fill(0);a.forEach((x,i)=>r[n-a.length+i]+=x);b.forEach((x,i)=>r[n-b.length+i]+=x);return r};
+function cpv(p,w){let r=[0,0];for(const c of p){r=cmul(r,[0,w]);r[0]+=c}return r}
+// G(jω)：位相は根ごとの角度の和で求めるので、連続につながる
+function fr(num,den,ws,L){num=trim(num);den=trim(den);const Z=roots(num),P=roots(den),k=num[0]/den[0];L=L||0;
+ return ws.map(w=>{const g=cdiv(cpv(num,w),cpv(den,w)),m=Math.hypot(g[0],g[1]);let ph=k<0?-180:0;
+  Z.forEach(z=>ph+=Math.atan2(w-z[1],-z[0])*DEGR);P.forEach(p=>ph-=Math.atan2(w-p[1],-p[0])*DEGR);ph-=w*L*DEGR;
+  return{w,m,db:20*Math.log10(m),ph,re:m*Math.cos(ph/DEGR),im:m*Math.sin(ph/DEGR)}})}
+const wrap180=x=>((x+180)%360+360)%360-180;
+// ゲイン余裕・位相余裕（最初の交差を使う）
+function margins(F){let gm=null,pm=null,wc=null,wp=null;
+ for(let i=1;i<F.length;i++){const a=F[i-1],b=F[i];
+  if(pm===null&&a.db>=0&&b.db<0){const t=a.db/(a.db-b.db);wc=a.w*Math.pow(b.w/a.w,t);pm=wrap180(a.ph+(b.ph-a.ph)*t+180)}
+  const ka=Math.floor((a.ph+180)/360),kb=Math.floor((b.ph+180)/360);
+  if(gm===null&&kb<ka){const lv=kb*360+180,t=(a.ph-lv)/(a.ph-b.ph);wp=a.w*Math.pow(b.w/a.w,t);gm=-(a.db+(b.db-a.db)*t)}}
+ return{gm,pm,wc,wp,dm:pm!==null&&wc?pm/DEGR/wc:null}}
+const fmtW=x=>x>=1?String(+x.toPrecision(3)):String(+x.toPrecision(2));
+// 横軸が対数のグラフ
+function plotF(id,series,wr,yr,yl,opt){opt=opt||{};const cv=$(id),{c,w,h}=prep(cv),box={l:50,t:12,r:w-12,b:h-38};
+ const X=x=>box.l+(Math.log10(x)-wr[0])/(wr[1]-wr[0])*(box.r-box.l),Y=y=>box.b-(y-yr[0])/(yr[1]-yr[0])*(box.b-box.t);
+ c.lineWidth=1;for(let e=Math.floor(wr[0]);e<=Math.ceil(wr[1]);e++)for(let m=1;m<10;m++){const x=m*Math.pow(10,e),lx=Math.log10(x);if(lx<wr[0]-1e-9||lx>wr[1]+1e-9)continue;
+  c.strokeStyle=css('--grid');c.globalAlpha=m===1?1:0.4;c.beginPath();c.moveTo(X(x),box.t);c.lineTo(X(x),box.b);c.stroke();c.globalAlpha=1;
+  if(m===1){c.fillStyle=css('--muted');c.textAlign='center';c.textBaseline='top';c.fillText(fmtW(x),X(x),box.b+5)}}
+ c.textAlign='right';c.textBaseline='middle';(opt.yt||ticks(yr[0],yr[1],6)).forEach(y=>{c.strokeStyle=css('--grid');c.beginPath();c.moveTo(box.l,Y(y));c.lineTo(box.r,Y(y));c.stroke();c.fillStyle=css('--muted');c.fillText(y,box.l-5,Y(y))});
+ c.strokeStyle=css('--muted');c.beginPath();c.moveTo(box.l,box.b);c.lineTo(box.r,box.b);c.stroke();c.textAlign='center';c.textBaseline='top';c.fillText(opt.xl||'角周波数 ω [rad/s]（対数目盛）',(box.l+box.r)/2,box.b+20);
+ c.save();c.translate(12,(box.t+box.b)/2);c.rotate(-Math.PI/2);c.fillText(yl,0,-6);c.restore();
+ c.save();c.beginPath();c.rect(box.l,box.t,box.r-box.l,box.b-box.t);c.clip();if(opt.extra)opt.extra(c,X,Y,box);
+ series.forEach(s=>line(c,s.d.filter(p=>p[0]>0&&ok(p[1])).map(p=>[p[0],Math.max(yr[0]-1e3,Math.min(yr[1]+1e3,p[1]))]),X,Y,s.col,s.w||2.5,s.dash));c.restore();
+ hover(cv,box,mx=>Math.pow(10,wr[0]+(mx-box.l)/(box.r-box.l)*(wr[1]-wr[0])),(cc,wv)=>{let html=`<b>ω = ${fmtW(wv)} rad/s</b>（${fmtW(wv/TAU)} Hz）`;
+  series.forEach(s=>{if(!s.name||!s.d.length)return;let bi=0,bd=1e9;s.d.forEach((p,i)=>{const d=Math.abs(Math.log10(p[0]/wv));if(d<bd){bd=d;bi=i}});const p=s.d[bi];if(p[1]>=yr[0]&&p[1]<=yr[1])dot(cc,X(p[0]),Y(p[1]),s.col);html+=`<br>${s.name} ${p[1].toFixed(2)}${opt.unit||''}`});return html});return{X,Y,box,c}}
+// ナイキスト線図（ω > 0 は実線、ω < 0 は点線）
+function plotN(id,list,opt){opt=opt||{};const cv=$(id),{c,w,h}=prep(cv),box={l:50,t:12,r:w-12,b:h-34},Rm=opt.R||8;
+ let x0=-1.4,x1=1.2,y0=-1.2,y1=1.2;list.forEach(s=>s.F.forEach(p=>{if(Math.hypot(p.re,p.im)<Rm){x0=Math.min(x0,p.re);x1=Math.max(x1,p.re);y0=Math.min(y0,p.im,-p.im);y1=Math.max(y1,p.im,-p.im)}}));
+ const mx_=(x1-x0)*0.08,my_=(y1-y0)*0.08;x0-=mx_;x1+=mx_;y0-=my_;y1+=my_;const sx=(box.r-box.l)/(x1-x0),sy=(box.b-box.t)/(y1-y0),k=Math.min(sx,sy),cx=(x0+x1)/2,cy=(y0+y1)/2;
+ const X=x=>(box.l+box.r)/2+(x-cx)*k,Y=y=>(box.t+box.b)/2-(y-cy)*k,iX=px=>cx+(px-(box.l+box.r)/2)/k,iY=py=>cy-(py-(box.t+box.b)/2)/k;
+ c.strokeStyle=css('--grid');c.lineWidth=1;c.fillStyle=css('--muted');c.textAlign='center';c.textBaseline='top';ticks(iX(box.l),iX(box.r),8).forEach(x=>{c.beginPath();c.moveTo(X(x),box.t);c.lineTo(X(x),box.b);c.stroke();c.fillText(x,X(x),box.b+3)});
+ c.textAlign='right';c.textBaseline='middle';ticks(iY(box.b),iY(box.t),6).forEach(y=>{c.beginPath();c.moveTo(box.l,Y(y));c.lineTo(box.r,Y(y));c.stroke();c.fillText(y,box.l-4,Y(y))});
+ c.save();c.beginPath();c.rect(box.l,box.t,box.r-box.l,box.b-box.t);c.clip();
+ c.strokeStyle=css('--fg');c.lineWidth=1.3;c.beginPath();c.moveTo(box.l,Y(0));c.lineTo(box.r,Y(0));c.moveTo(X(0),box.t);c.lineTo(X(0),box.b);c.stroke();
+ c.strokeStyle=css('--muted');c.setLineDash([3,4]);c.beginPath();c.arc(X(0),Y(0),k,0,7);c.stroke();c.setLineDash([]);
+ if(opt.extra)opt.extra(c,X,Y,k);
+ list.forEach(s=>{const pts=s.F.filter(p=>Math.hypot(p.re,p.im)<Rm*4).map(p=>[p.re,p.im]);line(c,pts,X,Y,s.col,s.w||2.5);line(c,pts.map(p=>[p[0],-p[1]]),X,Y,s.col,1.2,[5,4]);
+  for(let i=Math.floor(pts.length*0.3);i<pts.length-2;i+=Math.floor(pts.length/4)){const a=pts[i],b=pts[i+2],ax=X(b[0]),ay=Y(b[1]),an=Math.atan2(ay-Y(a[1]),ax-X(a[0]));if(!ok(an))continue;c.fillStyle=s.col;c.beginPath();c.moveTo(ax,ay);c.lineTo(ax-9*Math.cos(an-0.4),ay-9*Math.sin(an-0.4));c.lineTo(ax-9*Math.cos(an+0.4),ay-9*Math.sin(an+0.4));c.fill()}});
+ c.restore();c.strokeStyle=css('--acc2');c.lineWidth=2.5;const px=X(-1),py=Y(0);c.beginPath();c.moveTo(px-7,py);c.lineTo(px+7,py);c.moveTo(px,py-7);c.lineTo(px,py+7);c.stroke();c.fillStyle=css('--acc2');c.textAlign='center';c.textBaseline='bottom';c.fillText('−1',px,py-8);
+ c.fillStyle=css('--muted');c.textAlign='right';c.textBaseline='top';c.fillText('実部',box.r-2,Y(0)+3);c.textAlign='left';c.fillText('虚部',X(0)+4,box.t+2);
+ hover(cv,box,(mx,my)=>[mx,my],(cc,p)=>{let best=null,bd=1e9;list.forEach(s=>s.F.forEach(q=>{const d=Math.hypot(X(q.re)-p[0],Y(q.im)-p[1]);if(d<bd){bd=d;best=[q,s]}}));if(!best||bd>30)return`実部 ${iX(p[0]).toFixed(2)}、虚部 ${iY(p[1]).toFixed(2)}`;const q=best[0];dot(cc,X(q.re),Y(q.im),best[1].col);return`<b>ω = ${fmtW(q.w)} rad/s</b><br>大きさ ${q.m.toFixed(3)}（${q.db.toFixed(1)} dB）<br>位相 ${q.ph.toFixed(1)}°`});return{X,Y}}
+// 単位フィードバック u = K(r − y(t−L))、r はステップ 1。むだ時間はループの中
+function clSim(num,den,K,L,T,N){let a=trim(den);const n=a.length-1,a0=a[0];a=a.map(x=>x/a0);let b=trim(num).map(x=>x/a0);while(b.length<n+1)b.unshift(0);if(b.length>n+1||n<1)return null;
+ const D=b[0],C=[];for(let i=1;i<=n;i++)C.push(b[n-i+1]-a[n-i+1]*D);N=N||2000;const dt=T/N,cp=roots(padd(den,trim(num).map(x=>x*K))),fast=Math.max(1,...cp.map(p=>Math.hypot(p[0],p[1])),...roots(den).map(p=>Math.hypot(p[0],p[1]))),sub=Math.max(1,Math.ceil(dt*fast/0.03)),h=dt/sub,lag=Math.round((L||0)/h);
+ const f=(x,u)=>{const d=new Array(n);for(let i=0;i<n-1;i++)d[i]=x[i+1];let s=u;for(let i=0;i<n;i++)s-=a[n-i]*x[i];d[n-1]=s;return d};
+ let x=new Array(n).fill(0),yo=0;const hist=[],out=[];
+ for(let k=0;k<=N;k++){let y=0;for(let i=0;i<n;i++)y+=C[i]*x[i];y+=D*K*(1-(hist.length>lag?hist[hist.length-1-lag]:0));out.push([k*dt,y,1]);if(!ok(y)||Math.abs(y)>1e6)break;
+  for(let s=0;s<sub;s++){let ys=0;for(let i=0;i<n;i++)ys+=C[i]*x[i];hist.push(ys+D*yo);const yd=hist.length>lag?hist[hist.length-1-lag]:0,u=K*(1-yd);yo=u;
+   const k1=f(x,u),k2=f(x.map((v,i)=>v+k1[i]*h/2),u),k3=f(x.map((v,i)=>v+k2[i]*h/2),u),k4=f(x.map((v,i)=>v+k3[i]*h),u);x=x.map((v,i)=>v+h/6*(k1[i]+2*k2[i]+2*k3[i]+k4[i]))}}
+ return out}
+// ラウス表
+function routh(a0){const a=trim(a0),n=a.length-1,w=Math.ceil((n+1)/2),rows=[[],[]],note=[];a.forEach((c,i)=>rows[i%2].push(c));rows.forEach(r=>{while(r.length<w)r.push(0)});
+ for(let i=2;i<=n;i++){const p=rows[i-2];
+  if(rows[i-1].every(x=>Math.abs(x)<1e-12)){const deg=n-(i-2);rows[i-1]=p.map((c,j)=>c*(deg-2*j));rows[i-1].fakeAux=true;note.push(`s<sup>${deg-1}</sup> の行がすべて 0 → 1 つ上の行の補助方程式を微分した係数で置き換え（虚軸の上か、原点対称の極がある）`)}
+  const q=rows[i-1];if(Math.abs(q[0])<1e-12){q[0]=1e-6;note.push(`s<sup>${n-i+1}</sup> の行の先頭が 0 → 小さな正の数 ε で置き換え`)}
+  const r=[];for(let j=0;j<w;j++)r.push((q[0]*(p[j+1]||0)-p[0]*(q[j+1]||0))/q[0]);rows.push(r)}
+ const col=rows.slice(0,n+1).map(r=>r[0]);let ch=0;for(let i=1;i<col.length;i++)if(Math.sign(col[i])*Math.sign(col[i-1])<0)ch++;return{rows:rows.slice(0,n+1),col,ch,note,n}}
+const fmtP=p=>Math.abs(p[1])<1e-9?p[0].toFixed(3):`${p[0].toFixed(3)} ${p[1]>0?'+':'−'} j${Math.abs(p[1]).toFixed(3)}`;
+const polyStr=a=>{a=trim(a);const n=a.length-1;let s='';a.forEach((c,i)=>{if(Math.abs(c)<1e-12)return;const e=n-i,ac=Math.abs(c),cs=(ac===1&&e>0)?'':String(+ac.toPrecision(4));s+=(s?(c<0?' − ':' ＋ '):(c<0?'−':''))+cs+(e>1?`s<sup>${e}</sup>`:e===1?'s':'')});return s||'0'};
+// ---- 行列（現代制御） ----
+const Mz=(r,c)=>Array.from({length:r},()=>new Array(c).fill(0));
+const Mi=n=>{const I=Mz(n,n);for(let i=0;i<n;i++)I[i][i]=1;return I};
+const Mm=(A,B)=>A.map(r=>B[0].map((_,j)=>r.reduce((s,a,k)=>s+a*B[k][j],0)));
+const Mt=A=>A[0].map((_,j)=>A.map(r=>r[j]));
+const Ma=(A,B,k)=>A.map((r,i)=>r.map((a,j)=>a+(k===undefined?1:k)*B[i][j]));
+const Ms=(A,k)=>A.map(r=>r.map(a=>a*k));
+const Mv=(A,v)=>A.map(r=>r.reduce((s,a,k)=>s+a*v[k],0));
+function Minv(A){const n=A.length,I=Mi(n),M=A.map((r,i)=>[...r,...I[i]]);for(let c=0;c<n;c++){let p=c;for(let r=c+1;r<n;r++)if(Math.abs(M[r][c])>Math.abs(M[p][c]))p=r;if(Math.abs(M[p][c])<1e-12)return null;[M[c],M[p]]=[M[p],M[c]];const d=M[c][c];M[c]=M[c].map(x=>x/d);for(let r=0;r<n;r++)if(r!==c){const f=M[r][c];M[r]=M[r].map((x,j)=>x-f*M[c][j])}}return M.map(r=>r.slice(n))}
+function Mrank(A){const M=A.map(r=>r.slice()),R=M.length,C=M[0].length,sc=Math.max(1e-300,...M.flat().map(Math.abs));let rk=0;for(let c=0;c<C&&rk<R;c++){let p=rk;for(let r=rk+1;r<R;r++)if(Math.abs(M[r][c])>Math.abs(M[p][c]))p=r;if(Math.abs(M[p][c])<1e-9*sc)continue;[M[rk],M[p]]=[M[p],M[rk]];for(let r=rk+1;r<R;r++){const f=M[r][c]/M[rk][c];M[r]=M[r].map((x,j)=>x-f*M[rk][j])}rk++}return rk}
+function Mdet(A){const M=A.map(r=>r.slice()),n=M.length;let d=1;for(let c=0;c<n;c++){let p=c;for(let r=c+1;r<n;r++)if(Math.abs(M[r][c])>Math.abs(M[p][c]))p=r;if(Math.abs(M[p][c])<1e-14)return 0;if(p!==c){[M[c],M[p]]=[M[p],M[c]];d=-d}d*=M[c][c];for(let r=c+1;r<n;r++){const f=M[r][c]/M[c][c];M[r]=M[r].map((x,j)=>x-f*M[c][j])}}return d}
+// 特性多項式（ファデーエフ・ルベリエ法）：[1, c1, …, cn]
+function charPoly(A){const n=A.length;let M=Mz(n,n);const c=[1];for(let k=1;k<=n;k++){M=Ma(Mm(A,M),Ms(Mi(n),c[k-1]));const AM=Mm(A,M);let tr=0;for(let i=0;i<n;i++)tr+=AM[i][i];c.push(-tr/k)}return c}
+const eig=A=>roots(charPoly(A));
+function polyFromRoots(ps){let p=[[1,0]];ps.forEach(r=>{const q=new Array(p.length+1).fill(0).map(()=>[0,0]);p.forEach((c,i)=>{q[i][0]+=c[0];q[i][1]+=c[1];const m=cmul(c,r);q[i+1][0]-=m[0];q[i+1][1]-=m[1]});p=q});return p.map(c=>c[0])}
+function polyM(A,cf){const n=A.length;let R=Mz(n,n);cf.forEach(c=>{R=Ma(Mm(R,A),Ms(Mi(n),c))});return R}
+function ctrb(A,B){const n=A.length,cols=[];let v=B.map(r=>r[0]);for(let i=0;i<n;i++){cols.push(v);v=Mv(A,v)}return Mt(cols)}
+function obsv(A,C){return Mt(ctrb(Mt(A),Mt(C)))}
+// アッカーマンの式：K = [0 … 0 1] Wc⁻¹ φ(A)
+function acker(A,B,ps){const n=A.length,Wi=Minv(ctrb(A,B));if(!Wi)return null;return Mm([Wi[n-1]],polyM(A,polyFromRoots(ps)))[0]}
+// LQR：リッカチ微分方程式を収束するまで積分（R はスカラー）
+var lqr=function(A,B,Q,R){const n=A.length,At=Mt(A);const f=P=>{const PB=Mm(P,B);return Ma(Ma(Ma(Mm(At,P),Mm(P,A)),Q),Mm(PB,Mt(PB)),-1/R)};
+ const nm=Math.max(1,...A.flat().map(Math.abs))+Math.sqrt(Math.max(...Q.flat().map(Math.abs))/R)*Math.max(...B.flat().map(Math.abs));let h=0.05/nm,P=Mz(n,n),grow=true;
+ for(let it=0;it<400000;it++){const k1=f(P),k2=f(Ma(P,k1,h/2)),k3=f(Ma(P,k2,h/2)),k4=f(Ma(P,k3,h));const dP=Ma(Ma(k1,k2,2),Ma(k3,k4,0.5),2);const Pn=Ma(P,dP,h/6);
+  if(!Pn.flat().every(Number.isFinite)){h/=2;P=Mz(n,n);it=0;grow=false;continue}const ch=Math.max(...dP.flat().map(Math.abs))*h/6,sc=Math.max(1e-12,...Pn.flat().map(Math.abs));P=Pn;if(ch<1e-11*sc&&it>50)break;if(grow&&it%2000===1999)h*=1.5}
+ return{K:Ms(Mt(Mm(P,B)),1/R)[0],P}}
+// 状態空間のシミュレーション：x' = Ax + Bu、u = fu(t, x)
+function ssSim(A,B,x0,fu,T,N,sub){const n=A.length,dt=T/N,h=dt/(sub||4),f=(x,u)=>Mv(A,x).map((v,i)=>v+B[i][0]*u);let x=x0.slice();const out=[];
+ for(let k=0;k<=N;k++){const t=k*dt,u=fu(t,x);out.push({t,x:x.slice(),u});if(!x.every(v=>Number.isFinite(v)&&Math.abs(v)<1e6))break;
+  for(let s=0;s<(sub||4);s++){const uu=fu(t+s*h,x),k1=f(x,uu),k2=f(x.map((v,i)=>v+k1[i]*h/2),uu),k3=f(x.map((v,i)=>v+k2[i]*h/2),uu),k4=f(x.map((v,i)=>v+k3[i]*h),uu);x=x.map((v,i)=>v+h/6*(k1[i]+2*k2[i]+2*k3[i]+k4[i]))}}return out}
+// 決まった乱数（毎回同じ雑音）
+function rng(seed){let s=seed>>>0||1;return()=>{s^=s<<13;s>>>=0;s^=s>>17;s^=s<<5;s>>>=0;return s/4294967296}}
+function gauss(r){return()=>{let u=0,v=0;while(!u)u=r();v=r();return Math.sqrt(-2*Math.log(u))*Math.cos(2*Math.PI*v)}}
+const matHTML=(A,name)=>`<span style="display:inline-flex;align-items:center;gap:6px;margin-right:14px">${name?`<b>${name}</b> =`:''}<table style="width:auto;margin:0;border-left:2px solid var(--fg);border-right:2px solid var(--fg)">${A.map(r=>`<tr>${r.map(x=>`<td style="border:none;padding:1px 8px;text-align:right;font-variant-numeric:tabular-nums">${+(+x).toPrecision(4)}</td>`).join('')}</tr>`).join('')}</table></span>`;
+// 横軸・縦軸とも値の散布図（相平面など）
+function plotXY(id,series,xr,yr,xl,yl,opt){opt=opt||{};const cv=$(id),{c,w,h}=prep(cv),box={l:50,t:12,r:w-12,b:h-38};
+ if(!xr||!yr){let x0=Infinity,x1=-Infinity,y0=Infinity,y1=-Infinity;series.forEach(s=>s.d.forEach(([x,y])=>{if(ok(x)&&ok(y)){x0=Math.min(x0,x);x1=Math.max(x1,x);y0=Math.min(y0,y);y1=Math.max(y1,y)}}));const mx=(x1-x0)*0.08||0.5,my=(y1-y0)*0.08||0.5;xr=xr||[x0-mx,x1+mx];yr=yr||[y0-my,y1+my]}
+ const {X,Y}=frame(c,box,xr,yr,xl,yl);c.save();c.beginPath();c.rect(box.l,box.t,box.r-box.l,box.b-box.t);c.clip();
+ c.strokeStyle=css('--muted');c.lineWidth=1;c.beginPath();c.moveTo(box.l,Y(0));c.lineTo(box.r,Y(0));c.moveTo(X(0),box.t);c.lineTo(X(0),box.b);c.stroke();if(opt.extra)opt.extra(c,X,Y);
+ series.forEach(s=>{line(c,s.d,X,Y,s.col,s.w||2,s.dash);if(s.start&&s.d.length){c.fillStyle=s.col;c.beginPath();c.arc(X(s.d[0][0]),Y(s.d[0][1]),3.5,0,7);c.fill()}});c.restore();
+ hover(cv,box,(mx,my)=>[xr[0]+(mx-box.l)/(box.r-box.l)*(xr[1]-xr[0]),yr[0]+(box.b-my)/(box.b-box.t)*(yr[1]-yr[0])],(cc,p)=>`${xl.split('[')[0]} ${p[0].toFixed(3)}<br>${yl.split('[')[0]} ${p[1].toFixed(3)}`);return{X,Y}}
+// LQR（クラインマンのニュートン法）：安定化する K から始め、リアプノフ方程式を解いて K を更新
+function lyap(Ac,W){const n=Ac.length,N=n*n,M=Mz(N,N);for(let i=0;i<n;i++)for(let j=0;j<n;j++){const r=i*n+j;for(let k=0;k<n;k++){M[r][k*n+j]+=Ac[k][i];M[r][i*n+k]+=Ac[k][j]}}const Mi_=Minv(M);if(!Mi_)return null;const v=Mv(Mi_,W.flat().map(x=>-x));const P=Mz(n,n);for(let i=0;i<n;i++)for(let j=0;j<n;j++)P[i][j]=(v[i*n+j]+v[j*n+i])/2;return P}
+const lqrRK=lqr;
+lqr=function(A,B,Q,R){const n=A.length,ps=eig(A).map(p=>[-Math.max(Math.abs(p[0]),0.5),p[1]]);let K=acker(A,B,ps);if(!K)return lqrRK(A,B,Q,R);let P=null;
+ for(let it=0;it<60;it++){const Ac=Ma(A,Mm(B,[K]),-1),W=Ma(Q,Ms(Mm(Mt([K]),[K]),R)),Pn=lyap(Ac,W);if(!Pn)return lqrRK(A,B,Q,R);const Kn=Ms(Mt(Mm(Pn,B)),1/R)[0],d=Math.max(...Kn.map((k,i)=>Math.abs(k-K[i])))/Math.max(1e-12,...Kn.map(Math.abs));P=Pn;K=Kn;if(d<1e-12)break}
+ return eig(Ma(A,Mm(B,[K]),-1)).every(p=>p[0]<0)?{K,P}:lqrRK(A,B,Q,R)};
+// ---- B8 ----
+const warnK=(id,m)=>$(id).innerHTML=`<div><small>入力</small><b class="warn">${m}</b></div>`;
+const kp=(l,v,s,cls)=>`<div><small>${l}</small><b class="${cls||''}">${v}</b>${s?`<small>${s}</small>`:''}</div>`;
+const stairs=(s,Tend)=>{const r=[];s.forEach((p,i)=>{const t1=i+1<s.length?s[i+1][0]:Tend;r.push([p[0],p[1]],[t1,p[1]])});return r};
+const dotsX=(pts,col,r)=>(c,X,Y)=>{c.fillStyle=col;pts.forEach(p=>{c.beginPath();c.arc(X(p[0]),Y(p[1]),r||3.2,0,7);c.fill()})};
+const pc1=v=>(v*100).toFixed(1)+'%';
+function expm(A){const n=A.length;let nr=0;A.forEach(r=>r.forEach(v=>nr=Math.max(nr,Math.abs(v))));const s=Math.max(0,Math.ceil(Math.log2(nr*n+1e-300))+1),As=Ms(A,1/2**s);let E=Mi(n),Tm=Mi(n);for(let k=1;k<=18;k++){Tm=Ms(Mm(Tm,As),1/k);E=Ma(E,Tm)}for(let i=0;i<s;i++)E=Mm(E,E);return E}
+function c2d(A,B,T){const n=A.length,m=B[0].length,M=Mz(n+m,n+m);A.forEach((r,i)=>r.forEach((v,j)=>M[i][j]=v*T));B.forEach((r,i)=>r.forEach((v,j)=>M[i][n+j]=v*T));const E=expm(M);return{Ad:E.slice(0,n).map(r=>r.slice(0,n)),Bd:E.slice(0,n).map(r=>r.slice(n))}}
+const rhoMax=A=>Math.max(...eig(A).map(p=>Math.hypot(p[0],p[1])));
+const overshoot=s=>Math.max(0,Math.max(...s.map(p=>p[1]))-1);
+const settle=(s,band)=>{let tl=0;s.forEach(p=>{if(Math.abs(p[1]-1)>band)tl=p[0]});return tl};
+// DC モーターの角度制御 θ'' = −5θ' + 50u（目標 1 rad）
+function motorSim(o){const dt=5e-5,N=Math.round(o.Tend/dt),g=o.jit?rng(3):null;let th=0,w=0,u=0,un=0,tNext=0,tApply=Infinity,thPrev=0,wf=0,first=true,k=0,div=false;const out=[],us=[];
+ for(let i=0;i<=N;i++){const t=i*dt;
+  if(o.cont)u=o.Kp*(1-th)-o.Kd*w;
+  else{if(t>=tApply-1e-12){u=un;tApply=Infinity;us.push([t,u])}
+   if(t>=tNext-1e-12){const q=o.cnt?TAU/o.cnt:0,thm=q?Math.floor(th/q+1e-9)*q:th;let wm;
+    if(o.wExact)wm=w;else{const wr=first?0:(thm-thPrev)/o.T;wf=o.Tf>0?wf+o.T/(o.Tf+o.T)*(wr-wf):wr;wm=wf}
+    first=false;thPrev=thm;un=o.Kp*(1-thm)-o.Kd*wm;tApply=t+(o.Lf||0)*o.T;k++;tNext=k*o.T+(g?(g()-0.5)*o.jit*o.T:0);if(tNext<=t)tNext=t+dt;
+    if(t>=tApply-1e-12){u=un;tApply=Infinity;us.push([t,u])}}}
+  if(i%20===0)out.push([t,th]);w+=(-5*w+50*u)*dt;th+=w*dt;if(Math.abs(th)>20){div=true;out.push([t,th]);break}}
+ return{th:out,u:us,div}}
+// 1章
+function aRun(){const T=num('aT')/1000;if(!ok(T)||T<=0)return;const Tend=2,f=t=>Math.sin(TAU*0.8*t)+0.4*Math.sin(TAU*2.1*t+1),cont=[],smp=[];
+ for(let i=0;i<=800;i++){const t=i/800*Tend;cont.push([t,f(t)])}for(let k=0;k*T<=Tend+1e-9&&k<4000;k++)smp.push([k*T,f(k*T)]);
+ plotT('cA',[{d:cont,col:C('--muted'),w:1.5,dash:[5,4],name:'連続'},{d:stairs(smp,Tend),col:C('--acc'),w:2.2}],Tend,'時間 [s]','値',[-1.6,1.6],dotsX(smp,C('--acc2')))}
+// 2章
+function bRun(){const f=num('bF'),fs=num('bS');if(![f,fs].every(ok)||fs<=0||f<0)return warnK('bKpi','正の数を入れてください');
+ const fa=f-Math.round(f/fs)*fs,ny=fs/2,al=f>ny+1e-9,Tend=Math.min(4,Math.max(1,Math.abs(fa)>1e-9?2/Math.abs(fa):1,12/fs)),n=Math.min(6000,Math.max(800,Math.ceil(f*Tend*30))),tr=[],aw=[],smp=[];
+ for(let i=0;i<=n;i++){const t=i/n*Tend;tr.push([t,Math.sin(TAU*f*t)]);aw.push([t,Math.sin(TAU*fa*t)])}
+ for(let k=0;k/fs<=Tend+1e-9&&k<3000;k++){const t=k/fs;smp.push([t,Math.sin(TAU*f*t)])}
+ $('bKpi').innerHTML=kp('ナイキスト周波数 f<sub>s</sub>/2',ny.toFixed(1)+' Hz')+kp('見かけの周波数',Math.abs(fa).toFixed(2)+' Hz',al&&fa<0?'向きが逆（ホイールなら逆回転に見える）':al?'遅い波に化けている':'本当の周波数と同じ')+kp('判定',al?'エイリアシング':'正しく捉えられる',al?`f<sub>s</sub> を ${(2*f).toFixed(0)} Hz より大きく`:'','',al?'warn':'');
+ plotT('cB',[{d:tr,col:C('--muted'),w:1.2,name:'本当'},{d:aw,col:'#d0402c',w:2,dash:[6,4],name:'見える波'}],Tend,'時間 [s]','値',[-1.25,1.25],dotsX(smp,C('--acc'),3.8))}
+// 3章
+function cRun(){const n=Math.round(num('cN')),P=Math.round(num('cP')),T=num('cT')/1000;if(!(n>=1&&n<=16&&P>=1&&T>0))return warnK('cKpi','ビットは 1〜16、パルス数と周期は正の数');
+ const q=5/2**n,sig=t=>2.5+1.8*Math.sin(TAU*0.7*t)+0.4*Math.sin(TAU*2.3*t),Tend=2,a=[],b=[];let e2=0;
+ for(let i=0;i<=2000;i++){const t=i/2000*Tend,v=sig(t),d=Math.min(2**n-1,Math.max(0,Math.floor(v/q))),vq=d*q+q/2;a.push([t,v]);b.push([t,vq]);e2+=(vq-v)**2}
+ const rev=t=>(600*t+400/TAU*(1-Math.cos(TAU*t)))/60,Te=1,tN=[],ms=[];for(let i=0;i<=500;i++){const t=i/500*Te;tN.push([t,600+400*Math.sin(TAU*t)])}
+ let pc=0;for(let k=1;k*T<=Te+1e-9&&k<20000;k++){const t=k*T,c=Math.floor(rev(t)*P);ms.push([t,(c-pc)/P/T*60]);pc=c}
+ const res=60/(P*T),lsb=q*1000;
+ $('cKpi').innerHTML=kp('A/D の 1 段階（LSB）',(lsb<10?lsb.toFixed(2):lsb.toFixed(0))+' mV',`${2**n} 段階`)+kp('量子化誤差の RMS',(Math.sqrt(e2/2001)*1000).toFixed(1)+' mV',`理論 LSB/√12 = ${(lsb/Math.sqrt(12)).toFixed(1)} mV`)+kp('S/N 比の目安',(6.02*n+1.76).toFixed(1)+' dB')+kp('速度の分解能',(res<10?res.toFixed(2):res.toFixed(0))+' rpm',`= 60 ÷ (${P} × ${+(T*1000).toPrecision(4)} ms)`,res>50?'warn':'');
+ plotT('cC1',[{d:a,col:C('--muted'),w:1.5,dash:[5,4],name:'本当'},{d:b,col:C('--acc'),w:2,name:'変換値'}],Tend,'時間 [s]','電圧 [V]',[-0.2,5.2]);
+ plotT('cC2',[{d:tN,col:C('--muted'),w:1.5,dash:[5,4],name:'本当'},{d:stairs(ms,Te),col:C('--acc'),w:2,name:'計算値'}],Te,'時間 [s]','回転数 [rpm]',null)}
+// 4章
+const MA=[[0,1],[0,-5]],MB=[[0],[50]];
+function dRun(){const T=num('dT')/1000;if(!ok(T)||T<=0||T>0.5)return warnK('dKpi','0〜500 ms');const Kp=8,Kd=0.3,Tend=0.8,c=motorSim({cont:true,Kp,Kd,Tend}),d=motorSim({T,Kp,Kd,wExact:true,Tend});
+ const {Ad,Bd}=c2d(MA,MB,T),rho=rhoMax(Ma(Ad,Mm(Bd,[[Kp,Kd]]),-1)),F=fr([50*Kd,50*Kp],[1,5,0],logspace(-0.5,3,500)),m=margins(F),loss=m.wc*T/2*DEGR,st=rho<1;
+ $('dKpi').innerHTML=kp('行き過ぎ：連続／ディジタル',`${pc1(overshoot(c.th))} ／ <span class="${st?'':'warn'}">${st?pc1(overshoot(d.th)):'発散'}</span>`)+kp('ディジタル制御系の極の最大 |z|',rho.toFixed(3),st?'1 より小さいので安定':'1 以上なので不安定',st?'':'warn')+kp('位相余裕：連続',m.pm.toFixed(1)+'°',`交差周波数 ω<sub>c</sub> = ${m.wc.toFixed(1)} rad/s`)+kp('ゼロ次ホールドで減る位相',loss.toFixed(1)+'°',`ω<sub>c</sub>T/2 → 残り約 ${(m.pm-loss).toFixed(1)}°`,m.pm-loss<20?'warn':'');
+ plotT('cD1',[{d:c.th,col:C('--muted'),w:2,dash:[5,4],name:'連続'},{d:d.th,col:C('--acc'),name:'ディジタル'}],Tend,'時間 [s]','角度 [rad]',[-0.1,2],(cc,X,Y)=>line(cc,[[0,1],[Tend,1]],X,Y,C('--muted'),1,[3,3]));
+ plotT('cD2',[{d:stairs(d.u,Tend),col:C('--acc2'),name:'u [V]'}],Tend,'時間 [s]','入力 u [V]',[-12,12])}
+// 5章
+function zRun(){const sg=num('zS'),w=num('zW'),T=num('zT');if(![sg,w,T].every(ok)||T<=0)return warnK('zKpi','数字を入れてください');
+ const m=Math.exp(sg*T),an=w*T,zr=[m*Math.cos(an),m*Math.sin(an)],cv=$('cZ1'),bw=cv.clientWidth-62,bh=250,R=Math.min(4,Math.max(1.3,m*1.15)),xr=[-R*bw/bh,R*bw/bh],circ=[],path=[];
+ for(let i=0;i<=200;i++){const a=i/200*TAU;circ.push([Math.cos(a),Math.sin(a)])}
+ for(let i=0;i<=300;i++){const tt=i/300*T*1.5,mm=Math.exp(sg*tt);path.push([mm*Math.cos(w*tt),mm*Math.sin(w*tt)])}
+ const cross=(c,X,Y,p,col)=>{c.strokeStyle=col;c.lineWidth=2.5;const x=X(p[0]),y=Y(p[1]);c.beginPath();c.moveTo(x-6,y-6);c.lineTo(x+6,y+6);c.moveTo(x+6,y-6);c.lineTo(x-6,y+6);c.stroke()};
+ plotXY('cZ1',[{d:circ,col:C('--muted'),w:1.3,dash:[5,4]},{d:path,col:C('--muted'),w:1.5},{d:path.map(p=>[p[0],-p[1]]),col:C('--muted'),w:1.5}],xr,[-R,R],'実部','虚部',{extra:(c,X,Y)=>{cross(c,X,Y,zr,m<1?C('--acc'):'#d0402c');cross(c,X,Y,[zr[0],-zr[1]],m<1?C('--acc'):'#d0402c')}});
+ const Tend=Math.max(12*T,Math.min(8,sg<0?5/-sg:3)),ct=[],sp=[];for(let i=0;i<=600;i++){const t=i/600*Tend;ct.push([t,Math.exp(sg*t)*Math.cos(w*t)])}for(let k=0;k*T<=Tend+1e-9&&k<600;k++){const t=k*T;sp.push([t,Math.exp(sg*t)*Math.cos(w*t)])}
+ const al=an>Math.PI;
+ $('zKpi').innerHTML=kp('z = e<sup>sT</sup> の大きさ |z|',m.toFixed(3),m<1?'単位円の内側 → 安定':m>1?'単位円の外 → 不安定':'単位円の上 → 安定限界',m<1?'':'warn')+kp('z の角度 ωT',(an*DEGR).toFixed(1)+'°',al?'180° を超える → 遅い振動に化ける':'1 周期あたりの回転')+kp('1 振動あたりのサンプル数',w>0?(TAU/an).toFixed(1):'—',w>0&&TAU/an<6?'少ない（目安は 10 以上）':'',w>0&&TAU/an<2?'warn':'');
+ let lo=Math.min(...ct.map(p=>p[1])),hi=Math.max(...ct.map(p=>p[1]));if(hi-lo>40){lo=Math.max(lo,-20);hi=Math.min(hi,20)}const mg=(hi-lo)*0.08||0.5;
+ plotT('cZ2',[{d:ct,col:C('--muted'),w:1.5,dash:[5,4],name:'連続'},{d:sp,col:C('--acc'),w:1.2,name:'サンプル'}],Tend,'時間 [s]','値',[lo-mg,hi+mg],dotsX(sp,C('--acc')))}
+// 6章
+function mRun(){const T=num('mT');if(!ok(T)||T<=0||T>1)return warnK('mKpi','0〜1 s');const z=0.2,wn=TAU,A=[[0,1],[-wn*wn,-2*z*wn]],B=[[0],[wn*wn]],I=Mi(2),Tend=5;
+ const bi=Minv(Ma(I,Ms(A,T),-1)),ti=Minv(Ma(I,Ms(A,T/2),-1)),zh=c2d(A,B,T),fine=c2d(A,B,0.002);
+ const M=[['前進差分',Ma(I,Ms(A,T)),Ms(B,T),'--acc2',null],['後退差分',bi,Ms(Mm(bi,B),T),'--acc4',null],['タスティン',Mm(ti,Ma(I,Ms(A,T/2))),Ms(Mm(ti,B),T),'--acc',null],['ゼロ次ホールド',zh.Ad,zh.Bd,'--acc3',[6,4]]];
+ const sim=(Ad,Bd,h)=>{let x=[0,0];const d=[[0,0]];for(let k=1;k*h<=Tend+1e-9;k++){x=Ma([Mv(Ad,x)],[Bd.map(r=>r[0])])[0];d.push([k*h,Math.max(-1e3,Math.min(1e3,x[0]))])}return d};
+ const ct=sim(fine.Ad,fine.Bd,0.002),res=M.map(q=>({nm:q[0],d:sim(q[1],q[2],T),rho:rhoMax(q[1]),col:q[3],dash:q[4]}));
+ $('mKpi').innerHTML=kp('連続の行き過ぎ',pc1(overshoot(ct)))+res.map(r=>kp(r.nm,r.rho>=1?'不安定':pc1(overshoot(r.d)),`行き過ぎ ／ 極の |z| = ${r.rho.toFixed(3)}`,r.rho>=1?'warn':'')).join('');
+ plotT('cM',[{d:ct,col:C('--muted'),w:4,name:'連続'}].concat(res.map(r=>({d:r.d,col:C(r.col),w:2,dash:r.dash,name:r.nm}))),Tend,'時間 [s]','出力',[-0.3,2.3])}
+// 7章
+function pRun(){const form=$('pF').value,T=num('pT')/1000,Kp=num('pP'),Ki=num('pI'),Kd=num('pD'),N=num('pN'),sd=num('pW');if(![T,Kp,Ki,Kd,N,sd].every(ok)||T<=0||T>0.5||N<0||sd<0)return warnK('pKpi','入力の範囲を確かめてください');
+ const Tend=3,dt=1e-4,umax=0.6,g=gauss(rng(7)),Tf=N>0&&Kp>0?Kd/Kp/N:0,sat=v=>Math.min(umax,Math.max(0,v)),ys=[],us=[],ps=[],is=[],ds=[];let y=0,u=0,I=0,D=0,e1=0,y1=0,tN=0;
+ for(let i=0;i*dt<=Tend+1e-9;i++){const t=i*dt;
+  if(t>=tN-1e-12){tN+=T;const ym=y+sd*g(),e=1-ym,P=Kp*e,Dn=Tf>0?(Tf*D-Kd*(ym-y1))/(Tf+T):-Kd*(ym-y1)/T;
+   if(form==='vel'){u=sat(u+Kp*(e-e1)+Ki*T*e+(Dn-D));I=u-P-Dn}
+   else{const In=I+Ki*T*e,raw=P+In+Dn,s=sat(raw);if(!(form==='clamp'&&raw!==s&&Math.sign(e)===Math.sign(raw-s)))I=In;u=sat(P+I+Dn)}
+   D=Dn;e1=e;y1=ym;us.push([t,u]);ps.push([t,P]);is.push([t,I]);ds.push([t,Dn])}
+  if(i%10===0)ys.push([t,y]);y+=(2*u-y)/0.5*dt}
+ const last=us.filter(p=>p[0]>=Tend-1).map(p=>p[1]),mu=last.reduce((a,b)=>a+b,0)/last.length,sdu=Math.sqrt(last.reduce((a,b)=>a+(b-mu)**2,0)/last.length),Imax=Math.max(...is.map(p=>p[1]));
+ $('pKpi').innerHTML=kp('行き過ぎ',pc1(overshoot(ys)),'',overshoot(ys)>0.15?'warn':'')+kp('整定時間（±2%）',settle(ys,0.02)>=Tend-0.05?'3 s 以上':settle(ys,0.02).toFixed(2)+' s')+kp('I 成分の最大',Imax.toFixed(2),'0.6 を大きく超えるとため込み',Imax>0.8?'warn':'')+kp('操作量のばらつき（最後の 1 s）',sdu.toFixed(3),'雑音を微分が拡大した分',sdu>0.07?'warn':'');
+ plotT('cP1',[{d:ys,col:C('--acc'),name:'回転数'}],Tend,'時間 [s]','回転数',[-0.05,1.6],(c,X,Y)=>line(c,[[0,1],[Tend,1]],X,Y,C('--muted'),1,[3,3]));
+ const cl=v=>Math.max(-1,Math.min(3,v));
+ plotT('cP2',[{d:ps.map(p=>[p[0],cl(p[1])]),col:C('--acc3'),w:1.5,name:'P'},{d:is.map(p=>[p[0],cl(p[1])]),col:C('--acc2'),w:1.5,name:'I'},{d:ds.map(p=>[p[0],cl(p[1])]),col:C('--acc4'),w:1.5,name:'D'},{d:stairs(us,Tend),col:C('--acc'),w:2.5}],Tend,'時間 [s]','値',null,(c,X,Y)=>line(c,[[0,umax],[Tend,umax]],X,Y,'#d0402c',1,[4,4]))}
+// 8章
+function fRun(){const kind=$('fK').value,N=Math.round(num('fN')),al=num('fA');if(!(N>=1&&N<=500&&al>0&&al<=1))return warnK('fKpi','N は 1〜500、α は 0〜1');
+ const fs=1000,n=1000,g=gauss(rng(11)),x=[],tr=[],y=[];for(let k=0;k<n;k++){const t=k/fs,s=Math.sin(TAU*2*t);tr.push(s);x.push(s+0.3*Math.sin(TAU*50*t)+0.15*g())}
+ let acc=0,yi=x[0];for(let k=0;k<n;k++){if(kind==='ma'){acc+=x[k];if(k>=N)acc-=x[k-N];y.push(acc/Math.min(k+1,N))}else{yi+=al*(x[k]-yi);y.push(yi)}}
+ let e2=0,r2=0,c=0;for(let k=200;k<n;k++){e2+=(y[k]-tr[k])**2;r2+=(x[k]-tr[k])**2;c++}
+ const H=f=>{const w=TAU*f/fs;if(kind==='ma'){const v=Math.abs(Math.sin(w*N/2)/(N*Math.sin(w/2)));return ok(v)?v:1}const b=1-al;return al/Math.hypot(1-b*Math.cos(w),b*Math.sin(w))};
+ const delay=kind==='ma'?(N-1)/2:(1-al)/al,Hd=[];for(let i=0;i<=1000;i++){const f=i/1000*500;Hd.push([f,H(f)])}
+ $('fKpi').innerHTML=kp('遅れ（低い周波数）',delay.toFixed(1)+' ms')+kp('50 Hz のゲイン',H(50).toFixed(3),'0 に近いほど電源ノイズが消える')+kp('2 Hz のゲイン',H(2).toFixed(3),'1 に近いほど本当の信号が残る')+kp('本当の信号との誤差（RMS）',Math.sqrt(e2/c).toFixed(3),`フィルタなし ${Math.sqrt(r2/c).toFixed(3)}`);
+ plotT('cF1',[{d:x.map((v,k)=>[k/fs,v]),col:C('--muted'),w:1,name:'入力'},{d:tr.map((v,k)=>[k/fs,v]),col:C('--fg'),w:1.5,dash:[5,4],name:'本当'},{d:y.map((v,k)=>[k/fs,v]),col:C('--acc'),w:2.2,name:'出力'}],1,'時間 [s]','値',[-1.8,1.8]);
+ plotXY('cF2',[{d:Hd,col:C('--acc'),w:2}],[0,500],[0,1.08],'周波数 [Hz]','ゲイン',{extra:(cc,X,Y)=>{[2,50].forEach(f=>line(cc,[[f,0],[f,1.08]],X,Y,'#d0402c',1,[4,4]))}})}
+// 9章
+function qRun(){const v=num('qV'),m=Math.round(num('qM'));if(!ok(v)||!(m>=0&&m<=15))return warnK('qKpi','m は 0〜15');
+ const sc=2**m,raw=Math.round(v*sc),i=Math.max(-32768,Math.min(32767,raw)),ov=i!==raw,back=i/sc,hex=((i+65536)%65536).toString(16).toUpperCase().padStart(4,'0');
+ $('qKpi').innerHTML=kp('整数として保存する値',String(i),'16 進数 0x'+hex)+kp('表される値',String(+back.toPrecision(8)),ov?'範囲外 → 端の値で止まった（あふれ）':'',ov?'warn':'')+kp('誤差',ov?'あふれ':(back-v).toExponential(2),'刻み 1/2<sup>m</sup> = '+(+(1/sc).toPrecision(4)),ov?'warn':'')+kp('表せる範囲','±'+(+(32768/sc).toPrecision(5)),'m を 1 増やすと刻みは半分、範囲も半分')}
+// 10章
+function tRun(){const T=num('tT')/1000,Lf=num('tL'),cnt=Math.round(num('tC')),J=num('tJ'),Kp=num('tP'),Kd=num('tD'),Tf=num('tF')/1000;
+ if(![T,Lf,cnt,J,Kp,Kd,Tf].every(ok)||T<=0||T>0.5||Lf<0||Lf>1||J<0||J>0.5||cnt<0||Tf<0)return warnK('tKpi','入力の範囲を確かめてください');
+ const Tend=1,c=motorSim({cont:true,Kp,Kd,Tend}),d=motorSim({T,Kp,Kd,Lf,cnt,jit:J,Tf,Tend});
+ const ws=logspace(-0.5,3,500),Fc=fr([50*Kd,50*Kp],[1,5,0],ws),Fd=fr([50*(Kp*Tf+Kd),50*Kp],Tf>0?[Tf,5*Tf+1,5,0]:[1,5,0],ws,T/2+Lf*T),mc=margins(Fc),md=margins(Fd);
+ const tail=d.th.filter(p=>p[0]>=Tend-0.2),amp=tail.length?Math.max(...tail.map(p=>p[1]))-Math.min(...tail.map(p=>p[1])):99,eF=tail.length?tail.reduce((a,p)=>a+p[1],0)/tail.length-1:0,bad=d.div||(md.pm!==null&&md.pm<0);
+ const q=cnt?TAU/cnt:0;
+ $('tKpi').innerHTML=kp('行き過ぎ：連続／ディジタル',`${pc1(overshoot(c.th))} ／ <span class="${bad?'warn':''}">${d.div?'発散':pc1(overshoot(d.th))}</span>`)+kp('整定時間（±2%）：連続／ディジタル',`${settle(c.th,0.02).toFixed(2)} s ／ ${d.div||settle(d.th,0.02)>=Tend-0.01?'1 s 以上':settle(d.th,0.02).toFixed(2)+' s'}`)+kp('位相余裕：連続／ディジタル',`${mc.pm!==null?mc.pm.toFixed(1):'—'}° ／ ${md.pm!==null?md.pm.toFixed(1):'—'}°`,`遅れの合計 T/2 ＋ 計算 = ${((T/2+Lf*T)*1000).toFixed(1)} ms`,md.pm!==null&&md.pm<30?'warn':'')+kp('最後の 0.2 s のゆれ幅',d.div?'—':(amp*1000).toFixed(1)+' mrad',q?`エンコーダの 1 パルス = ${(q*1000).toFixed(2)} mrad`:'量子化なし',!d.div&&q&&amp>2.5*q?'warn':'');
+ plotT('cT1',[{d:c.th,col:C('--muted'),w:2,dash:[5,4],name:'連続'},{d:d.th,col:C('--acc'),name:'ディジタル'}],Tend,'時間 [s]','角度 [rad]',[-0.1,2],(cc,X,Y)=>line(cc,[[0,1],[Tend,1]],X,Y,C('--muted'),1,[3,3]));
+ let ul=Math.max(1,...d.u.map(p=>Math.abs(p[1])));ul=Math.min(ul*1.1,60);
+ plotT('cT2',[{d:stairs(d.u,Tend),col:C('--acc2'),name:'u [V]'}],Tend,'時間 [s]','入力 u [V]',[-ul,ul]);
+ const mk=(m,col)=>(cc,X,Y)=>{if(m.wc){line(cc,[[m.wc,-1e3],[m.wc,1e3]],X,Y,col,1,[3,3])}};
+ plotF('cT3',[{d:Fc.map(p=>[p.w,p.db]),col:C('--muted'),w:2,dash:[5,4],name:'連続'},{d:Fd.map(p=>[p.w,p.db]),col:C('--acc'),name:'ディジタル'}],[-0.5,3],[-60,40],'ゲイン [dB]',{unit:' dB',extra:(cc,X,Y)=>{line(cc,[[1e-9,0],[1e9,0]],X,Y,C('--muted'),1.2,[4,4]);mk(md,C('--acc'))(cc,X,Y)}});
+ plotF('cT4',[{d:Fc.map(p=>[p.w,p.ph]),col:C('--muted'),w:2,dash:[5,4],name:'連続'},{d:Fd.map(p=>[p.w,Math.max(-400,p.ph)]),col:C('--acc'),name:'ディジタル'}],[-0.5,3],[-360,0],'位相 [°]',{unit:'°',yt:[-360,-270,-180,-90,0],extra:(cc,X,Y)=>{line(cc,[[1e-9,-180],[1e9,-180]],X,Y,'#d0402c',1.2,[4,4]);mk(md,C('--acc'))(cc,X,Y)}})}
+
+let tmr=null;const later=f=>{clearTimeout(tmr);tmr=setTimeout(f,150)};
+function all(){aRun();bRun();cRun();dRun();zRun();mRun();pRun();fRun();qRun();tRun();}
+document.querySelectorAll('input,select').forEach(e=>e.addEventListener('input',()=>later(all)));
+addEventListener('resize',()=>later(all));dark.addEventListener('change',all);
+all();
+</script>
+</body>
+</html>

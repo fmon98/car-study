@@ -1,0 +1,317 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ディジタル制御3Dビューア</title>
+<style>
+:root{--bg:#fbfaf7;--fg:#1f2328;--muted:#5b6470;--line:#d9d5cc;--acc:#1f5fa8;--acc2:#b8561d;--box:#f1eee7;--eq:#eef3fa;--cv:#e9edf2}
+@media (prefers-color-scheme:dark){:root{--bg:#17191c;--fg:#e6e6e3;--muted:#a3a9b1;--line:#3a3d42;--acc:#79aef0;--acc2:#f0a06b;--box:#212328;--eq:#1d2633;--cv:#101418}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:15px/1.7 "Yu Gothic UI","Meiryo",sans-serif}
+.wrap{max-width:1100px;margin:0 auto;padding:16px 16px 60px}
+h1{font-size:1.6em;margin:.2em 0}
+a{color:var(--acc)}
+.tabs{display:flex;flex-wrap:wrap;gap:6px;margin:12px 0}
+.tabs button,.ctl button{font:inherit;padding:6px 14px;border:1px solid var(--line);border-radius:6px;background:var(--box);color:var(--fg);cursor:pointer}
+.tabs button.on,.ctl button.on{background:var(--acc);color:#fff;border-color:var(--acc)}
+#cv{width:100%;height:62vh;min-height:360px;display:block;border-radius:10px;background:var(--cv);touch-action:none;cursor:grab}
+.bar{display:flex;flex-wrap:wrap;gap:14px;align-items:center;margin:10px 0;font-size:.92em;color:var(--muted)}
+.ctl{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;margin:8px 0}
+.ctl input[type=range]{width:200px}
+.row{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;width:100%}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+@media (max-width:800px){.grid{grid-template-columns:1fr}}
+.panel{background:var(--box);border:1px solid var(--line);border-radius:8px;padding:10px 16px}
+.panel h3{margin:.3em 0;color:var(--acc);font-size:1.05em}
+.eq{background:var(--eq);border-left:4px solid var(--acc);padding:6px 12px;margin:8px 0;font-family:"Cambria Math","Cambria","Times New Roman",serif;font-size:1.06em;overflow-x:auto;white-space:nowrap}
+table{border-collapse:collapse;width:100%;font-size:.92em}
+th,td{border:1px solid var(--line);padding:4px 8px;text-align:left}
+.warn{color:#d0402c;font-weight:bold}
+.lg span{display:inline-block;width:12px;height:12px;border-radius:2px;margin:0 4px 0 10px;vertical-align:-1px}
+</style>
+</head>
+<body>
+<div class="wrap">
+<div style="font-size:.9em;margin:0 0 4px"><a href="../index.html" style="color:var(--acc);text-decoration:none">← トップ（目次）へ戻る</a></div>
+<h1>制御工学 B8：ディジタル制御と実装 3Dビューア</h1>
+<div class="bar">ドラッグで回転／ホイールで拡大縮小（外部ライブラリなし・オフラインで動作）　<a href="note.html">← 学習ノートへ</a>　<a href="../control-modern/3d.html">← B7 現代制御 3Dビューアへ</a></div>
+<div class="tabs" id="tabs"></div>
+<canvas id="cv"></canvas>
+<div class="bar">
+<button id="play" style="font:inherit;padding:4px 12px">一時停止</button>
+<label>動きの速さ <input id="spd" type="range" min="0.1" max="2" step="0.1" value="1"></label>
+<span class="lg">色：<span style="background:rgb(150,156,166)"></span>本当・連続<span style="background:rgb(66,128,214)"></span>ディジタル（サンプルした値）<span style="background:rgb(232,128,48)"></span>入力<span style="background:rgb(255,200,60)"></span>目標<span style="background:rgb(220,60,50)"></span>注意</span>
+</div>
+<div class="ctl" id="ctl"></div>
+<div class="grid">
+<div class="panel" id="desc"></div>
+<div class="panel" id="info"></div>
+</div>
+<div class="panel" id="parts" style="margin-top:16px"></div>
+</div>
+<script>
+// ---------- 数学 ----------
+const PI=Math.PI,cos=Math.cos,sin=Math.sin;
+const I3=[[1,0,0],[0,1,0],[0,0,1]];
+function mm(A,B){const C=[[0,0,0],[0,0,0],[0,0,0]];for(let i=0;i<3;i++)for(let j=0;j<3;j++)for(let k=0;k<3;k++)C[i][j]+=A[i][k]*B[k][j];return C}
+function mv(A,v){return[A[0][0]*v[0]+A[0][1]*v[1]+A[0][2]*v[2],A[1][0]*v[0]+A[1][1]*v[1]+A[1][2]*v[2],A[2][0]*v[0]+A[2][1]*v[1]+A[2][2]*v[2]]}
+function Rx(a){const c=cos(a),s=sin(a);return[[1,0,0],[0,c,-s],[0,s,c]]}
+function Ry(a){const c=cos(a),s=sin(a);return[[c,0,s],[0,1,0],[-s,0,c]]}
+const Q1=[[0,1,0],[0,0,1],[1,0,0]];
+const O=[0,0,0],G=9.81,DEG=PI/180,KM=3.6,S=10;   // 1 m = 10 単位
+const add=(a,b)=>[a[0]+b[0],a[1]+b[1],a[2]+b[2]],sub=(a,b)=>[a[0]-b[0],a[1]-b[1],a[2]-b[2]],scl=(a,k)=>[a[0]*k,a[1]*k,a[2]*k],nrm=a=>Math.hypot(a[0],a[1],a[2]);
+// ---------- 色 ----------
+const ORANGE=[232,128,48],BLUE=[66,128,214],STEEL=[160,168,182],DARK=[85,88,96],GOLD=[250,212,70],GREEN=[70,190,110],TIRE=[50,50,56],PURPLE=[150,110,200],REDC=[220,60,50],CYAN=[60,190,200];
+const ASPH=[92,96,104],GRASS=[112,140,98],LINEW=[236,236,236],WHITE=[236,237,241],GRAYC=[150,156,166];
+const lerpC=(a,b,t)=>{t=Math.max(0,Math.min(1,t));return a.map((x,i)=>x+(b[i]-x)*t)};
+// ---------- 形状生成 ----------
+function lathe(prof,n,c,stripes){const F=[];for(let i=0;i<n;i++){const a0=2*PI*i/n,a1=2*PI*(i+1)/n,d=(stripes&&Math.floor(i*stripes/n)%2)?0.72:1;
+ for(let j=0;j<prof.length-1;j++){const[r0,z0]=prof[j],[r1,z1]=prof[j+1];
+  F.push({v:[[r0*cos(a0),r0*sin(a0),z0],[r0*cos(a1),r0*sin(a1),z0],[r1*cos(a1),r1*sin(a1),z1],[r1*cos(a0),r1*sin(a0),z1]],c,d})}}return F}
+const cyl=(r,z0,z1,n,c,st)=>lathe([[0,z0],[r,z0],[r,z1],[0,z1]],n,c,st);
+function tr(F,t){return F.map(f=>({...f,v:f.v.map(p=>[p[0]+t[0],p[1]+t[1],p[2]+t[2]])}))}
+function xf(F,R,T){return F.map(f=>({...f,v:f.v.map(p=>{const q=mv(R,p);return[q[0]+T[0],q[1]+T[1],q[2]+T[2]]})}))}
+const sc=(F,k)=>F.map(f=>({...f,v:f.v.map(p=>[p[0]*k,p[1]*k,p[2]*k])}));
+function box(x0,x1,y0,y1,z0,z1,c){const p=(i,j,k)=>[[x0,x1][i],[y0,y1][j],[z0,z1][k]];
+ return[[p(0,0,0),p(1,0,0),p(1,1,0),p(0,1,0)],[p(0,0,1),p(1,0,1),p(1,1,1),p(0,1,1)],[p(0,0,0),p(1,0,0),p(1,0,1),p(0,0,1)],[p(0,1,0),p(1,1,0),p(1,1,1),p(0,1,1)],[p(0,0,0),p(0,1,0),p(0,1,1),p(0,0,1)],[p(1,0,0),p(1,1,0),p(1,1,1),p(1,0,1)]].map(v=>({v,c}))}
+function orientY(u){const ax=[u[2],0,-u[0]],s=Math.hypot(...ax),c=u[1];if(s<1e-6)return c<0?Rx(PI):I3;
+ const k=ax.map(x=>x/s),a=Math.atan2(s,c),C=cos(a),S_=sin(a),V=1-C;
+ return[[C+k[0]*k[0]*V,k[0]*k[1]*V-k[2]*S_,k[0]*k[2]*V+k[1]*S_],[k[1]*k[0]*V+k[2]*S_,C+k[1]*k[1]*V,k[1]*k[2]*V-k[0]*S_],[k[2]*k[0]*V-k[1]*S_,k[2]*k[1]*V+k[0]*S_,C+k[2]*k[2]*V]]}
+function rod(P,Q,r,c,n){const d=sub(Q,P),len=nrm(d);if(len<0.05)return[];return xf(xf(cyl(r,0,len,n||8,c),Q1,O),orientY(scl(d,1/len)),P)}
+function arrow(P,d,w){const len=nrm(d);if(len<0.5)return[];const hd=Math.min(len*0.45,w*3.2),M=orientY(scl(d,1/len));
+ return xf(xf(cyl(w/2,0,len-hd,8),Q1,O).concat(xf(lathe([[0,len-hd],[w*1.6,len-hd],[0,len]],10),Q1,O)),M,P)}
+function polyRods(pts,r,c,n){let F=[];for(let i=0;i<pts.length-1;i++)F=F.concat(rod(pts[i],pts[i+1],r,c,n||6));return F}
+// 路面の四角形（メートルで指定）・扇形・扇形の帯
+const quad=(x0,x1,z0,z1,c,y)=>{y=y||0;return{v:[[x0*S,y,z0*S],[x1*S,y,z0*S],[x1*S,y,z1*S],[x0*S,y,z1*S]],c}};
+function fanM(x,z,a,h,r,y){const n=Math.max(3,Math.ceil(h/4)),F=[];for(let i=0;i<n;i++){const a0=(a-h+2*h*i/n)*DEG,a1=(a-h+2*h*(i+1)/n)*DEG;
+ F.push({v:[[x*S,y,z*S],[(x+r*cos(a0))*S,y,(z+r*sin(a0))*S],[(x+r*cos(a1))*S,y,(z+r*sin(a1))*S]]})}return F}
+function ringM(x,z,a,h,r0,r1,y){const n=Math.max(3,Math.ceil(h/4)),F=[],P=(r,b)=>[(x+r*cos(b))*S,y,(z+r*sin(b))*S];
+ for(let i=0;i<n;i++){const a0=(a-h+2*h*i/n)*DEG,a1=(a-h+2*h*(i+1)/n)*DEG;F.push({v:[P(r0,a0),P(r0,a1),P(r1,a1),P(r1,a0)]})}return F}
+const smooth=(t,a,b)=>{const u=Math.max(0,Math.min(1,(t-a)/(b-a)));return u*u*(3-2*u)};
+
+// ---------- 描画エンジン（ペインタ法：トランスミッション3D構造と共通） ----------
+const cv=document.getElementById('cv'),ctx=cv.getContext('2d');
+const cam={yaw:0.5,pitch:0.4,dist:100};let RC=I3,W=0,H=0,FL=1,cur=null;
+const LT=(()=>{const v=[-0.4,0.6,0.7],n=Math.hypot(...v);return v.map(x=>x/n)})();
+function project(p){const q=mv(RC,[p[0]-cur.target[0],p[1]-cur.target[1],p[2]-cur.target[2]]);const d=cam.dist-q[2];return d<5?null:[W/2+FL*q[0]/d,H/2-FL*q[1]/d]}
+function render(){
+ const dpr=window.devicePixelRatio||1,cw=cv.clientWidth,ch=cv.clientHeight;
+ if(cv.width!==Math.round(cw*dpr)||cv.height!==Math.round(ch*dpr)){cv.width=Math.round(cw*dpr);cv.height=Math.round(ch*dpr)}
+ ctx.setTransform(dpr,0,0,dpr,0,0);W=cw;H=ch;FL=Math.min(W,H)*1.25;ctx.clearRect(0,0,W,H);
+ RC=mm(Rx(cam.pitch),Ry(cam.yaw));const tg=cur.target,list=[];
+ for(const pt of cur.parts){if(pt.hide)continue;
+  let R=I3,T=O,faces=pt.mesh;if(pt.dyn)faces=pt.dyn();else if(pt.M){const M=pt.M();R=M.R;T=M.T}
+  const RR=mm(RC,R),TT=mv(RC,[T[0]-tg[0],T[1]-tg[1],T[2]-tg[2]]),al=pt.alpha||1;
+  for(const f of faces){const n=f.v.length,q=new Array(n);let z=0,bad=false;
+   for(let i=0;i<n;i++){const p=f.v[i],a=mv(RR,p);a[0]+=TT[0];a[1]+=TT[1];a[2]=cam.dist-(a[2]+TT[2]);if(a[2]<5){bad=true;break}q[i]=a;z+=a[2]}
+   if(bad)continue;
+   let nx=0,ny=0,nz=0;for(let i=0;i<n;i++){const a=q[i],b=q[(i+1)%n];nx+=(a[1]-b[1])*(-a[2]-b[2]);ny+=(-a[2]+b[2])*(a[0]+b[0]);nz+=(a[0]-b[0])*(a[1]+b[1])}
+   const ln=Math.hypot(nx,ny,nz);if(ln<1e-9)continue;
+   const k=(0.3+0.7*Math.abs((nx*LT[0]+ny*LT[1]+nz*LT[2])/ln))*(f.d||1),c=f.c||pt.col;
+   list.push({p:q.map(a=>[W/2+FL*a[0]/a[2],H/2-FL*a[1]/a[2]]),z:z/n,s:`rgb(${c[0]*k|0},${c[1]*k|0},${c[2]*k|0})`,al,L:pt.bg||0})}}
+ list.sort((a,b)=>a.L!==b.L?b.L-a.L:b.z-a.z);ctx.lineJoin='round';ctx.lineWidth=0.6;
+ for(const f of list){ctx.beginPath();ctx.moveTo(f.p[0][0],f.p[0][1]);for(let i=1;i<f.p.length;i++)ctx.lineTo(f.p[i][0],f.p[i][1]);ctx.closePath();
+  ctx.globalAlpha=f.al;ctx.fillStyle=f.s;ctx.fill();if(f.al===1){ctx.strokeStyle=f.s;ctx.stroke()}}
+ ctx.globalAlpha=1;ctx.font='13px "Yu Gothic UI",sans-serif';
+ for(const lb of (cur.labels?cur.labels():[])){const s=project(lb.p);if(!s)continue;const w=ctx.measureText(lb.t).width+10;
+  ctx.fillStyle=lb.warn?'rgba(200,50,40,.85)':'rgba(20,24,30,.72)';ctx.fillRect(s[0]-w/2,s[1]-11,w,20);ctx.fillStyle='#fff';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(lb.t,s[0],s[1])}
+ if(cur.hud)cur.hud(ctx,W,H);
+}
+let drag=null;cv.addEventListener('pointerdown',e=>{drag=[e.clientX,e.clientY];cv.setPointerCapture(e.pointerId);cv.style.cursor='grabbing'});
+cv.addEventListener('pointermove',e=>{if(!drag)return;cam.yaw+=(e.clientX-drag[0])*0.008;cam.pitch=Math.max(-1.5,Math.min(1.5,cam.pitch+(e.clientY-drag[1])*0.008));drag=[e.clientX,e.clientY]});
+cv.addEventListener('pointerup',()=>{drag=null;cv.style.cursor='grab'});
+cv.addEventListener('wheel',e=>{e.preventDefault();cam.dist=Math.max(30,Math.min(9000,cam.dist*(e.deltaY>0?1.1:1/1.1)))},{passive:false});
+const f1=x=>x.toFixed(1),f2=x=>x.toFixed(2),f3=x=>x.toFixed(3),f0=x=>x.toFixed(0),$=id=>document.getElementById(id);
+function hudBox(c,x,y,w,h){c.fillStyle='rgba(20,24,30,.8)';c.fillRect(x,y,w,h);c.font='12px "Yu Gothic UI",sans-serif';c.textBaseline='middle'}
+function hudBar(c,x,y,w,label,val,min,max,col,txt){c.fillStyle='rgba(255,255,255,.8)';c.textAlign='left';c.fillText(label,x,y);
+ const bx=x+96,bw=w-170,z=bx+bw*(Math.max(0,-min))/(max-min);c.fillStyle='rgba(255,255,255,.15)';c.fillRect(bx,y-6,bw,12);c.fillStyle=col;const vx=bx+bw*(Math.max(min,Math.min(max,val))-min)/(max-min);c.fillRect(Math.min(z,vx),y-6,Math.abs(vx-z),12);
+ c.fillStyle='#fff';c.textAlign='right';c.fillText(txt,x+w-6,y)}
+// 折れ線（hist の各点から値を取り出して描く）
+function hudLine(c,data,X,Y,f,col,dash){c.strokeStyle=col;c.lineWidth=1.8;c.setLineDash(dash?[4,3]:[]);c.beginPath();let on=false;
+ data.forEach(d=>{const v=f(d);if(v==null||isNaN(v)){on=false;return}const xx=X(d.t),yy=Y(v);if(xx==null){on=false;return}on?c.lineTo(xx,yy):c.moveTo(xx,yy);on=true});c.stroke();c.setLineDash([])}
+const btns=(key,list,curv)=>list.map(([v,n])=>`<button data-${key}="${v}" class="${String(v)===String(curv)?'on':''}">${n}</button>`).join('');
+
+
+// ---------- 共通 ----------
+function Rz(a){const c=cos(a),s=sin(a);return[[c,-s,0],[s,c,0],[0,0,1]]}
+const ticks=(lo,hi,n)=>{const st=Math.pow(10,Math.floor(Math.log10((hi-lo)/n)));const s=[1,2,2.5,5,10].map(m=>m*st).find(s=>(hi-lo)/s<=n)||st*10;const a=[];for(let x=Math.ceil(lo/s)*s;x<=hi+1e-9;x+=s)a.push(+x.toFixed(6));return a;};
+function hudGraph(c,x,y,w,h,title,data,t0,t1,lo,hi,series,refs){hudBox(c,x,y,w,h);c.fillStyle='rgba(255,255,255,.85)';c.textAlign='left';c.fillText(title,x+8,y+11);
+ const X=t=>x+34+(t-t0)/(t1-t0)*(w-44),Y=v=>y+h-14-(v-lo)/(hi-lo)*(h-32);c.strokeStyle='rgba(255,255,255,.2)';c.lineWidth=1;
+ ticks(lo,hi,3).forEach(v=>{c.beginPath();c.moveTo(x+34,Y(v));c.lineTo(x+w-10,Y(v));c.stroke();c.fillStyle='rgba(255,255,255,.6)';c.textAlign='right';c.fillText(v,x+31,Y(v))});
+ (refs||[]).forEach(([v,col])=>{c.strokeStyle=col;c.setLineDash([4,3]);c.beginPath();c.moveTo(x+34,Y(v));c.lineTo(x+w-10,Y(v));c.stroke();c.setLineDash([])});
+ series.forEach(([f,col,dash])=>hudLine(c,data,t=>t>=t0&&t<=t1?X(t):null,v=>Y(Math.max(lo,Math.min(hi,v))),f,col,dash))}
+const col=(F,c)=>F.map(q=>({...q,c})),TAU=2*PI,YEL=[255,200,60];
+const rgb=c=>`rgb(${c.map(v=>v|0).join(',')})`;
+const pm=(a,b)=>{const r=new Array(a.length+b.length-1).fill(0);a.forEach((x,i)=>b.forEach((y,j)=>r[i+j]+=x*y));return r};
+const cmul=(a,b)=>[a[0]*b[0]-a[1]*b[1],a[0]*b[1]+a[1]*b[0]],cdiv=(a,b)=>{const d=b[0]*b[0]+b[1]*b[1];return[(a[0]*b[0]+a[1]*b[1])/d,(a[1]*b[0]-a[0]*b[1])/d]};
+function roots(c){let a=c.slice();while(a.length&&Math.abs(a[0])<1e-14)a.shift();const n=a.length-1;if(n<1)return[];a=a.map(x=>x/a[0]);let z=[];for(let i=0;i<n;i++){const ang=TAU*i/n+0.4,r=1+Math.max(...a.map(Math.abs));z.push([r*0.5*Math.cos(ang),r*0.5*Math.sin(ang)])}
+ for(let it=0;it<800;it++){let mx=0;for(let i=0;i<n;i++){let p=[1,0];for(let k=1;k<=n;k++){p=cmul(p,z[i]);p[0]+=a[k]}let q=[1,0];for(let j=0;j<n;j++)if(j!==i)q=cmul(q,[z[i][0]-z[j][0],z[i][1]-z[j][1]]);const d=cdiv(p,q);z[i]=[z[i][0]-d[0],z[i][1]-d[1]];mx=Math.max(mx,Math.hypot(d[0],d[1]))}if(mx<1e-12)break}
+ return z.map(([x,y])=>[Math.abs(x)<1e-9?0:x,Math.abs(y)<1e-7?0:y])}
+// ---- 行列（現代制御） ----
+const Mz=(r,c)=>Array.from({length:r},()=>new Array(c).fill(0));
+const Mi=n=>{const I=Mz(n,n);for(let i=0;i<n;i++)I[i][i]=1;return I};
+const Mm=(A,B)=>A.map(r=>B[0].map((_,j)=>r.reduce((s,a,k)=>s+a*B[k][j],0)));
+const Mt=A=>A[0].map((_,j)=>A.map(r=>r[j]));
+const Ma=(A,B,k)=>A.map((r,i)=>r.map((a,j)=>a+(k===undefined?1:k)*B[i][j]));
+const Ms=(A,k)=>A.map(r=>r.map(a=>a*k));
+const Mv=(A,v)=>A.map(r=>r.reduce((s,a,k)=>s+a*v[k],0));
+function Minv(A){const n=A.length,I=Mi(n),M=A.map((r,i)=>[...r,...I[i]]);for(let c=0;c<n;c++){let p=c;for(let r=c+1;r<n;r++)if(Math.abs(M[r][c])>Math.abs(M[p][c]))p=r;if(Math.abs(M[p][c])<1e-12)return null;[M[c],M[p]]=[M[p],M[c]];const d=M[c][c];M[c]=M[c].map(x=>x/d);for(let r=0;r<n;r++)if(r!==c){const f=M[r][c];M[r]=M[r].map((x,j)=>x-f*M[c][j])}}return M.map(r=>r.slice(n))}
+function Mrank(A){const M=A.map(r=>r.slice()),R=M.length,C=M[0].length,sc=Math.max(1e-300,...M.flat().map(Math.abs));let rk=0;for(let c=0;c<C&&rk<R;c++){let p=rk;for(let r=rk+1;r<R;r++)if(Math.abs(M[r][c])>Math.abs(M[p][c]))p=r;if(Math.abs(M[p][c])<1e-9*sc)continue;[M[rk],M[p]]=[M[p],M[rk]];for(let r=rk+1;r<R;r++){const f=M[r][c]/M[rk][c];M[r]=M[r].map((x,j)=>x-f*M[rk][j])}rk++}return rk}
+function Mdet(A){const M=A.map(r=>r.slice()),n=M.length;let d=1;for(let c=0;c<n;c++){let p=c;for(let r=c+1;r<n;r++)if(Math.abs(M[r][c])>Math.abs(M[p][c]))p=r;if(Math.abs(M[p][c])<1e-14)return 0;if(p!==c){[M[c],M[p]]=[M[p],M[c]];d=-d}d*=M[c][c];for(let r=c+1;r<n;r++){const f=M[r][c]/M[c][c];M[r]=M[r].map((x,j)=>x-f*M[c][j])}}return d}
+// 特性多項式（ファデーエフ・ルベリエ法）：[1, c1, …, cn]
+function charPoly(A){const n=A.length;let M=Mz(n,n);const c=[1];for(let k=1;k<=n;k++){M=Ma(Mm(A,M),Ms(Mi(n),c[k-1]));const AM=Mm(A,M);let tr=0;for(let i=0;i<n;i++)tr+=AM[i][i];c.push(-tr/k)}return c}
+const eig=A=>roots(charPoly(A));
+function polyFromRoots(ps){let p=[[1,0]];ps.forEach(r=>{const q=new Array(p.length+1).fill(0).map(()=>[0,0]);p.forEach((c,i)=>{q[i][0]+=c[0];q[i][1]+=c[1];const m=cmul(c,r);q[i+1][0]-=m[0];q[i+1][1]-=m[1]});p=q});return p.map(c=>c[0])}
+function polyM(A,cf){const n=A.length;let R=Mz(n,n);cf.forEach(c=>{R=Ma(Mm(R,A),Ms(Mi(n),c))});return R}
+function ctrb(A,B){const n=A.length,cols=[];let v=B.map(r=>r[0]);for(let i=0;i<n;i++){cols.push(v);v=Mv(A,v)}return Mt(cols)}
+function obsv(A,C){return Mt(ctrb(Mt(A),Mt(C)))}
+// アッカーマンの式：K = [0 … 0 1] Wc⁻¹ φ(A)
+function acker(A,B,ps){const n=A.length,Wi=Minv(ctrb(A,B));if(!Wi)return null;return Mm([Wi[n-1]],polyM(A,polyFromRoots(ps)))[0]}
+// LQR：リッカチ微分方程式を収束するまで積分（R はスカラー）
+var lqr=function(A,B,Q,R){const n=A.length,At=Mt(A);const f=P=>{const PB=Mm(P,B);return Ma(Ma(Ma(Mm(At,P),Mm(P,A)),Q),Mm(PB,Mt(PB)),-1/R)};
+ const nm=Math.max(1,...A.flat().map(Math.abs))+Math.sqrt(Math.max(...Q.flat().map(Math.abs))/R)*Math.max(...B.flat().map(Math.abs));let h=0.05/nm,P=Mz(n,n),grow=true;
+ for(let it=0;it<400000;it++){const k1=f(P),k2=f(Ma(P,k1,h/2)),k3=f(Ma(P,k2,h/2)),k4=f(Ma(P,k3,h));const dP=Ma(Ma(k1,k2,2),Ma(k3,k4,0.5),2);const Pn=Ma(P,dP,h/6);
+  if(!Pn.flat().every(Number.isFinite)){h/=2;P=Mz(n,n);it=0;grow=false;continue}const ch=Math.max(...dP.flat().map(Math.abs))*h/6,sc=Math.max(1e-12,...Pn.flat().map(Math.abs));P=Pn;if(ch<1e-11*sc&&it>50)break;if(grow&&it%2000===1999)h*=1.5}
+ return{K:Ms(Mt(Mm(P,B)),1/R)[0],P}}
+// 状態空間のシミュレーション：x' = Ax + Bu、u = fu(t, x)
+function ssSim(A,B,x0,fu,T,N,sub){const n=A.length,dt=T/N,h=dt/(sub||4),f=(x,u)=>Mv(A,x).map((v,i)=>v+B[i][0]*u);let x=x0.slice();const out=[];
+ for(let k=0;k<=N;k++){const t=k*dt,u=fu(t,x);out.push({t,x:x.slice(),u});if(!x.every(v=>Number.isFinite(v)&&Math.abs(v)<1e6))break;
+  for(let s=0;s<(sub||4);s++){const uu=fu(t+s*h,x),k1=f(x,uu),k2=f(x.map((v,i)=>v+k1[i]*h/2),uu),k3=f(x.map((v,i)=>v+k2[i]*h/2),uu),k4=f(x.map((v,i)=>v+k3[i]*h),uu);x=x.map((v,i)=>v+h/6*(k1[i]+2*k2[i]+2*k3[i]+k4[i]))}}return out}
+// 決まった乱数（毎回同じ雑音）
+function rng(seed){let s=seed>>>0||1;return()=>{s^=s<<13;s>>>=0;s^=s>>17;s^=s<<5;s>>>=0;return s/4294967296}}
+function gauss(r){return()=>{let u=0,v=0;while(!u)u=r();v=r();return Math.sqrt(-2*Math.log(u))*Math.cos(2*Math.PI*v)}}
+const matHTML=(A,name)=>`<span style="display:inline-flex;align-items:center;gap:6px;margin-right:14px">${name?`<b>${name}</b> =`:''}<table style="width:auto;margin:0;border-left:2px solid var(--fg);border-right:2px solid var(--fg)">${A.map(r=>`<tr>${r.map(x=>`<td style="border:none;padding:1px 8px;text-align:right;font-variant-numeric:tabular-nums">${+(+x).toPrecision(4)}</td>`).join('')}</tr>`).join('')}</table></span>`;
+// 横軸・縦軸とも値の散布図（相平面など）
+function plotXY(id,series,xr,yr,xl,yl,opt){opt=opt||{};const cv=$(id),{c,w,h}=prep(cv),box={l:50,t:12,r:w-12,b:h-38};
+ if(!xr||!yr){let x0=Infinity,x1=-Infinity,y0=Infinity,y1=-Infinity;series.forEach(s=>s.d.forEach(([x,y])=>{if(ok(x)&&ok(y)){x0=Math.min(x0,x);x1=Math.max(x1,x);y0=Math.min(y0,y);y1=Math.max(y1,y)}}));const mx=(x1-x0)*0.08||0.5,my=(y1-y0)*0.08||0.5;xr=xr||[x0-mx,x1+mx];yr=yr||[y0-my,y1+my]}
+ const {X,Y}=frame(c,box,xr,yr,xl,yl);c.save();c.beginPath();c.rect(box.l,box.t,box.r-box.l,box.b-box.t);c.clip();
+ c.strokeStyle=css('--muted');c.lineWidth=1;c.beginPath();c.moveTo(box.l,Y(0));c.lineTo(box.r,Y(0));c.moveTo(X(0),box.t);c.lineTo(X(0),box.b);c.stroke();if(opt.extra)opt.extra(c,X,Y);
+ series.forEach(s=>{line(c,s.d,X,Y,s.col,s.w||2,s.dash);if(s.start&&s.d.length){c.fillStyle=s.col;c.beginPath();c.arc(X(s.d[0][0]),Y(s.d[0][1]),3.5,0,7);c.fill()}});c.restore();
+ hover(cv,box,(mx,my)=>[xr[0]+(mx-box.l)/(box.r-box.l)*(xr[1]-xr[0]),yr[0]+(box.b-my)/(box.b-box.t)*(yr[1]-yr[0])],(cc,p)=>`${xl.split('[')[0]} ${p[0].toFixed(3)}<br>${yl.split('[')[0]} ${p[1].toFixed(3)}`);return{X,Y}}
+// LQR（クラインマンのニュートン法）：安定化する K から始め、リアプノフ方程式を解いて K を更新
+function lyap(Ac,W){const n=Ac.length,N=n*n,M=Mz(N,N);for(let i=0;i<n;i++)for(let j=0;j<n;j++){const r=i*n+j;for(let k=0;k<n;k++){M[r][k*n+j]+=Ac[k][i];M[r][i*n+k]+=Ac[k][j]}}const Mi_=Minv(M);if(!Mi_)return null;const v=Mv(Mi_,W.flat().map(x=>-x));const P=Mz(n,n);for(let i=0;i<n;i++)for(let j=0;j<n;j++)P[i][j]=(v[i*n+j]+v[j*n+i])/2;return P}
+const lqrRK=lqr;
+lqr=function(A,B,Q,R){const n=A.length,ps=eig(A).map(p=>[-Math.max(Math.abs(p[0]),0.5),p[1]]);let K=acker(A,B,ps);if(!K)return lqrRK(A,B,Q,R);let P=null;
+ for(let it=0;it<60;it++){const Ac=Ma(A,Mm(B,[K]),-1),W=Ma(Q,Ms(Mm(Mt([K]),[K]),R)),Pn=lyap(Ac,W);if(!Pn)return lqrRK(A,B,Q,R);const Kn=Ms(Mt(Mm(Pn,B)),1/R)[0],d=Math.max(...Kn.map((k,i)=>Math.abs(k-K[i])))/Math.max(1e-12,...Kn.map(Math.abs));P=Pn;K=Kn;if(d<1e-12)break}
+ return eig(Ma(A,Mm(B,[K]),-1)).every(p=>p[0]<0)?{K,P}:lqrRK(A,B,Q,R)};
+
+const DEGR=180/PI;
+function expm(A){const n=A.length;let nr=0;A.forEach(r=>r.forEach(v=>nr=Math.max(nr,Math.abs(v))));const s=Math.max(0,Math.ceil(Math.log2(nr*n+1e-300))+1),As=Ms(A,1/2**s);let E=Mi(n),Tm=Mi(n);for(let k=1;k<=18;k++){Tm=Ms(Mm(Tm,As),1/k);E=Ma(E,Tm)}for(let i=0;i<s;i++)E=Mm(E,E);return E}
+function c2d(A,B,T){const n=A.length,m=B[0].length,M=Mz(n+m,n+m);A.forEach((r,i)=>r.forEach((v,j)=>M[i][j]=v*T));B.forEach((r,i)=>r.forEach((v,j)=>M[i][n+j]=v*T));const E=expm(M);return{Ad:E.slice(0,n).map(r=>r.slice(0,n)),Bd:E.slice(0,n).map(r=>r.slice(n))}}
+function hudText(c,x,y,w,lines){const h=18+lines.length*19;hudBox(c,x,y,w,h);lines.forEach(([t,col],i)=>{c.fillStyle=col||'rgba(255,255,255,.9)';c.textAlign='left';c.fillText(t,x+10,y+18+i*19)})}
+
+// ================= モデル1：エイリアシング（カメラで撮ったホイール） =================
+const VSET=[10,20,30,32.6,35],FSET=[24,30,60],RW=0.3,NSP=5;
+const alM={name:'① エイリアシング：逆に回って見えるホイール',live:true,st:{v:30,fs:24},cam:{yaw:0,pitch:0.18,dist:150},target:[0,12,0],SLOW:1/8,
+ calc(){const s=this.st,f=s.v/3.6/(TAU*RW),fp=NSP*f,fa=fp-Math.round(fp/s.fs)*s.fs;return{f,fp,fa,app:fa/NSP}},
+ reset(){Object.assign(this.st,{t:0,th:0,thc:0,nk:0,frames:0})},
+ step(dt){const s=this.st,{f}=this.calc();s.t+=dt;s.th=TAU*f*s.t;if(s.t>=s.nk){s.thc=s.th;s.nk=(Math.floor(s.t*s.fs+1e-9)+1)/s.fs;s.frames++}},
+ wheel(a,x,spk){const F=[];F.push(...xf(lathe([[7.4,-2],[10,-2],[10,2],[7.4,2],[7.4,-2]],28,TIRE),I3,[x,12,0]));F.push(...xf(cyl(7.4,-0.4,0.4,28,[70,74,84]),I3,[x,12,0]));F.push(...xf(cyl(1.8,-2.6,2.6,12,DARK),I3,[x,12,0]));
+  for(let k=0;k<NSP;k++)F.push(...xf(box(-0.9,0.9,1.5,7.4,-1.9,1.9,spk),Rz(-a-k*TAU/NSP),[x,12,0]));return F},
+ build(){const me=this,P=[];
+  P.push({mesh:box(-60,60,-1,0,-14,14,[120,124,132]),col:WHITE,bg:1});
+  P.push({dyn:()=>me.wheel(me.st.th,-22,[215,218,226]),col:GRAYC});
+  P.push({dyn:()=>me.wheel(me.st.thc,22,BLUE),col:BLUE});
+  P.push({mesh:box(34,44,22,29,-4,4,DARK).concat(xf(cyl(2.6,0,4,12,[40,40,46]),I3,[39,25.5,4])),col:DARK});
+  this.parts=P;this.reset()},
+ update(dt,w){let r=dt*w*this.SLOW;while(r>1e-7){const h=Math.min(0.0005,r);this.step(h);r-=h}},
+ ctrl(){const s=this.st;return`<div class="row"><span>車速：</span>${btns('av',VSET.map(v=>[v,v+' km/h']),s.v)}</div><div class="row"><span>カメラ：</span>${btns('af',FSET.map(v=>[v,v+' コマ/秒']),s.fs)}<button id="ar">最初から</button></div>`},
+ bind(){const s=this.st,re=()=>{$('ctl').innerHTML=this.ctrl();this.bind();updInfo()};document.querySelectorAll('[data-av]').forEach(b=>b.onclick=()=>{s.v=+b.dataset.av;this.reset();re()});document.querySelectorAll('[data-af]').forEach(b=>b.onclick=()=>{s.fs=+b.dataset.af;this.reset();re()});$('ar').onclick=()=>{this.reset();re()}},
+ desc:`<h3>見どころ</h3>左の灰色のホイールが<b>本当の動き</b>、右の青いホイールが<b>カメラで撮った映像</b>です（カメラは決まった間隔でしか撮れない＝<b>サンプリング</b>）。全体を <b>1/8 のスローモーション</b>で見せているので、右のホイールがコマ送りで動くのが分かります。
+ スポークは 5 本なので、ホイールが 1/5 回転すると同じ形に戻ります。スポークが通る周波数（5 × 回転数）がカメラの<b>ナイキスト周波数</b>（コマ数の半分）を超えると、<b>エイリアシング</b>で遅く・逆向きに回って見えます。24 コマ/秒では 32.6 km/h で<b>止まって</b>見え、30 km/h では<b>ゆっくり逆回転</b>、35 km/h では<b>ゆっくり前に</b>回って見えます。
+ コマ数を 60 にすると正しく見えます。ECU でも同じことが起き、速い振動を遅いゆれと見誤らないよう、サンプリングの前に<b>アンチエイリアスフィルタ</b>で速い成分を落とします。`,
+ info(){const s=this.st,c=this.calc(),al=c.fp>s.fs/2,dir=Math.abs(c.app)<1e-3?'止まって見える':c.app>0?'前に回って見える':'逆に回って見える';
+  return`<h3>${s.v} km/h・${s.fs} コマ/秒</h3><table><tr><td>本当の回転数</td><td>前に ${c.f.toFixed(2)} 回/s</td></tr><tr><td>スポークが通る周波数（5 本）</td><td>${c.fp.toFixed(1)} Hz</td></tr><tr><td>カメラのナイキスト周波数</td><td>${(s.fs/2).toFixed(1)} Hz</td></tr><tr><td>見かけの周波数</td><td class="${al?'warn':''}">${Math.abs(c.fa).toFixed(1)} Hz（${al?'エイリアシング':'正しい'}）</td></tr><tr><td>映像での回転</td><td class="${al?'warn':''}">${Math.abs(c.app).toFixed(2)} 回/s、${dir}</td></tr></table><div class="eq" style="font-size:.9em;white-space:normal">タイヤの半径 0.3 m。見かけの周波数 = 5f − round(5f / f<sub>s</sub>) × f<sub>s</sub>（マイナスなら逆回転）</div>`},
+ labels(){return[{p:[-22,30,0],t:'本当の動き'},{p:[22,34,0],t:'カメラの映像'}]},
+ hud(c,W,H){const s=this.st,cc=this.calc(),al=cc.fp>s.fs/2;hudText(c,W-300,H-96,290,[[`撮ったコマ数：${s.frames}（${s.fs} コマ/秒、1/8 スロー）`],[`本当：前に ${cc.f.toFixed(2)} 回/s`,'rgb(200,205,215)'],[`映像：${Math.abs(cc.app).toFixed(2)} 回/s ${Math.abs(cc.app)<1e-3?'（止まって見える）':cc.app>0?'（前に）':'（逆に）'}`,al?'rgb(255,140,120)':'rgb(120,190,255)']])}};
+
+// ================= モデル2：制御周期とモーターの角度制御 =================
+const MA=[[0,1],[0,-5]],MB=[[0],[50]],KP=8,KD=0.3,TSET=[5,10,20,30,40];
+const ptM={name:'② 制御周期を伸ばすと振動するモーター',live:true,st:{T:20},cam:{yaw:0,pitch:0.15,dist:135},target:[0,20,0],SLOW:1/4,
+ rho(){const s=this.st;if(s.rk===s.T)return s.rv;const {Ad,Bd}=c2d(MA,MB,s.T/1000),A=[[Ad[0][0],Ad[0][1],Bd[0][0]],[Ad[1][0],Ad[1][1],Bd[1][0]],[-KP,-KD,0]];s.rv=Math.max(...eig(A).map(p=>Math.hypot(p[0],p[1])));s.rk=s.T;return s.rv},
+ reset(){Object.assign(this.st,{t:0,c:[0,0],d:[0,0],uc:0,ud:0,un:0,nk:0,hist:[],hk:0,div:-99,os:0,n:0})},
+ r(t){return Math.floor(t/1.5)%2===0?1:-1},
+ step(dt){const s=this.st,r=this.r(s.t),T=s.T/1000;if(s.t>=s.nk){s.ud=s.un;s.un=Math.max(-30,Math.min(30,KP*(r-s.d[0])-KD*s.d[1]));s.nk+=T;s.n++}
+  s.uc=Math.max(-30,Math.min(30,KP*(r-s.c[0])-KD*s.c[1]));
+  [[s.c,s.uc],[s.d,s.ud]].forEach(([x,u])=>{x[1]+=(-5*x[1]+50*u)*dt;x[0]+=x[1]*dt});s.t+=dt;
+  if(Math.abs(s.d[0])>3){s.div=s.t;s.d=[0,0];s.un=0;s.ud=0}
+  if(!s.hk||s.t>=s.hk){s.hist.push({t:s.t,r,c:s.c[0],d:s.d[0]});s.hk=s.t+0.01;if(s.hist.length>500)s.hist.shift()}},
+ motor(x,th,c){const F=xf(cyl(11,-10,0,24,[110,114,124]),I3,[x,18,0]).concat(xf(cyl(2,0,2,10,DARK),I3,[x,18,0]));F.push(...xf(box(-1.6,1.6,-2,15,1.2,3.4,c),Rz(-th),[x,18,0]));return F},
+ tgt(x){const a=this.r(this.st.t),F=[];for(let k=0;k<6;k++)F.push(...xf(box(-0.6,0.6,4+k*2.3,5.3+k*2.3,3.6,4.2,GOLD),Rz(-a),[x,18,0]));return F},
+ bar(x,u,c){const h=u*1.6;return box(x-2.5,x+2.5,Math.min(0,h)+18,Math.max(0,h)+18.01,-2.5,2.5,c)},
+ build(){const me=this,P=[];
+  P.push({mesh:box(-80,80,-1,0,-16,16,[120,124,132]),col:WHITE,bg:1});
+  P.push({mesh:box(-64,-52,17.8,18.2,-0.4,0.4,[200,200,205]).concat(box(52,64,17.8,18.2,-0.4,0.4,[200,200,205])),col:WHITE});
+  P.push({dyn:()=>me.motor(-28,me.st.c[0],GRAYC).concat(me.tgt(-28)),col:GRAYC});
+  P.push({dyn:()=>me.motor(28,me.st.d[0],me.st.t-me.st.div<1.5?REDC:BLUE).concat(me.tgt(28)),col:BLUE});
+  P.push({dyn:()=>me.bar(-58,me.st.uc,GRAYC).concat(me.bar(58,me.st.ud,ORANGE)),col:ORANGE});
+  this.parts=P;this.reset()},
+ update(dt,w){let r=dt*w*this.SLOW;while(r>1e-7){const h=Math.min(0.0002,r);this.step(h);r-=h}},
+ ctrl(){const s=this.st;return`<div class="row"><span>制御周期 T：</span>${btns('pt',TSET.map(v=>[v,v+' ms']),s.T)}<button id="pr">最初から</button></div>`},
+ bind(){const s=this.st,re=()=>{$('ctl').innerHTML=this.ctrl();this.bind();updInfo()};document.querySelectorAll('[data-pt]').forEach(b=>b.onclick=()=>{s.T=+b.dataset.pt;this.reset();re()});$('pr').onclick=()=>{this.reset();re()}},
+ desc:`<h3>見どころ</h3>同じ DC モーターの角度を、左は<b>連続の制御</b>（アナログ回路のように絶えず計算）、右は<b>マイコン</b>（制御周期 T ごとに計算）で、PD 制御（K<sub>p</sub> = 8、K<sub>d</sub> = 0.3）します。目標（黄色の点線）は 1.5 s ごとに ±1 rad（約 57°）に切り替わります。<b>1/4 のスローモーション</b>です。
+ 両端の棒は入力電圧 u です。マイコンの入力（オレンジ）は、次の周期まで同じ値を保つ<b>ゼロ次ホールド</b>の階段になります。
+ 多くの ECU と同じく、角度を読んで計算した u は<b>次の周期の頭で出力</b>します（計算の遅れ 1 周期）。ゼロ次ホールドの平均 T/2 と合わせて<b>約 1.5T 遅れる</b>ので、T を伸ばすと位相余裕が減って行き過ぎが増え、<b>T = 30 ms 以上では発散</b>します（極の |z| が 1 を超える）。閉ループの速さ（約 3 Hz）の 10〜30 倍のサンプリング周波数が目安です。`,
+ info(){const s=this.st,rho=this.rho(),ok1=rho<1;return`<h3>制御周期 ${s.T} ms（${(1000/s.T).toFixed(0)} Hz）</h3><table><tr><td>ディジタル制御系の極の最大 |z|</td><td class="${ok1?'':'warn'}">${rho.toFixed(3)}（${ok1?'安定':'不安定'}）</td></tr><tr><td>遅れ 1.5T で減る位相</td><td>約 ${(22.6*s.T/1000*1.5*DEGR).toFixed(1)}°（連続の位相余裕 52.8°）</td></tr><tr><td>角度：目標／連続／ディジタル</td><td>${(this.r(s.t)*DEGR).toFixed(0)}° ／ ${(s.c[0]*DEGR).toFixed(1)}° ／ ${(s.d[0]*DEGR).toFixed(1)}°</td></tr><tr><td>入力 u：連続／ディジタル</td><td>${s.uc.toFixed(2)} V ／ ${s.ud.toFixed(2)} V</td></tr><tr><td>計算した回数</td><td>${s.n} 回</td></tr></table><div class="eq" style="font-size:.9em;white-space:normal">P(s) = 50 / (s(s ＋ 5))、u = K<sub>p</sub>(r − θ) − K<sub>d</sub>ω（入力は ±30 V で頭打ち）。ディジタルは T ごとに θ・ω を読んで u を計算し、次の周期の頭で出して、さらに次の周期まで保つ</div>`},
+ labels(){const s=this.st;return(s.t-s.div<1.5?[{p:[28,46,0],t:'発散したので戻した',warn:true}]:[{p:[28,40,0],t:'マイコン（T ごと）'}]).concat([{p:[-28,40,0],t:'連続'},{p:[-58,6,0],t:'u（連続）'},{p:[58,6,0],t:'u（ディジタル）'}])},
+ hud(c,W,H){const s=this.st,w=Math.min(360,W-20),h=130,x=W-w-10,y=H-h-10,t1=Math.max(3,s.t);hudGraph(c,x,y,w,h,'角度 [rad]（黄：目標、灰：連続、青：ディジタル）',s.hist,t1-3,t1,-2,2,[[d=>d.r,'rgba(255,200,60,.9)',true],[d=>d.c,'rgb(190,195,205)'],[d=>d.d,'rgb(120,190,255)']],[[0,'rgba(255,255,255,.3)']])}};
+
+// ================= モデル3：エンコーダの分解能と速度の計算 =================
+const PSET3=[64,360,2048],TSET3=[1,5,20],RPM0=300,RPMA=250,RP=4;
+const enM={name:'③ エンコーダの分解能と速度の計算',live:true,st:{P:360,T:5},cam:{yaw:-0.35,pitch:0.2,dist:150},target:[6,18,0],SLOW:1/5,
+ rpm(t){return RPM0+RPMA*Math.sin(TAU*t/RP)},
+ rev(t){return(RPM0*t+RPMA*RP/TAU*(1-Math.cos(TAU*t/RP)))/60},
+ reset(){Object.assign(this.st,{t:0,nk:0,pc:0,meas:0,hist:[],hk:0,e2:0,n:0,cnt:0})},
+ step(dt){const s=this.st,T=s.T/1000;s.t+=dt;if(s.t>=s.nk){const c=Math.floor(this.rev(s.t)*s.P);if(s.nk>0){s.meas=(c-s.pc)/s.P/T*60;s.e2+=(s.meas-this.rpm(s.t))**2;s.n++}s.pc=c;s.cnt=c;s.nk+=T}
+  if(!s.hk||s.t>=s.hk){s.hist.push({t:s.t,a:this.rpm(s.t),m:s.meas});s.hk=s.t+0.005;if(s.hist.length>900)s.hist.shift()}},
+ needle(v,c,z){const a=(-135+270*Math.max(0,Math.min(700,v))/700)/DEGR;return xf(box(-0.7,0.7,0,13,z,z+0.8,c),Rz(-a),[48,18,0])},
+ build(){const me=this,P=[];
+  P.push({mesh:box(-50,70,-1,0,-16,16,[120,124,132]),col:WHITE,bg:1});
+  P.push({mesh:box(-40,-14,8,28,-14,-2,[110,114,124]).concat(xf(cyl(1.4,-2,6,10,STEEL),I3,[-10,18,-2]),box(-34,-20,0,8,-12,-4,DARK)),col:STEEL});
+  P.push({dyn:()=>{const s=me.st,nv=Math.min(s.P,12);return xf(cyl(14,0,1.2,nv*2,[225,228,235],nv*2),Rz(-TAU*me.rev(s.t)),[-10,18,2])},col:WHITE});
+  P.push({mesh:box(-14,-6,30,36,-1.5,5,PURPLE).concat(box(-11,-9,26,30,-0.8,0.2,PURPLE)),col:PURPLE});
+  P.push({mesh:xf(cyl(17,-1,0,36,[40,44,52]),I3,[48,18,0]).concat(...Array.from({length:8},(_,i)=>xf(box(-0.5,0.5,13.5,16,0,0.4,WHITE),Rz(-(-135+270*i/7)/DEGR),[48,18,0]))),col:DARK});
+  P.push({dyn:()=>{const s=me.st;return me.needle(me.rpm(s.t),GRAYC,0.6).concat(me.needle(s.meas,BLUE,1.6),xf(cyl(1.6,0,2.6,10,DARK),I3,[48,18,0]))},col:BLUE});
+  this.parts=P;this.reset()},
+ update(dt,w){let r=dt*w*this.SLOW;while(r>1e-7){const h=Math.min(0.0002,r);this.step(h);r-=h}},
+ ctrl(){const s=this.st;return`<div class="row"><span>1 回転のパルス数：</span>${btns('ep',PSET3.map(v=>[v,String(v)]),s.P)}</div><div class="row"><span>速度を計算する周期：</span>${btns('et',TSET3.map(v=>[v,v+' ms']),s.T)}<button id="er">最初から</button></div>`},
+ bind(){const s=this.st,re=()=>{$('ctl').innerHTML=this.ctrl();this.bind();updInfo()};document.querySelectorAll('[data-ep]').forEach(b=>b.onclick=()=>{s.P=+b.dataset.ep;this.reset();re()});document.querySelectorAll('[data-et]').forEach(b=>b.onclick=()=>{s.T=+b.dataset.et;this.reset();re()});$('er').onclick=()=>{this.reset();re()}},
+ desc:`<h3>見どころ</h3>モーターの軸に付いた<b>エンコーダ</b>（穴の開いた円板と光センサー）は、1 回転で決まった数のパルスを出します。マイコンは、周期 T の間に数えたパルスの数から回転数を計算します（<b>M 法</b>）。回転数は 50〜550 rpm でゆっくり変わります（<b>1/5 のスローモーション</b>）。
+ メーターの<b>灰色の針が本当の回転数</b>、<b>青い針が計算した回転数</b>です。1 周期に数えられるパルスは整数なので、計算値は<b>速度の分解能 60 / (パルス数 × T)</b> の刻みでしか変わりません。パルス数 64・周期 1 ms では刻みが 938 rpm にもなり、計算値は 0 と 938 rpm を行ったり来たりします。
+ 刻みを細かくするには、<b>パルス数を増やす</b>か<b>周期を長くする</b>（その分、遅れる）か、低速ではパルスの間隔の時間を測る<b>T 法</b>に切り替えます。この速度を制御に使うと、刻みのガタガタが微分で拡大されるので、フィルタも必要です（ノート 7・8 章）。`,
+ info(){const s=this.st,res=60/(s.P*s.T/1000),rms=s.n?Math.sqrt(s.e2/s.n):0;return`<h3>${s.P} パルス・周期 ${s.T} ms</h3><table><tr><td>速度の分解能（刻み）</td><td class="${res>50?'warn':''}">${res.toFixed(res<10?2:0)} rpm</td></tr><tr><td>回転数：本当／計算値</td><td>${this.rpm(s.t).toFixed(0)} rpm ／ ${s.meas.toFixed(0)} rpm</td></tr><tr><td>計算値の誤差（RMS）</td><td class="${rms>30?'warn':''}">${s.n?rms.toFixed(1)+' rpm':'—'}</td></tr><tr><td>数えたパルスの合計</td><td>${s.cnt}</td></tr><tr><td>1 周期で数えるパルス（300 rpm のとき）</td><td>${(300/60*s.P*s.T/1000).toFixed(2)} 個</td></tr></table><div class="eq" style="font-size:.9em;white-space:normal">回転数 = (今のパルス数 − 前のパルス数) ÷ パルス数 ÷ T × 60 [rpm]。円板の穴は 12 個に間引いて表示</div>`},
+ labels(){return[{p:[-10,40,2],t:'光センサー'},{p:[-10,-4,6],t:'エンコーダの円板'},{p:[48,40,0],t:'回転数メーター'}]},
+ hud(c,W,H){const s=this.st,w=Math.min(360,W-20),h=130,x=W-w-10,y=H-h-10,t1=Math.max(4,s.t);hudGraph(c,x,y,w,h,'回転数 [rpm]（灰：本当、青：計算値）',s.hist,t1-4,t1,0,1000,[[d=>d.a,'rgb(190,195,205)'],[d=>d.m,'rgb(120,190,255)']],[])}};
+
+// ---------- 部品の説明 ----------
+const PARTS=[
+ [['灰色のホイール','左','本当の動き。','スポーク 5 本、半径 0.3 m。'],
+  ['青いホイール','右','カメラで撮った映像。撮った瞬間の角度のまま、次のコマまで止まっている。','サンプリングとゼロ次ホールド。'],
+  ['黒い箱','右上','カメラ。24・30・60 コマ/秒から選ぶ。','']],
+ [['灰色のモーター','左','連続の制御（いつでも計算）。','基準として比べる。'],
+  ['青いモーター','右','マイコンで T ごとに計算する制御。','発散すると赤くなって最初に戻る。'],
+  ['黄色の点線','モーターの前','目標の角度（±1 rad）。','1.5 s ごとに切り替わる。'],
+  ['両端の棒','灰：連続、オレンジ：ディジタル','入力電圧 u（上がプラス）。','ディジタルは階段になる。']],
+ [['円板','モーターの軸','エンコーダの円板。穴を光が通るたびにパルスが出る。','表示は 12 個に間引き。'],
+  ['紫の箱','円板の上','光センサー（フォトインタラプタ）。',''],
+  ['メーター','右','灰色の針：本当の回転数、青い針：計算した回転数。','0〜700 rpm。']]];
+const MODELS=[alM,ptM,enM];
+function partsHTML(k){return'<h3>部品・記号の説明</h3><div style="overflow-x:auto"><table><tr><th>名称</th><th>図での色・位置</th><th>役割</th><th>ポイント</th></tr>'+PARTS[k].map(r=>`<tr><td><b>${r[0]}</b></td><td>${r[1]}</td><td>${r[2]}</td><td>${r[3]}</td></tr>`).join('')+'</table></div>'}
+// ---------- アプリ ----------
+const models=MODELS;let playing=true;
+function updInfo(){$('info').innerHTML=cur.info()}
+function setModel(k){cur=models[k];Object.assign(cam,cur.cam);cur.build();cur.update(0,0);
+ $('ctl').innerHTML=cur.ctrl();cur.bind();$('desc').innerHTML=cur.desc;$('parts').innerHTML=partsHTML(k);updInfo();
+ document.querySelectorAll('#tabs button').forEach((b,i)=>b.classList.toggle('on',i===k))}
+$('tabs').innerHTML=models.map((m,k)=>`<button>${m.name}</button>`).join('');
+document.querySelectorAll('#tabs button').forEach((b,k)=>b.onclick=()=>setModel(k));
+$('play').onclick=e=>{playing=!playing;e.target.textContent=playing?'一時停止':'再生'};
+let last=performance.now(),acc=0;
+function loop(now){const dt=Math.min(0.05,(now-last)/1000);last=now;
+ if(playing)cur.update(dt,+$('spd').value);render();
+ if(cur.live&&(acc+=dt)>0.25){acc=0;updInfo()}requestAnimationFrame(loop)}
+setModel(Math.min(models.length-1,+location.hash.slice(1)||0));requestAnimationFrame(loop);
+</script>
+</body>
+</html>
