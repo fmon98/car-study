@@ -1,0 +1,399 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>材料力学学習ノート</title>
+<style>
+:root{--bg:#fbfaf7;--fg:#1f2328;--muted:#5b6470;--line:#d9d5cc;--acc:#1f5fa8;--acc2:#b8561d;--acc3:#2f7d4a;--acc4:#7a4fb0;--box:#f1eee7;--eq:#eef3fa;--grid:#e4e0d8;--band:rgba(184,86,29,.13)}
+@media (prefers-color-scheme:dark){:root{--bg:#17191c;--fg:#e6e6e3;--muted:#a3a9b1;--line:#3a3d42;--acc:#79aef0;--acc2:#f0a06b;--acc3:#6cc58a;--acc4:#b896e8;--box:#212328;--eq:#1d2633;--grid:#2c2f34;--band:rgba(240,160,107,.16)}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.8 "Yu Gothic UI","Meiryo",sans-serif}
+.wrap{max-width:920px;margin:0 auto;padding:24px 16px 80px}
+h1{font-size:1.9em;margin:.2em 0 .1em}
+h2{font-size:1.4em;margin:2.2em 0 .6em;padding-bottom:.2em;border-bottom:2px solid var(--acc)}
+h3{font-size:1.12em;margin:1.6em 0 .4em;color:var(--acc)}
+.lead{color:var(--muted)}
+nav{background:var(--box);border:1px solid var(--line);border-radius:8px;padding:12px 18px;margin:20px 0}
+nav ol{margin:0;padding-left:1.4em;columns:2}
+nav a,.lead a{color:var(--acc);text-decoration:none}
+.eq{background:var(--eq);border-left:4px solid var(--acc);padding:10px 16px;margin:12px 0;font-family:"Cambria Math","Cambria","Times New Roman",serif;font-size:1.12em;overflow-x:auto;white-space:nowrap}
+.eq .c{font-family:"Yu Gothic UI",sans-serif;font-size:.8em;color:var(--muted);margin-left:1.2em}
+.var{font-size:.92em;color:var(--muted);margin:-4px 0 12px 4px}
+.ex{background:var(--box);border:1px solid var(--line);border-left:4px solid var(--acc2);border-radius:6px;padding:10px 16px;margin:14px 0}
+.ex b.t{color:var(--acc2)}
+table{border-collapse:collapse;width:100%;margin:10px 0;font-size:.95em}
+th,td{border:1px solid var(--line);padding:6px 10px;text-align:left;vertical-align:top}
+th{background:var(--box)}
+.tbl{overflow-x:auto}
+figure{margin:16px 0;text-align:center}
+figure svg{max-width:100%;height:auto}
+figcaption{font-size:.9em;color:var(--muted)}
+svg text{fill:var(--fg);font-family:"Yu Gothic UI",sans-serif}
+.s{stroke:var(--fg);fill:none;stroke-width:2}
+.f1{fill:var(--acc);opacity:.25;stroke:var(--acc);stroke-width:2}
+.f2{fill:var(--acc2);opacity:.25;stroke:var(--acc2);stroke-width:2}
+.f3{fill:var(--acc3);opacity:.25;stroke:var(--acc3);stroke-width:2}
+.f4{fill:var(--acc4);opacity:.25;stroke:var(--acc4);stroke-width:2}
+.calc{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px;background:var(--box);padding:14px;border-radius:8px;border:1px solid var(--line)}
+.calc label{font-size:.9em;color:var(--muted);display:block}
+.calc input,.calc select{width:100%;padding:5px 8px;font-size:1em;border:1px solid var(--line);border-radius:4px;background:var(--bg);color:var(--fg)}
+.num td:nth-child(n+2){text-align:right;font-variant-numeric:tabular-nums}
+.note{font-size:.9em;color:var(--muted)}
+.chart{position:relative;background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:8px;margin:12px 0}
+.chart h4{margin:0 0 4px;font-size:.95em}
+.chart canvas{width:100%;display:block}
+.tip{position:absolute;pointer-events:none;background:var(--box);border:1px solid var(--line);border-radius:6px;padding:4px 8px;font-size:.82em;line-height:1.5;display:none;white-space:nowrap;box-shadow:0 2px 6px rgba(0,0,0,.15);z-index:2}
+.legend{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:.82em;color:var(--muted);margin-top:4px;align-items:center}
+.legend i{display:inline-block;width:20px;height:0;margin-right:4px;vertical-align:middle}
+.legend b.sw{display:inline-block;width:12px;height:12px;border-radius:2px;margin-right:4px;vertical-align:-1px}
+.kpi{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin:12px 0}
+.kpi div{background:var(--box);border:1px solid var(--line);border-radius:8px;padding:8px 12px}
+.kpi small{display:block;color:var(--muted);font-size:.82em}
+.kpi b{font-size:1.5em;font-variant-numeric:tabular-nums}
+.warn{color:#d0402c;font-weight:bold}
+.eq .c{display:block;margin:4px 0 0;white-space:normal}
+</style>
+
+</head>
+<body>
+<div class="wrap">
+<div style="font-size:.9em;margin:0 0 4px"><a href="../index.html" style="color:var(--acc);text-decoration:none">← トップ（目次）へ戻る</a></div>
+<h1>基礎編 A2：材料力学 学習ノート</h1>
+<p class="lead">サスペンションのアームが曲がらないか、ドライブシャフトがねじ切れないか、ボルトがゆるまないか、何万回も揺すられて折れないか。部品が<b>どれだけの力に耐え、どれだけ変形するか</b>を計算するのが材料力学です。このノートでは、応力とひずみから始めて、材料の強さ、ボルトの締め付け、はりの曲げとたわみ、断面の形の効き方、ねじり、座屈、疲労までを、クルマの部品の例と計算ツールで学びます。最後に、<b>断面の形と材料を選んではりを設計するツール</b>があります。<br>
+<b>▶ <a href="3d.html">3Dビューア</a></b>（引張試験、はりの曲げと応力、ねじりと座屈を立体的に動かして見られます）<br>
+前に読む：<b><a href="../basics-mechanics/note.html">A1 力学</a></b>　関連：<a href="../suspension-steering/note.html">サスペンションとステアリング</a>・<a href="../driveline/note.html">ドライブライン</a></p>
+
+<nav><b>目次</b>
+<ol>
+<li><a href="#s1">応力とひずみ</a></li>
+<li><a href="#s2">材料の強さ：応力-ひずみ線図</a></li>
+<li><a href="#s3">引張と圧縮：ボルトの締め付け</a></li>
+<li><a href="#s4">はりの曲げ：せん断力と曲げモーメント</a></li>
+<li><a href="#s5">断面の形と曲げの強さ</a></li>
+<li><a href="#s6">はりのたわみ</a></li>
+<li><a href="#s7">ねじり</a></li>
+<li><a href="#s8">座屈</a></li>
+<li><a href="#s9">疲労と応力集中</a></li>
+<li><a href="#s10">計算ツール：はりの設計</a></li>
+</ol></nav>
+
+<!-- ================= 1 ================= -->
+<h2 id="s1">1. 応力とひずみ</h2>
+<p>同じ力でも、細い棒は切れ、太い棒は切れません。材料にとって大事なのは、力そのものではなく<b>断面積あたりの力</b>です。これを<b>応力</b>といいます。また、変形の大きさも、もとの長さに対する割合（<b>ひずみ</b>）で表します。</p>
+<div class="eq">σ = F / A　　ε = ΔL / L　　σ = E ε（フックの法則）<span class="c">σ：応力 [Pa = N/m²、ふつうは MPa = N/mm²]、F：力、A：断面積、ε：ひずみ（単位なし）、E：ヤング率（縦弾性係数）。せん断では τ = G γ（G：横弾性係数）</span></div>
+<p>力を取り除くと元に戻る範囲（<b>弾性</b>）では、応力とひずみは比例します。比例の係数 E は材料で決まり、鋼は約 206 GPa、アルミ合金は約 69 GPa です。<b>同じ形ならアルミは鋼の約 3 倍たわむ</b>ので、アルミの部品は太く作ります。</p>
+<div class="calc">
+<div><label>材料</label><select id="m1M"><option value="ss400">軟鋼（SS400）</option><option value="hts">高張力鋼</option><option value="al">アルミ合金</option><option value="cfrp">CFRP</option></select></div>
+<div><label>力 F [kN]</label><input id="m1F" type="number" step="1" value="20"></div>
+<div><label>丸棒の直径 [mm]</label><input id="m1D" type="number" step="1" value="12"></div>
+<div><label>長さ [mm]</label><input id="m1L" type="number" step="50" value="300"></div>
+</div>
+<div class="kpi" id="m1Kpi"></div>
+
+<!-- ================= 2 ================= -->
+<h2 id="s2">2. 材料の強さ：応力-ひずみ線図</h2>
+<p>試験片を引っ張って、応力とひずみの関係を描いたものが<b>応力-ひずみ線図</b>です（3D ビューアの ①）。</p>
+<div class="chart"><h4>応力-ひずみ線図（公称応力、目安の値）</h4><canvas id="cSS" height="260"></canvas><div class="tip"></div><div class="legend"><span><i style="border-top:3px solid var(--acc)"></i>軟鋼</span><span><i style="border-top:3px solid var(--acc2)"></i>高張力鋼</span><span><i style="border-top:3px solid var(--acc3)"></i>アルミ合金</span><span><i style="border-top:3px solid var(--muted)"></i>CFRP</span></div></div>
+<div class="tbl"><table>
+<tr><th>言葉</th><th>意味</th><th>設計での使い方</th></tr>
+<tr><td><b>降伏点</b>（耐力）σ<sub>y</sub></td><td>力を取り除いても元に戻らない変形（塑性変形）が始まる応力</td><td>ふつうの部品は、使っているあいだにこれを超えないように設計する</td></tr>
+<tr><td><b>引張強さ</b> σ<sub>u</sub></td><td>耐えられる最大の応力。ここからくびれ（ネッキング）が始まる</td><td>壊れる限界。衝突で潰れる部材ではここまで使う</td></tr>
+<tr><td><b>伸び</b></td><td>破断するまでのひずみ</td><td>大きいほど粘り強い（衝突のエネルギーを吸収できる）</td></tr>
+<tr><td><b>安全率</b></td><td>強さ ÷ 実際の応力</td><td>荷重のばらつき、材料のばらつき、計算の誤差を見込んで 1.5〜3 程度にする</td></tr>
+</table></div>
+<p>CFRP は軽くて強いですが、降伏せずに<b>いきなり割れる</b>（もろい）ので、衝突で潰れて吸収するような使い方には工夫が要ります。車体に<b>高張力鋼</b>を使うと、同じ強さを薄い板で出せるので軽くできますが、ヤング率は軟鋼と同じなので、<b>薄くすると剛性（たわみにくさ）は下がります</b>（5 章）。</p>
+
+<!-- ================= 3 ================= -->
+<h2 id="s3">3. 引張と圧縮：ボルトの締め付け</h2>
+<p>ボルトは、締め付けたときにボルト自身が引っ張られて伸び、その<b>軸力</b>（ボルトの引張力）で部品どうしを押し付けています。締め付けトルクと軸力の関係は次の式で表されます。</p>
+<div class="eq">F = T / ( K d )　　σ = F / A<sub>s</sub><span class="c">T：締め付けトルク、K：トルク係数（潤滑の状態で 0.15〜0.25、ふつう 0.2）、d：呼び径、A<sub>s</sub>：有効断面積（ねじ部の断面積）</span></div>
+<p>トルクのうち軸力になるのは 1 割ほどで、残りはねじ面と座面の摩擦で消えます。だから<b>潤滑の状態（K）が変わると、同じトルクでも軸力が大きく変わります</b>。ボルトの強度区分「10.9」は、引張強さ 1,000 MPa、降伏点がその 0.9 倍という意味です。</p>
+<div class="calc">
+<div><label>呼び径</label><select id="bD"><option>M6</option><option>M8</option><option>M10</option><option selected>M12</option><option>M14</option></select></div>
+<div><label>強度区分</label><select id="bC"><option>8.8</option><option selected>10.9</option><option>12.9</option></select></div>
+<div><label>締め付けトルク [N·m]</label><input id="bT" type="number" step="5" value="108"></div>
+<div><label>トルク係数 K</label><input id="bK" type="number" step="0.01" value="0.2"></div>
+</div>
+<div class="kpi" id="bKpi"></div>
+<p class="note">初期値は乗用車のホイールナット（M12、108 N·m）程度です。実際の応力には、締め付けるときのねじりも加わります（ここでは引張だけで計算）。</p>
+
+<!-- ================= 4 ================= -->
+<h2 id="s4">4. はりの曲げ：せん断力と曲げモーメント</h2>
+<p>横から力を受ける細長い部材を<b>はり</b>といいます。サスペンションのアーム、車体のサイドメンバー、ブレーキペダルなどがそうです。はりの中のある断面には、断面をずらそうとする<b>せん断力 V</b> と、断面を回そうとする<b>曲げモーメント M</b> が働きます。これを位置ごとに描いたものが<b>せん断力図</b>と<b>曲げモーメント図</b>です。</p>
+<div class="calc">
+<div><label>支え方</label><select id="g4S"><option value="cant">片持ち（左端を固定）</option><option value="ss">両端支持</option></select></div>
+<div><label>長さ L [m]</label><input id="g4L" type="number" step="0.1" value="0.3"></div>
+<div><label>荷重 P [kN]（下向き）</label><input id="g4P" type="number" step="0.5" value="2"></div>
+<div><label>荷重の位置 a [m]（左端から）</label><input id="g4A" type="number" step="0.05" value="0.3"></div>
+</div>
+<div class="kpi" id="g4Kpi"></div>
+<div class="chart"><h4>せん断力図 V(x)</h4><canvas id="cV" height="170"></canvas><div class="tip"></div></div>
+<div class="chart"><h4>曲げモーメント図 M(x)（下に凸に曲げる向きをプラス）</h4><canvas id="cM" height="190"></canvas><div class="tip"></div></div>
+<p>片持ちばりでは根元（固定した端）で、両端支持では荷重の位置で、曲げモーメントが最大になります。<b>壊れるのも、曲げモーメントが最大の場所</b>です。アームの根元が太くなっているのはこのためです。</p>
+
+<!-- ================= 5 ================= -->
+<h2 id="s5">5. 断面の形と曲げの強さ</h2>
+<p>曲げによる応力は、断面の中立軸（伸びも縮みもしない線）からの距離に比例し、表面で最大になります。</p>
+<div class="eq">σ<sub>max</sub> = M / Z　　Z = I / y<sub>max</sub><span class="c">I：断面二次モーメント（曲がりにくさ）、Z：断面係数（曲げの強さ）、y<sub>max</sub>：中立軸から表面までの距離</span></div>
+<p>I は「面積 × 中立軸からの距離の 2 乗」の合計なので、<b>材料を中立軸から遠くに置くほど</b>、同じ重さで曲がりにくく強くなります。パイプ・箱形・I 形の断面が使われる理由です。下の表は、<b>断面積（＝重さ）をほぼそろえた</b>断面の比較です（このページで計算）。</p>
+<div class="calc">
+<div><label>そろえる断面積 [mm²]</label><input id="z5A" type="number" step="50" value="400"></div>
+</div>
+<div id="z5Out" class="tbl"></div>
+
+<!-- ================= 6 ================= -->
+<h2 id="s6">6. はりのたわみ</h2>
+<p>曲げモーメントは、はりを少しずつ曲げます。その曲がり具合（曲率）は M / (E I) で、これを 2 回積分すると<b>たわみ</b>が求まります。代表的な場合は式になっています。</p>
+<div class="eq">片持ち（先端に荷重）：δ = P L³ / ( 3 E I )　　両端支持（中央に荷重）：δ = P L³ / ( 48 E I )<span class="c">長さの 3 乗に比例するので、長さが 2 倍になるとたわみは 8 倍になる</span></div>
+<p>4 章のはり（直径 30 mm の鋼の丸棒）のたわみを計算し、式の値と、曲げモーメントを数値で 2 回積分した値を比べます。</p>
+<div class="kpi" id="d6Kpi"></div>
+<div class="chart"><h4>たわみ y(x)（下向きをプラス）</h4><canvas id="cD" height="200"></canvas><div class="tip"></div><div class="legend"><span><i style="border-top:3px solid var(--acc)"></i>式</span><span><i style="border-top:3px dashed var(--acc2)"></i>数値積分</span></div></div>
+
+<!-- ================= 7 ================= -->
+<h2 id="s7">7. ねじり</h2>
+<p>ドライブシャフト、ステアリングシャフト、トーションバー、スタビライザーは<b>ねじり</b>を受けます。丸い軸では、せん断応力が表面で最大になり、ねじれ角は長さに比例します。</p>
+<div class="eq">τ<sub>max</sub> = T r / J　　θ = T L / ( G J )　　J = π ( D⁴ − d⁴ ) / 32<span class="c">T：トルク、r：半径、J：断面二次極モーメント、G：横弾性係数（鋼 79 GPa）、D・d：外径・内径</span></div>
+<p>ねじりも曲げと同じで、中心付近の材料はあまり働きません。<b>中空（パイプ）にすると、少し太くするだけで同じ強さのまま大きく軽くできます</b>。</p>
+<div class="calc">
+<div><label>トルク T [N·m]</label><input id="t7T" type="number" step="100" value="2000"></div>
+<div><label>中実軸の直径 [mm]</label><input id="t7D" type="number" step="1" value="26"></div>
+<div><label>中空軸の外径 [mm]</label><input id="t7O" type="number" step="1" value="32"></div>
+<div><label>中空軸の内径 [mm]</label><input id="t7I" type="number" step="1" value="24"></div>
+<div><label>長さ [mm]</label><input id="t7L" type="number" step="50" value="600"></div>
+</div>
+<div class="kpi" id="t7Kpi"></div>
+<p class="note">ドライブシャフトは、最大のトルクで十数度ねじれるほど柔らかく、駆動系のばねとしても働きます（ドライブラインの学習ノート）。初期値の 2,000 N·m は、エンジンのトルク 300 N·m × 1 速 3.5 × 終減速比 4.1 ÷ 左右 2 本、程度の大きさです。</p>
+
+<!-- ================= 8 ================= -->
+<h2 id="s8">8. 座屈</h2>
+<p>細長い棒を縦に押すと、強さに達する前に<b>急に横へ曲がって</b>しまいます。これが<b>座屈</b>です。ステアリングのタイロッドや、エンジンのコンロッドで問題になります。座屈が起きる荷重は、オイラーの式で求まります。</p>
+<div class="eq">P<sub>cr</sub> = π² E I / ( K L )²　　細長比 λ = K L / r（r = √( I / A )：断面二次半径）<span class="c">K：端の支え方で決まる係数（両端ピン 1、一端固定・他端自由 2、両端固定 0.5）。短い柱（λ が小さい）では、ジョンソンの式 σ<sub>cr</sub> = σ<sub>y</sub> − ( σ<sub>y</sub> λ / 2π )² / E を使う</span></div>
+<div class="calc">
+<div><label>パイプの外径 [mm]</label><input id="k8D" type="number" step="1" value="16"></div>
+<div><label>パイプの肉厚 [mm]</label><input id="k8T" type="number" step="0.5" value="2"></div>
+<div><label>長さ L [mm]</label><input id="k8L" type="number" step="10" value="350"></div>
+<div><label>端の支え方</label><select id="k8K"><option value="1">両端ピン（K = 1）</option><option value="2">一端固定・他端自由（K = 2）</option><option value="0.7">一端固定・他端ピン（K = 0.7）</option><option value="0.5">両端固定（K = 0.5）</option></select></div>
+<div><label>材料</label><select id="k8M"><option value="ss400">軟鋼</option><option value="hts">高張力鋼</option><option value="al">アルミ合金</option></select></div>
+<div><label>加わる圧縮力 [kN]</label><input id="k8F" type="number" step="1" value="8"></div>
+</div>
+<div class="kpi" id="k8Kpi"></div>
+<div class="chart"><h4>座屈する応力と細長比</h4><canvas id="cK" height="220"></canvas><div class="tip"></div><div class="legend"><span><i style="border-top:3px dashed var(--muted)"></i>オイラーの式</span><span><i style="border-top:3px solid var(--acc)"></i>使う値（短い柱はジョンソンの式）</span></div></div>
+
+<!-- ================= 9 ================= -->
+<h2 id="s9">9. 疲労と応力集中</h2>
+<p>降伏点より低い応力でも、<b>何万回、何百万回と繰り返す</b>と、表面の小さな傷から亀裂が育ってやがて折れます。これが<b>疲労</b>です。クランクシャフト、コイルばね、ホイール、サスペンションのアームなど、揺すられる部品の多くは疲労で寿命が決まります。応力の振れ幅と、壊れるまでの回数の関係を <b>S-N 線図</b>といいます。</p>
+<div class="chart"><h4>S-N 線図（鋼の目安：10³ 回で 0.9 σ<sub>u</sub>、10⁶ 回で疲労限度 0.5 σ<sub>u</sub>）</h4><canvas id="cN" height="230"></canvas><div class="tip"></div><div class="legend"><span><i style="border-top:3px solid var(--acc)"></i>S-N 線図</span><span><i style="border-top:3px dashed var(--acc2)"></i>入力した応力（補正後）</span></div></div>
+<p>鋼には、これより低い振れ幅なら何回繰り返しても壊れない<b>疲労限度</b>があります（アルミ合金にははっきりした疲労限度がありません）。引張の<b>平均応力</b>があると寿命は短くなるので、グッドマン線 σ<sub>a,eq</sub> = σ<sub>a</sub> / ( 1 − σ<sub>m</sub> / σ<sub>u</sub> ) で振れ幅を補正します。</p>
+<p>穴や段、溝のまわりでは応力が局部的に大きくなります（<b>応力集中</b>）。その倍率を<b>応力集中係数 K<sub>t</sub></b> といい、板の楕円の穴では K<sub>t</sub> = 1 + 2 √( a / ρ )（a：穴の半径方向の長さ、ρ：穴の端の丸みの半径）です。丸い穴でも 3 倍になり、鋭い切欠きではさらに大きくなります。<b>角を丸める</b>（R を付ける）、表面を磨く、ショットピーニングで表面に圧縮の応力を残す、などで寿命を延ばします。</p>
+<div class="calc">
+<div><label>引張強さ σ<sub>u</sub> [MPa]</label><input id="f9U" type="number" step="50" value="800"></div>
+<div><label>応力の振れ幅 σ<sub>a</sub> [MPa]（公称）</label><input id="f9A" type="number" step="10" value="120"></div>
+<div><label>平均応力 σ<sub>m</sub> [MPa]</label><input id="f9M" type="number" step="10" value="100"></div>
+<div><label>穴の長さ a [mm]</label><input id="f9a" type="number" step="0.5" value="2"></div>
+<div><label>穴の端の丸み ρ [mm]</label><input id="f9r" type="number" step="0.5" value="2"></div>
+</div>
+<div class="kpi" id="f9Kpi"></div>
+<p class="note">実際の疲労強度は、表面の状態、大きさ、環境、切欠きの感度などで大きく変わります。ここでは考え方を示す目安です。</p>
+
+<!-- ================= 10 ================= -->
+<h2 id="s10">10. 計算ツール：はりの設計</h2>
+<p>支え方・長さ・荷重と、断面の形・寸法・材料を選んで、最大の応力、安全率、たわみ、重さを計算します。たわみは式と数値積分の両方で求めます。</p>
+<div class="calc">
+<div><label>支え方</label><select id="xS"><option value="cant">片持ち</option><option value="ss">両端支持</option></select></div>
+<div><label>長さ L [m]</label><input id="xL" type="number" step="0.1" value="0.3"></div>
+<div><label>荷重 P [kN]</label><input id="xP" type="number" step="0.5" value="1.5"></div>
+<div><label>荷重の位置 a [m]</label><input id="xA" type="number" step="0.05" value="0.3"></div>
+<div><label>断面</label><select id="xT"><option value="round">丸棒</option><option value="pipe" selected>パイプ</option><option value="rect">長方形</option><option value="box">角パイプ（箱形）</option><option value="ibeam">I 形</option></select></div>
+<div><label>外径・幅 B [mm]</label><input id="xB" type="number" step="1" value="40"></div>
+<div><label>高さ H [mm]（丸・パイプは使わない）</label><input id="xH" type="number" step="1" value="40"></div>
+<div><label>肉厚 t [mm]</label><input id="xt" type="number" step="0.5" value="3"></div>
+<div><label>材料</label><select id="xM"><option value="ss400">軟鋼</option><option value="hts">高張力鋼</option><option value="al">アルミ合金</option><option value="cfrp">CFRP</option></select></div>
+</div>
+<div class="kpi" id="xKpi"></div>
+<div class="chart"><h4>表面の曲げ応力 σ(x) = |M(x)| / Z</h4><canvas id="cX1" height="200"></canvas><div class="tip"></div><div class="legend"><span><i style="border-top:3px solid var(--acc)"></i>応力</span><span><i style="border-top:3px dashed #d0402c"></i>降伏点</span></div></div>
+<div class="chart"><h4>たわみ y(x)</h4><canvas id="cX2" height="200"></canvas><div class="tip"></div></div>
+<p class="note">はりの理論（細長いはり、小さい変形、弾性の範囲）での計算です。薄肉の断面では、局部的なへこみ（局部座屈）も別に確かめる必要があります。</p>
+</div>
+
+<script>
+const $=id=>document.getElementById(id);
+const dark=matchMedia('(prefers-color-scheme: dark)');
+const css=n=>getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+const G=9.81;
+function prep(cv){const dpr=window.devicePixelRatio||1,w=cv.clientWidth,h=+cv.getAttribute('height');cv.width=w*dpr;cv.height=h*dpr;cv.style.height=h+'px';const c=cv.getContext('2d');c.setTransform(dpr,0,0,dpr,0,0);c.clearRect(0,0,w,h);c.font='12px "Yu Gothic UI",sans-serif';return {c,w,h};}
+const ticks=(lo,hi,n)=>{const st=Math.pow(10,Math.floor(Math.log10((hi-lo)/n)));const s=[1,2,2.5,5,10].map(m=>m*st).find(s=>(hi-lo)/s<=n)||st*10;const a=[];for(let x=Math.ceil(lo/s)*s;x<=hi+1e-9;x+=s)a.push(+x.toFixed(6));return a;};
+function frame(c,box,xr,yr,xl,yl,noGrid){
+  const {l,t,r,b}=box,X=x=>l+(x-xr[0])/(xr[1]-xr[0])*(r-l),Y=y=>b-(y-yr[0])/(yr[1]-yr[0])*(b-t);
+  c.strokeStyle=css('--grid');c.lineWidth=1;c.fillStyle=css('--muted');c.textAlign='right';c.textBaseline='middle';
+  ticks(yr[0],yr[1],5).forEach(y=>{if(!noGrid){c.beginPath();c.moveTo(l,Y(y));c.lineTo(r,Y(y));c.stroke();}c.fillText(y,l-5,Y(y));});
+  c.textAlign='center';c.textBaseline='top';ticks(xr[0],xr[1],7).forEach(x=>c.fillText(x,X(x),b+5));
+  c.strokeStyle=css('--muted');c.beginPath();c.moveTo(l,b);c.lineTo(r,b);c.stroke();
+  c.fillText(xl,(l+r)/2,b+20);c.save();c.translate(12,(t+b)/2);c.rotate(-Math.PI/2);c.fillText(yl,0,-6);c.restore();
+  return {X,Y};
+}
+function tip(cv,html,x,y){const t=cv.parentNode.querySelector('.tip');if(!html){t.style.display='none';return;}t.innerHTML=html;t.style.display='block';const pw=cv.parentNode.clientWidth;t.style.left=Math.max(4,Math.min(x+14,pw-t.offsetWidth-4))+'px';t.style.top=(y+10)+'px';}
+function line(c,pts,X,Y,col,w,dash){c.strokeStyle=col;c.lineWidth=w;c.lineJoin='round';c.setLineDash(dash||[]);c.beginPath();pts.forEach(([x,y],k)=>k?c.lineTo(X(x),Y(y)):c.moveTo(X(x),Y(y)));c.stroke();c.setLineDash([]);}
+function dot(c,x,y,col){c.fillStyle=col;c.strokeStyle=css('--bg');c.lineWidth=2;c.beginPath();c.arc(x,y,5,0,7);c.fill();c.stroke();}
+const num=id=>parseFloat($(id).value);
+function hover(cv,box,pick,draw){const c=cv.getContext('2d'),snap=c.getImageData(0,0,cv.width,cv.height);
+  cv.onmousemove=e=>{const rc=cv.getBoundingClientRect(),mx=e.clientX-rc.left,my=e.clientY-rc.top;if(mx<box.l||mx>box.r){c.putImageData(snap,0,0);tip(cv);return;}
+    c.putImageData(snap,0,0);const h=draw(c,pick(mx,my),mx,my);tip(cv,h,mx,my);};
+  cv.onmouseleave=()=>{c.putImageData(snap,0,0);tip(cv);};}
+const rpm=w=>w*60/(2*Math.PI);
+const ok=x=>Number.isFinite(x),TAU=2*Math.PI;
+// ---- 多項式・複素数・伝達関数 ----
+const pm=(a,b)=>{const r=new Array(a.length+b.length-1).fill(0);a.forEach((x,i)=>b.forEach((y,j)=>r[i+j]+=x*y));return r};
+const cmul=(a,b)=>[a[0]*b[0]-a[1]*b[1],a[0]*b[1]+a[1]*b[0]],cdiv=(a,b)=>{const d=b[0]*b[0]+b[1]*b[1];return[(a[0]*b[0]+a[1]*b[1])/d,(a[1]*b[0]-a[0]*b[1])/d]};
+function roots(c){let a=c.slice();while(a.length&&Math.abs(a[0])<1e-14)a.shift();const n=a.length-1;if(n<1)return[];a=a.map(x=>x/a[0]);let z=[];for(let i=0;i<n;i++){const ang=TAU*i/n+0.4,r=1+Math.max(...a.map(Math.abs));z.push([r*0.5*Math.cos(ang),r*0.5*Math.sin(ang)])}
+ for(let it=0;it<800;it++){let mx=0;for(let i=0;i<n;i++){let p=[1,0];for(let k=1;k<=n;k++){p=cmul(p,z[i]);p[0]+=a[k]}let q=[1,0];for(let j=0;j<n;j++)if(j!==i)q=cmul(q,[z[i][0]-z[j][0],z[i][1]-z[j][1]]);const d=cdiv(p,q);z[i]=[z[i][0]-d[0],z[i][1]-d[1]];mx=Math.max(mx,Math.hypot(d[0],d[1]))}if(mx<1e-12)break}
+ return z.map(([x,y])=>[Math.abs(x)<1e-9?0:x,Math.abs(y)<1e-7?0:y])}
+// 可制御正準形で数値積分。u(t) 関数、むだ時間 L、インパルスは初期状態で
+function tfSim(num,den,uf,T,opt){opt=opt||{};let a=den.slice();while(a.length&&Math.abs(a[0])<1e-14)a.shift();const n=a.length-1,a0=a[0];a=a.map(x=>x/a0);let b=num.map(x=>x/a0);while(b.length<n+1)b.unshift(0);if(b.length>n+1)return null;
+ const D=b[0],C=[];for(let i=1;i<=n;i++)C.push(b[n-i+1]-a[n-i+1]*D);const L=opt.L||0,N=opt.N||4000,dt=T/N,sub=Math.max(1,Math.ceil(dt*Math.max(1,...roots(den).map(p=>Math.hypot(p[0],p[1])))/0.05)),h=dt/sub;
+ const f=(x,u)=>{const d=new Array(n);for(let i=0;i<n-1;i++)d[i]=x[i+1];let s=u;for(let i=0;i<n;i++)s-=a[n-i]*x[i];d[n-1]=s;return d};
+ let x=new Array(n).fill(0);const ud=t=>t<L?0:uf(t-L);if(opt.imp){if(n===0)return null;if(L===0)x[n-1]=1}let impDone=!opt.imp||L===0;const out=[];
+ for(let k=0;k<=N;k++){const t=k*dt;if(!impDone&&t>=L){x[n-1]+=1;impDone=true}const u=opt.imp?0:ud(t);let y=D*u;for(let i=0;i<n;i++)y+=C[i]*x[i];out.push([t,y,opt.imp?(Math.abs(t-L)<dt/2?1:0):u]);if(!ok(y)||Math.abs(y)>1e9)break;
+  for(let s=0;s<sub;s++){const tt=t+s*h,u1=opt.imp?0:ud(tt),u2=opt.imp?0:ud(tt+h/2),u3=opt.imp?0:ud(tt+h);const k1=f(x,u1),x2=x.map((v,i)=>v+k1[i]*h/2),k2=f(x2,u2),x3=x.map((v,i)=>v+k2[i]*h/2),k3=f(x3,u2),x4=x.map((v,i)=>v+k3[i]*h),k4=f(x4,u3);x=x.map((v,i)=>v+h/6*(k1[i]+2*k2[i]+2*k3[i]+k4[i]))}}
+ return out}
+function stepInfo(d,fv){let mx=-1e9,tp=0,ts=0,t10=null,t90=null;d.forEach(([t,y])=>{if(y>mx){mx=y;tp=t}if(t10===null&&y>=0.1*fv)t10=t;if(t90===null&&y>=0.9*fv)t90=t;if(Math.abs(y-fv)>0.02*Math.abs(fv))ts=t});return{os:fv?Math.max(0,(mx-fv)/Math.abs(fv)*100):0,tp,ts,tr:t90!==null&&t10!==null?t90-t10:NaN,settled:ts<d[d.length-1][0]*0.97,mn:Math.min(...d.map(p=>p[1]))}}
+function plotT(id,series,T,xl,yl,yr,extra){const cv=$(id),{c,w,h}=prep(cv),box={l:46,t:12,r:w-12,b:h-38};let lo=Infinity,hi=-Infinity;series.forEach(s=>s.d.forEach(p=>{if(ok(p[1])){lo=Math.min(lo,p[1]);hi=Math.max(hi,p[1])}}));
+ if(yr){lo=yr[0];hi=yr[1]}else{const m=(hi-lo)*0.08||0.5;lo-=m;hi+=m}const {X,Y}=frame(c,box,[0,T],[lo,hi],xl,yl);c.save();c.beginPath();c.rect(box.l,box.t,box.r-box.l,box.b-box.t);c.clip();if(extra)extra(c,X,Y);
+ series.forEach(s=>line(c,s.d.map(p=>[p[0],Math.max(lo-1e3,Math.min(hi+1e3,p[1]))]),X,Y,s.col,s.w||2.5,s.dash));c.restore();
+ hover(cv,box,mx=>Math.max(0,Math.min(T,(mx-box.l)/(box.r-box.l)*T)),(cc,t)=>{let html=`<b>${t.toFixed(2)} s</b>`;series.forEach(s=>{if(!s.name)return;const i=Math.min(s.d.length-1,Math.max(0,Math.round(t/T*(s.d.length-1))));const p=s.d[i];if(!p)return;if(p[1]>=lo&&p[1]<=hi)dot(cc,X(p[0]),Y(p[1]),s.col);html+=`<br>${s.name} ${p[1].toFixed(3)}`});return html});return{X,Y,box,c}}
+const C=n=>css(n);
+// s 平面の描画
+function splane(id,poles,zeros,opt){opt=opt||{};const cv=$(id),{c,w,h}=prep(cv),box={l:46,t:12,r:w-12,b:h-30};const all=poles.concat(zeros||[]),R=opt.R||Math.max(2,...all.map(p=>Math.max(Math.abs(p[0]),Math.abs(p[1]))))*1.25;
+ const xr=[-R*1.7,R*0.45],yr=[-R,R];const X=x=>box.l+(x-xr[0])/(xr[1]-xr[0])*(box.r-box.l),Y=y=>box.b-(y-yr[0])/(yr[1]-yr[0])*(box.b-box.t);
+ if(opt.region)opt.region(c,X,Y,xr,yr,box);
+ c.fillStyle=css('--acc2');c.globalAlpha=0.07;c.fillRect(X(0),box.t,box.r-X(0),box.b-box.t);c.globalAlpha=1;
+ c.strokeStyle=css('--grid');c.lineWidth=1;c.fillStyle=css('--muted');c.textAlign='center';c.textBaseline='top';ticks(xr[0],xr[1],8).forEach(x=>{c.beginPath();c.moveTo(X(x),box.t);c.lineTo(X(x),box.b);c.stroke();c.fillText(x,X(x),box.b+3)});
+ c.textAlign='right';c.textBaseline='middle';ticks(yr[0],yr[1],6).forEach(y=>{c.beginPath();c.moveTo(box.l,Y(y));c.lineTo(box.r,Y(y));c.stroke();c.fillText(y,box.l-4,Y(y))});
+ c.strokeStyle=css('--fg');c.lineWidth=1.4;c.beginPath();c.moveTo(box.l,Y(0));c.lineTo(box.r,Y(0));c.moveTo(X(0),box.t);c.lineTo(X(0),box.b);c.stroke();
+ c.fillStyle=css('--muted');c.textAlign='right';c.textBaseline='top';c.fillText('虚部 jω',X(0)-4,box.t+2);c.textAlign='right';c.fillText('実部 σ',box.r-2,Y(0)+3);c.fillStyle=css('--acc2');c.fillText('不安定（右半分）',box.r-2,box.t+2);c.fillStyle=css('--acc3');c.textAlign='left';c.fillText('安定（左半分）',box.l+4,box.t+2);
+ c.lineWidth=2.5;poles.forEach(([x,y])=>{const px=X(x),py=Y(y),s=6;c.strokeStyle=x>1e-9?css('--acc2'):css('--acc');c.beginPath();c.moveTo(px-s,py-s);c.lineTo(px+s,py+s);c.moveTo(px+s,py-s);c.lineTo(px-s,py+s);c.stroke()});
+ (zeros||[]).forEach(([x,y])=>{c.strokeStyle=css('--acc4');c.beginPath();c.arc(X(x),Y(y),6,0,7);c.stroke()});
+ hover(cv,box,(mx,my)=>[xr[0]+(mx-box.l)/(box.r-box.l)*(xr[1]-xr[0]),yr[0]+(box.b-my)/(box.b-box.t)*(yr[1]-yr[0])],(cc,p)=>`σ = ${p[0].toFixed(2)}、ω = ${p[1].toFixed(2)}`);return{X,Y}}
+// ---- 共通（A7 と同じ） ----
+const warnK=(id,m)=>$(id).innerHTML=`<div><small>入力</small><b class="warn">${m}</b></div>`;
+const kp=(l,v,s,cls)=>`<div><small>${l}</small><b class="${cls||''}">${v}</b>${s?`<small>${s}</small>`:''}</div>`;
+const DEG=Math.PI/180,KMH=3.6;
+const f1=x=>x.toFixed(1),f2=x=>x.toFixed(2),f3=x=>x.toFixed(3);
+const cross=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]],dot3=(a,b)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2],nrm3=a=>Math.hypot(a[0],a[1],a[2]);
+const mm3=(A,B)=>A.map(r=>B[0].map((_,j)=>r[0]*B[0][j]+r[1]*B[1][j]+r[2]*B[2][j]));
+const RX=a=>{const c=Math.cos(a),s=Math.sin(a);return[[1,0,0],[0,c,-s],[0,s,c]]},RY=a=>{const c=Math.cos(a),s=Math.sin(a);return[[c,0,s],[0,1,0],[-s,0,c]]},RZ=a=>{const c=Math.cos(a),s=Math.sin(a);return[[c,-s,0],[s,c,0],[0,0,1]]};
+function interp(d,x){if(!d.length||x<d[0][0]||x>d[d.length-1][0])return null;let lo=0,hi=d.length-1;while(hi-lo>1){const m=(lo+hi)>>1;if(d[m][0]<=x)lo=m;else hi=m}const a=d[lo],b=d[hi];if(b[0]===a[0])return a[1];return a[1]+(b[1]-a[1])*(x-a[0])/(b[0]-a[0])}
+// 汎用の折れ線グラフ（横軸は任意の量）
+function plotG(id,series,xr,yr,xl,yl,o){o=o||{};const cv=$(id),{c,w,h}=prep(cv),box={l:50,t:12,r:w-12,b:h-38};
+ if(!yr){let lo=Infinity,hi=-Infinity;series.forEach(s=>s.d.forEach(p=>{if(ok(p[1])){lo=Math.min(lo,p[1]);hi=Math.max(hi,p[1])}}));const m=(hi-lo)*0.08||0.5;yr=[lo-m,hi+m]}
+ const {X,Y}=frame(c,box,xr,yr,xl,yl);c.save();c.beginPath();c.rect(box.l,box.t,box.r-box.l,box.b-box.t);c.clip();if(o.extra)o.extra(c,X,Y);
+ series.forEach(s=>line(c,s.d.map(p=>[p[0],Math.max(yr[0]-1e3,Math.min(yr[1]+1e3,p[1]))]),X,Y,s.col,s.w||2.5,s.dash));if(o.after)o.after(c,X,Y);c.restore();
+ hover(cv,box,mx=>xr[0]+(mx-box.l)/(box.r-box.l)*(xr[1]-xr[0]),(cc,x)=>{let html=`<b>${x.toFixed(o.xd===undefined?2:o.xd)}${o.xu||''}</b>`;series.forEach(s=>{if(!s.name)return;const v=interp(s.d,x);if(v===null||!ok(v))return;if(v>=yr[0]&&v<=yr[1])dot(cc,X(x),Y(v),s.col);html+=`<br>${s.name} ${v.toFixed(o.yd===undefined?2:o.yd)}${o.yu||''}`});return html});return{X,Y}}
+const vline=(x,col,dash)=>(c,X,Y)=>{c.strokeStyle=col;c.lineWidth=1.2;c.setLineDash(dash||[3,3]);c.beginPath();c.moveTo(X(x),0);c.lineTo(X(x),2000);c.stroke();c.setLineDash([])};
+const hline=(y,col,dash)=>(c,X,Y)=>{c.strokeStyle=col;c.lineWidth=1.2;c.setLineDash(dash||[4,4]);c.beginPath();c.moveTo(0,Y(y));c.lineTo(4000,Y(y));c.stroke();c.setLineDash([])};
+const both=(...fs)=>(c,X,Y)=>fs.forEach(f=>f&&f(c,X,Y));
+function rk4(f,x,h){const k1=f(x),k2=f(x.map((v,i)=>v+h/2*k1[i])),k3=f(x.map((v,i)=>v+h/2*k2[i])),k4=f(x.map((v,i)=>v+h*k3[i]));return x.map((v,i)=>v+h/6*(k1[i]+2*k2[i]+2*k3[i]+k4[i]))}
+const vecS=(v,u)=>`(${v.map(x=>(Math.abs(x)<5e-10?0:x).toFixed(2)).join(', ')})${u?' '+u:''}`;
+
+// ---- A2 材料力学 ----
+// 材料：E [GPa]、G [GPa]、σy・σu [MPa]、ρ [kg/m³]、eu：一様伸び、ef：破断伸び、brittle：もろい
+const MATS={ss400:{n:'軟鋼（SS400）',E:206,G:79,sy:245,su:450,rho:7850,eu:0.15,ef:0.28},
+ hts:{n:'高張力鋼（980 MPa 級）',E:206,G:79,sy:700,su:980,rho:7850,eu:0.07,ef:0.12},
+ al:{n:'アルミ合金（A6061-T6）',E:69,G:26,sy:275,su:310,rho:2700,eu:0.08,ef:0.12},
+ cfrp:{n:'CFRP（炭素繊維強化樹脂・擬似等方）',E:60,G:23,sy:600,su:600,rho:1550,eu:0.01,ef:0.01,brittle:true}};
+// 公称応力-ひずみ線図（ε → σ [MPa]）
+function ssCurve(m,e){const E=m.E*1000,ey=m.sy/E;if(m.brittle)return e<=m.ef?E*e:NaN;if(e<=ey)return E*e;
+ if(e<=m.eu){const u=(e-ey)/(m.eu-ey);return m.sy+(m.su-m.sy)*(1-Math.pow(1-u,2))}if(e<=m.ef){const u=(e-m.eu)/(m.ef-m.eu);return m.su*(1-0.18*u*u)}return NaN}
+// 断面（寸法は mm）。A [mm²]、I [mm⁴]（高さ方向の曲げ）、Z [mm³]、J [mm⁴]（ねじり：丸棒とパイプだけ）、H：高さ
+function section(t,d){const P=Math.PI;switch(t){
+ case'round':return{A:P*d.D**2/4,I:P*d.D**4/64,H:d.D,J:P*d.D**4/32,ok:d.D>0};
+ case'pipe':{const di=d.D-2*d.t;return{A:P*(d.D**2-di**2)/4,I:P*(d.D**4-di**4)/64,H:d.D,J:P*(d.D**4-di**4)/32,ok:d.D>0&&d.t>0&&di>=0}}
+ case'rect':return{A:d.B*d.H,I:d.B*d.H**3/12,H:d.H,ok:d.B>0&&d.H>0};
+ case'box':{const bi=d.B-2*d.t,hi=d.H-2*d.t;return{A:d.B*d.H-bi*hi,I:(d.B*d.H**3-bi*hi**3)/12,H:d.H,ok:d.B>0&&d.H>0&&bi>=0&&hi>=0}}
+ case'ibeam':{const hw=d.H-2*d.t;return{A:2*d.B*d.t+d.t*hw,I:(d.B*d.H**3-(d.B-d.t)*hw**3)/12,H:d.H,ok:d.B>0&&d.H>0&&hw>0&&d.B>=d.t}}}}
+const secZ=s=>s.I/(s.H/2);
+// はり：sup = 'cant'（x=0 で固定、片持ち）/'ss'（両端支持）、P [N] を位置 a [m] に下向き、L [m]、EI [N·m²]
+// 曲げモーメント M（下に凸に曲げる向き＝サギングを正）、せん断力 V、たわみ y（下向きを正）
+function beamM(sup,L,P,a,x){if(sup==='cant')return x<a?-P*(a-x):0;const b=L-a;return x<=a?P*b*x/L:P*a*(L-x)/L}
+function beamV(sup,L,P,a,x){if(sup==='cant')return x<a?P:0;const b=L-a;return x<a?P*b/L:-P*a/L}
+function beamY(sup,L,P,a,EI,x){if(sup==='cant')return x<=a?P*x*x*(3*a-x)/(6*EI):P*a*a*(3*x-a)/(6*EI);const b=L-a;
+ return x<=a?P*b*x*(L*L-b*b-x*x)/(6*EI*L):P*a*(L-x)*(L*L-a*a-(L-x)**2)/(6*EI*L)}
+// たわみを M / EI の 2 回積分で数値計算（式の確かめ用）
+function beamYnum(sup,L,P,a,EI,n){const h=L/n,th=[0],y=[0];for(let i=0;i<n;i++){const x=i*h,k1=-beamM(sup,L,P,a,x)/EI,k2=-beamM(sup,L,P,a,x+h/2)/EI,k3=-beamM(sup,L,P,a,x+h)/EI;
+  th.push(th[i]+h*(k1+4*k2+k3)/6);y.push(y[i]+h*(th[i]+th[i+1])/2-h*h*(k3-k1)/12)}
+ // y″ = −M/EI（下向き正）。片持ち：y(0)=y′(0)=0。両端支持：y(L)=0 となるよう傾きを補正
+ if(sup==='ss'){const c=y[n]/L;return y.map((v,i)=>v-c*i*h)}return y}
+// ねじり（丸棒・パイプ）：τ = T r / J、θ = T L / (G J)
+const torsion=(T,D,di,L,G)=>{const J=Math.PI*(D**4-di**4)/32;return{tau:T*(D/2)/J,th:T*L/(G*J),J}};
+// 座屈：オイラーと、短い柱のジョンソンの式。K：有効長さの係数
+function buckle(E,sy,I,A,L,K){const r=Math.sqrt(I/A),lam=K*L/r,lc=Math.sqrt(2*Math.PI**2*E/sy),se=Math.PI**2*E/lam**2,sj=sy-(sy*lam/(2*Math.PI))**2/E;return{lam,lc,se,sj,scr:lam>=lc?se:sj,euler:lam>=lc,r}}
+// 疲労：S-N 線図（鋼の目安。10³ 回で 0.9 σu、10⁶ 回で疲労限度 0.5 σu）。グッドマン線で平均応力を補正
+function snLife(su,Sa,Sm){const Se=0.5*Math.min(su,1400),Sf=0.9*su,eq=Sa/(1-Sm/su);if(Sm>=su||eq<=0)return{eq,N:NaN,Se};if(eq<=Se)return{eq,N:Infinity,Se};if(eq>=Sf)return{eq,N:1e3,Se};
+ const b=-Math.log10(Sf/Se)/3;return{eq,N:1e3*Math.pow(eq/Sf,1/b),Se}}
+const snCurve=(su,N)=>{const Se=0.5*Math.min(su,1400),Sf=0.9*su,b=-Math.log10(Sf/Se)/3;return N<=1e3?Sf:N>=1e6?Se:Sf*Math.pow(N/1e3,b)};
+// ボルト：締め付けトルク T [N·m]、呼び径 d [mm]、トルク係数 K → 軸力 F = T / (K d)
+const BOLTS={M6:20.1,M8:36.6,M10:58.0,M12:84.3,M14:115};
+const BCLS={'8.8':{proof:600,sy:640,su:800},'10.9':{proof:830,sy:940,su:1040},'12.9':{proof:970,sy:1100,su:1220}};
+// ---- A2 ----
+const f0=x=>x.toFixed(0);
+const kN=x=>x*1000;
+// ---- 1 ----
+function m1Run(){const m=MATS[$('m1M').value],F=num('m1F')*1000,D=num('m1D'),L=num('m1L');if(![F,D,L].every(ok)||D<=0||L<=0)return warnK('m1Kpi','直径と長さは正の数にしてください');
+ const A=Math.PI*D*D/4,s=F/A,e=s/(m.E*1000),sf=m.sy/Math.abs(s);
+ $('m1Kpi').innerHTML=kp('断面積',`${f1(A)} mm²`,'')+kp('応力 σ',`${f1(s)} MPa`,`= N/mm²`)+kp('ひずみ ε',`${(e*100).toFixed(3)} %`,`E = ${m.E} GPa`)+kp('伸び ΔL',`${f3(e*L)} mm`,`長さ ${L} mm`)+kp(m.brittle?'破断までの安全率':'降伏までの安全率',f2(sf),sf<1?'降伏する（元に戻らない）':sf<1.5?'余裕が小さい':'',sf<1.5?'warn':'')}
+// ---- 2 ----
+function ssRun(){const S=[['ss400','--acc'],['hts','--acc2'],['al','--acc3'],['cfrp','--muted']].map(([k,c])=>{const m=MATS[k],d=[];for(let i=0;i<=600;i++){const e=0.3*i/600,s=ssCurve(m,e);if(ok(s))d.push([e*100,s])}return{d,col:C(c),name:m.n}});
+ plotG('cSS',S,[0,30],[0,1100],'ひずみ [%]','応力 [MPa]',{xu:' %',xd:2,yu:' MPa',yd:0})}
+// ---- 3 ----
+function bRun(){const dn=$('bD').value,d=+dn.slice(1),As=BOLTS[dn],c=BCLS[$('bC').value],T=num('bT'),K=num('bK');if(![T,K].every(ok)||T<=0||K<=0)return warnK('bKpi','トルクと K は正の数にしてください');
+ const F=T/(K*d/1000),s=F/As,r=s/c.sy,dl=s/206000*(4*d);
+ $('bKpi').innerHTML=kp('軸力 F',`${f1(F/1000)} kN`,`= ${f0(T)} / (${K} × ${d/1000} m)`)+kp('ボルトの応力',`${f0(s)} MPa`,`有効断面積 ${As} mm²`)+kp('降伏点に対する割合',`${f0(r*100)} %`,`強度区分 ${$('bC').value}：降伏点 ${c.sy} MPa`,r>0.9?'warn':'')+kp('K が 0.15（よく潤滑）なら',`${f1(T/(0.15*d/1000)/1000)} kN`,`応力 ${f0(T/(0.15*d/1000)/As)} MPa`,T/(0.15*d/1000)/As>c.sy?'warn':'')+kp('ボルトの伸び（目安）',`${f3(dl)} mm`,`締め付け長さ 4d = ${4*d} mm として`)}
+// ---- 4・6 ----
+const BAR30={E:206e9,I:Math.PI*0.03**4/64};
+function g4Run(){const sup=$('g4S').value,L=num('g4L'),P=num('g4P')*1000,a=num('g4A');if(![L,P,a].every(ok)||L<=0||a<0||a>L)return warnK('g4Kpi','0 ≤ a ≤ L にしてください');
+ const xs=[];for(let i=0;i<=400;i++)xs.push(L*i/400);const V=xs.map(x=>[x,beamV(sup,L,P,a,x)/1000]),M=xs.map(x=>[x,beamM(sup,L,P,a,x)]),Mx=M.reduce((p,q)=>Math.abs(q[1])>Math.abs(p[1])?q:p);
+ $('g4Kpi').innerHTML=kp('最大の曲げモーメント',`${f0(Math.abs(Mx[1]))} N·m`,`x = ${f3(Mx[0])} m（${sup==='cant'?'根元':'荷重の位置'}）`)+kp('支点の反力',sup==='cant'?`${f2(P/1000)} kN`:`${f2(P*(L-a)/L/1000)}・${f2(P*a/L/1000)} kN`,sup==='cant'?`根元のモーメント ${f0(P*a)} N·m`:'左・右')+kp("直径 30 mm の鋼の丸棒なら",`${f0(Math.abs(Mx[1])*1000/(Math.PI*30**3/32))} MPa`,'表面の最大の曲げ応力');
+ plotG('cV',[{d:V,col:C('--acc2'),name:'V'}],[0,L],null,'x [m]','V [kN]',{xu:' m',xd:3,yu:' kN',extra:hline(0,C('--muted'))});
+ plotG('cM',[{d:M,col:C('--acc'),name:'M'}],[0,L],null,'x [m]','M [N·m]',{xu:' m',xd:3,yu:' N·m',yd:0,extra:hline(0,C('--muted'))});
+ // 6. たわみ（同じはり、直径 30 mm の鋼）
+ const EI=BAR30.E*BAR30.I,n=400,yn=beamYnum(sup,L,P,a,EI,n),yf=xs.map(x=>beamY(sup,L,P,a,EI,x)),im=yf.reduce((b,v,i)=>v>yf[b]?i:b,0),err=Math.max(...yf.map((v,i)=>Math.abs(v-yn[i])))/Math.max(...yf);
+ const std=sup==='cant'?P*L**3/(3*EI):P*L**3/(48*EI);
+ $('d6Kpi').innerHTML=kp('最大のたわみ（式）',`${f3(yf[im]*1000)} mm`,`x = ${f3(xs[im])} m`)+kp('数値積分との差',`${(err*100).toExponential(1)} %`,'式と一致')+kp(sup==='cant'?'先端に荷重なら P L³/(3EI)':'中央に荷重なら P L³/(48EI)',`${f3(std*1000)} mm`,'同じ P・L のとき')+kp('長さを 2 倍にすると',`${f3(beamY(sup,2*L,P,2*a,EI,sup==='cant'?2*L:2*xs[im])*1000)} mm`,'約 8 倍');
+ plotG('cD',[{d:xs.map((x,i)=>[x,yf[i]*1000]),col:C('--acc'),name:'式'},{d:xs.map((x,i)=>[x,yn[i]*1000]),col:C('--acc2'),name:'数値積分',dash:[6,4]}],[0,L],null,'x [m]','たわみ [mm]',{xu:' m',xd:3,yu:' mm',yd:4,extra:hline(0,C('--muted'))})}
+// ---- 5 ----
+const SHAPES=[['丸棒','round',{D:1}],['パイプ（肉厚 = 外径の 1/10）','pipe',{D:1,t:0.1}],['長方形（縦長 1:2）','rect',{B:0.5,H:1}],['長方形（横長 2:1）','rect',{B:1,H:0.5}],['角パイプ（肉厚 = 幅の 1/10）','box',{B:1,H:1,t:0.1}],['I 形（幅 = 高さ、肉厚 = 1/10）','ibeam',{B:1,H:1,t:0.1}]];
+function z5Run(){const A=num('z5A');if(!ok(A)||A<=0)return;const rows=SHAPES.map(([n,t,d])=>{const s0=section(t,d),k=Math.sqrt(A/s0.A),dd=Object.fromEntries(Object.entries(d).map(([q,v])=>[q,v*k])),s=section(t,dd);return{n,s,dd,Z:secZ(s)}}),r0=rows[0];
+ $('z5Out').innerHTML='<table class="num"><tr><th>断面</th><th>寸法 [mm]</th><th>I [mm⁴]</th><th>Z [mm³]</th><th>曲がりにくさ（丸棒 = 1）</th><th>曲げの強さ（丸棒 = 1）</th></tr>'+rows.map(r=>`<tr><td style="text-align:left">${r.n}</td><td>${Object.entries(r.dd).map(([q,v])=>q+' '+f1(v)).join('、')}</td><td>${f0(r.s.I)}</td><td>${f0(r.Z)}</td><td>${f2(r.s.I/r0.s.I)}</td><td>${f2(r.Z/r0.Z)}</td></tr>`).join('')+'</table><p class="note">断面積が同じなので、重さも同じです。曲げは高さ方向（縦向き）にかかるとしています。</p>'}
+// ---- 7 ----
+function t7Run(){const T=num('t7T'),D=num('t7D'),O=num('t7O'),I=num('t7I'),L=num('t7L');if(![T,D,O,I,L].every(ok)||D<=0||O<=I||I<0||L<=0)return warnK('t7Kpi','外径 > 内径 ≥ 0 にしてください');
+ const G=79000,s=torsion(T*1000,D,0,L,G),h=torsion(T*1000,O,I,L,G),ms=Math.PI*D*D/4*L*7.85e-6,mh=Math.PI*(O*O-I*I)/4*L*7.85e-6;
+ $('t7Kpi').innerHTML=kp('中実軸のせん断応力',`${f0(s.tau)} MPa`,`ねじれ角 ${f2(s.th/DEG)}°`)+kp('中空軸のせん断応力',`${f0(h.tau)} MPa`,`ねじれ角 ${f2(h.th/DEG)}°`)+kp('重さ',`${f2(ms)} kg → ${f2(mh)} kg`,`中空にすると ${f0((1-mh/ms)*100)}% 軽い`)+kp('ねじり剛性の比（中空 ÷ 中実）',f2(s.th/h.th),'1 より大きいほどねじれにくい')}
+// ---- 8 ----
+function k8Run(){const D=num('k8D'),t=num('k8T'),L=num('k8L'),K=+$('k8K').value,m=MATS[$('k8M').value],F=num('k8F')*1000;if(![D,t,L,F].every(ok)||D<=0||t<=0||2*t>D||L<=0)return warnK('k8Kpi','外径・肉厚・長さを確かめてください');
+ const s=section('pipe',{D,t}),E=m.E*1000,b=buckle(E,m.sy,s.I,s.A,L,K),Pcr=b.scr*s.A,sf=Pcr/F;
+ $('k8Kpi').innerHTML=kp('細長比 λ',f0(b.lam),`境目 ${f0(b.lc)}（${b.euler?'長い柱：オイラー':'短い柱：ジョンソン'}）`)+kp('座屈荷重 P<sub>cr</sub>',`${f1(Pcr/1000)} kN`,`オイラーの式だけなら ${f1(b.se*s.A/1000)} kN`)+kp('座屈に対する安全率',f2(sf),sf<2?'余裕が小さい':'',sf<2?'warn':'')+kp('圧縮応力',`${f0(F/s.A)} MPa`,`降伏点 ${m.sy} MPa`);
+ const eu=[],us=[];for(let i=1;i<=300;i++){const l=i;eu.push([l,Math.PI**2*E/l**2]);us.push([l,l>=b.lc?Math.PI**2*E/l**2:m.sy-(m.sy*l/(2*Math.PI))**2/E])}
+ plotG('cK',[{d:eu,col:C('--muted'),dash:[6,4],w:2,name:'オイラー'},{d:us,col:C('--acc'),name:'使う値'}],[0,300],[0,m.sy*1.3],'細長比 λ','σ<sub>cr</sub> [MPa]'.replace(/<[^>]*>/g,''),{xd:0,yu:' MPa',yd:0,extra:both(vline(b.lam,C('--acc2')),hline(F/s.A,'#d0402c'))})}
+// ---- 9 ----
+function f9Run(){const su=num('f9U'),Sa=num('f9A'),Sm=num('f9M'),a=num('f9a'),r=num('f9r');if(![su,Sa,Sm,a,r].every(ok)||su<=0||Sa<=0||a<0||r<=0)return warnK('f9Kpi','入力の範囲を確かめてください');
+ const Kt=1+2*Math.sqrt(a/r),L0=snLife(su,Sa,Sm),L1=snLife(su,Sa*Kt,Sm*Kt),fmt=N=>!ok(N)&&N!==Infinity?'—（すぐ壊れる）':N===Infinity?'壊れない（疲労限度以下）':N<=1e3?"1,000 回以下":(()=>{const e=Math.floor(Math.log10(N));return`${(N/10**e).toFixed(1)} × 10<sup>${e}</sup> 回`})();
+ $('f9Kpi').innerHTML=kp('疲労限度',`${f0(L0.Se)} MPa`,'0.5 σu')+kp('穴がないとき',fmt(L0.N),`補正後の振れ幅 ${f0(L0.eq)} MPa`)+kp('応力集中係数 K<sub>t</sub>',f2(Kt),'1 + 2 √(a / ρ)')+kp('穴があるとき',fmt(L1.N),`補正後の振れ幅 ${ok(L1.eq)?f0(L1.eq):'—'} MPa`,L1.N<1e7?'warn':'');
+ const d=[];for(let i=0;i<=60;i++){const N=Math.pow(10,2+i*6/60);d.push([2+i*6/60,snCurve(su,N)])}
+ plotG('cN',[{d,col:C('--acc'),name:'S-N'}],[2,8],[0,su],'繰り返し数 log₁₀ N','応力の振れ幅 [MPa]',{xd:2,yu:' MPa',yd:0,extra:both(hline(L0.eq,C('--acc2')),hline(ok(L1.eq)?L1.eq:0,'#d0402c'))})}
+// ---- 10 ----
+function xRun(){const sup=$('xS').value,L=num('xL'),P=num('xP')*1000,a=num('xA'),t=$('xT').value,B=num('xB'),Hh=num('xH'),th=num('xt'),m=MATS[$('xM').value];
+ if(![L,P,a,B,Hh,th].every(ok)||L<=0||a<0||a>L)return warnK('xKpi','0 ≤ a ≤ L にしてください');
+ const d=t==='round'?{D:B}:t==='pipe'?{D:B,t:th}:t==='rect'?{B,H:Hh}:{B,H:Hh,t:th},s=section(t,d);if(!s.ok)return warnK('xKpi','寸法を確かめてください（肉厚が大きすぎるなど）');
+ const Z=secZ(s),EI=m.E*1e9*s.I*1e-12,xs=[];for(let i=0;i<=400;i++)xs.push(L*i/400);const sg=xs.map(x=>Math.abs(beamM(sup,L,P,a,x))*1000/Z),smax=Math.max(...sg),yf=xs.map(x=>beamY(sup,L,P,a,EI,x)),yn=beamYnum(sup,L,P,a,EI,400),ymax=Math.max(...yf),mass=s.A*1e-6*L*m.rho,sf=m.sy/smax;
+ $('xKpi').innerHTML=kp('最大の曲げ応力',`${f0(smax)} MPa`,`Z = ${f0(Z)} mm³`)+kp(m.brittle?'破断までの安全率':'降伏までの安全率',f2(sf),sf<1?'壊れる／曲がったまま戻らない':sf<1.5?'余裕が小さい':'十分',sf<1.5?'warn':'')+kp('最大のたわみ',`${f2(ymax*1000)} mm`,`数値積分 ${f2(Math.max(...yn)*1000)} mm`)+kp('重さ',`${f3(mass)} kg`,`断面積 ${f0(s.A)} mm²・${m.n}`)+kp('曲げ剛性 E I',`${f0(EI)} N·m²`,'大きいほどたわみにくい');
+ plotG('cX1',[{d:xs.map((x,i)=>[x,sg[i]]),col:C('--acc'),name:'σ'}],[0,L],[0,Math.max(smax,m.sy)*1.1],'x [m]','応力 [MPa]',{xu:' m',xd:3,yu:' MPa',yd:0,extra:hline(m.sy,'#d0402c')});
+ plotG('cX2',[{d:xs.map((x,i)=>[x,yf[i]*1000]),col:C('--acc2'),name:'y'}],[0,L],null,'x [m]','たわみ [mm]',{xu:' m',xd:3,yu:' mm',yd:3,extra:hline(0,C('--muted'))})}
+
+let tmr=null;const later=f=>{clearTimeout(tmr);tmr=setTimeout(f,150)};
+function all(){m1Run();ssRun();bRun();g4Run();z5Run();t7Run();k8Run();f9Run();xRun();}
+document.querySelectorAll('input,select').forEach(e=>e.addEventListener('input',()=>later(all)));
+addEventListener('resize',()=>later(all));dark.addEventListener('change',all);
+all();
+</script>
+</body>
+</html>
