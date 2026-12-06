@@ -1,0 +1,375 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>熱力学学習ノート</title>
+<style>
+:root{--bg:#fbfaf7;--fg:#1f2328;--muted:#5b6470;--line:#d9d5cc;--acc:#1f5fa8;--acc2:#b8561d;--acc3:#2f7d4a;--acc4:#7a4fb0;--box:#f1eee7;--eq:#eef3fa;--grid:#e4e0d8;--band:rgba(184,86,29,.13)}
+@media (prefers-color-scheme:dark){:root{--bg:#17191c;--fg:#e6e6e3;--muted:#a3a9b1;--line:#3a3d42;--acc:#79aef0;--acc2:#f0a06b;--acc3:#6cc58a;--acc4:#b896e8;--box:#212328;--eq:#1d2633;--grid:#2c2f34;--band:rgba(240,160,107,.16)}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.8 "Yu Gothic UI","Meiryo",sans-serif}
+.wrap{max-width:920px;margin:0 auto;padding:24px 16px 80px}
+h1{font-size:1.9em;margin:.2em 0 .1em}
+h2{font-size:1.4em;margin:2.2em 0 .6em;padding-bottom:.2em;border-bottom:2px solid var(--acc)}
+h3{font-size:1.12em;margin:1.6em 0 .4em;color:var(--acc)}
+.lead{color:var(--muted)}
+nav{background:var(--box);border:1px solid var(--line);border-radius:8px;padding:12px 18px;margin:20px 0}
+nav ol{margin:0;padding-left:1.4em;columns:2}
+nav a,.lead a{color:var(--acc);text-decoration:none}
+.eq{background:var(--eq);border-left:4px solid var(--acc);padding:10px 16px;margin:12px 0;font-family:"Cambria Math","Cambria","Times New Roman",serif;font-size:1.12em;overflow-x:auto;white-space:nowrap}
+.eq .c{font-family:"Yu Gothic UI",sans-serif;font-size:.8em;color:var(--muted);margin-left:1.2em}
+.var{font-size:.92em;color:var(--muted);margin:-4px 0 12px 4px}
+.ex{background:var(--box);border:1px solid var(--line);border-left:4px solid var(--acc2);border-radius:6px;padding:10px 16px;margin:14px 0}
+.ex b.t{color:var(--acc2)}
+table{border-collapse:collapse;width:100%;margin:10px 0;font-size:.95em}
+th,td{border:1px solid var(--line);padding:6px 10px;text-align:left;vertical-align:top}
+th{background:var(--box)}
+.tbl{overflow-x:auto}
+figure{margin:16px 0;text-align:center}
+figure svg{max-width:100%;height:auto}
+figcaption{font-size:.9em;color:var(--muted)}
+svg text{fill:var(--fg);font-family:"Yu Gothic UI",sans-serif}
+.s{stroke:var(--fg);fill:none;stroke-width:2}
+.f1{fill:var(--acc);opacity:.25;stroke:var(--acc);stroke-width:2}
+.f2{fill:var(--acc2);opacity:.25;stroke:var(--acc2);stroke-width:2}
+.f3{fill:var(--acc3);opacity:.25;stroke:var(--acc3);stroke-width:2}
+.f4{fill:var(--acc4);opacity:.25;stroke:var(--acc4);stroke-width:2}
+.calc{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px;background:var(--box);padding:14px;border-radius:8px;border:1px solid var(--line)}
+.calc label{font-size:.9em;color:var(--muted);display:block}
+.calc input,.calc select{width:100%;padding:5px 8px;font-size:1em;border:1px solid var(--line);border-radius:4px;background:var(--bg);color:var(--fg)}
+.num td:nth-child(n+2){text-align:right;font-variant-numeric:tabular-nums}
+.note{font-size:.9em;color:var(--muted)}
+.chart{position:relative;background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:8px;margin:12px 0}
+.chart h4{margin:0 0 4px;font-size:.95em}
+.chart canvas{width:100%;display:block}
+.tip{position:absolute;pointer-events:none;background:var(--box);border:1px solid var(--line);border-radius:6px;padding:4px 8px;font-size:.82em;line-height:1.5;display:none;white-space:nowrap;box-shadow:0 2px 6px rgba(0,0,0,.15);z-index:2}
+.legend{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:.82em;color:var(--muted);margin-top:4px;align-items:center}
+.legend i{display:inline-block;width:20px;height:0;margin-right:4px;vertical-align:middle}
+.legend b.sw{display:inline-block;width:12px;height:12px;border-radius:2px;margin-right:4px;vertical-align:-1px}
+.kpi{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin:12px 0}
+.kpi div{background:var(--box);border:1px solid var(--line);border-radius:8px;padding:8px 12px}
+.kpi small{display:block;color:var(--muted);font-size:.82em}
+.kpi b{font-size:1.5em;font-variant-numeric:tabular-nums}
+.warn{color:#d0402c;font-weight:bold}
+.eq .c{display:block;margin:4px 0 0;white-space:normal}
+</style>
+
+</head>
+<body>
+<div class="wrap">
+<div style="font-size:.9em;margin:0 0 4px"><a href="../index.html" style="color:var(--acc);text-decoration:none">← トップ（目次）へ戻る</a></div>
+<h1>基礎編 A3：熱力学 学習ノート</h1>
+<p class="lead">エンジンは燃料の熱を仕事に変え、エアコンは仕事を使って熱を運びます。どちらも<b>熱力学</b>（熱と仕事の関係を扱う学問）で説明できます。このノートでは、熱力学の第一法則から始めて、気体の状態変化、p-V 線図、オットー・ディーゼル・アトキンソンの各サイクル、第二法則とエントロピー、T-s 線図、伝熱、冷凍サイクルとヒートポンプまでを、クルマの例と計算ツールで学びます。最後に、<b>圧縮比と加熱量からオットーサイクルを計算するツール</b>があります。<br>
+<b>▶ <a href="3d.html">3Dビューア</a></b>（ピストンの動きと p-V 線図、断熱圧縮と等温圧縮、壁を通る熱を立体的に動かして見られます）<br>
+前に読む：<b><a href="../basics-mechanics/note.html">A1 力学</a></b>　関連：<a href="../engine/note.html">エンジン</a>・<a href="../thermal-management/note.html">熱マネジメント・空調</a></p>
+
+<nav><b>目次</b>
+<ol>
+<li><a href="#s1">温度・熱・仕事と第一法則</a></li>
+<li><a href="#s2">内部エネルギーとエンタルピー</a></li>
+<li><a href="#s3">理想気体の状態変化</a></li>
+<li><a href="#s4">p-V 線図と仕事</a></li>
+<li><a href="#s5">エンジンのサイクルと理論熱効率</a></li>
+<li><a href="#s6">第二法則とエントロピー</a></li>
+<li><a href="#s7">T-s 線図</a></li>
+<li><a href="#s8">伝熱：伝導・対流・放射</a></li>
+<li><a href="#s9">冷凍サイクルとヒートポンプ</a></li>
+<li><a href="#s10">計算ツール：オットーサイクル</a></li>
+</ol></nav>
+
+<!-- ================= 1 ================= -->
+<h2 id="s1">1. 温度・熱・仕事と第一法則</h2>
+<p><b>熱</b>も<b>仕事</b>もエネルギーの移り方で、単位はどちらも J（ジュール）です。熱力学では温度を<b>絶対温度</b> T [K] = t [°C] + 273.15 で表します。</p>
+<div class="eq">Q = W + ΔU（熱力学の第一法則）<span class="c">Q：気体に加えた熱、W：気体が外にした仕事、ΔU：内部エネルギーの増加。エネルギーは形を変えるだけで、増えも減りもしない</span></div>
+<p>物を温めるのに必要な熱は Q = m c ΔT（c：比熱）です。たとえば、ブレーキで止まるとき、クルマの運動エネルギーはほとんどが<b>ブレーキディスクの熱</b>になります。</p>
+<div class="calc">
+<div><label>車両の質量 [kg]</label><input id="q1M" type="number" step="100" value="1500"></div>
+<div><label>速度 [km/h]（ここから止まる）</label><input id="q1V" type="number" step="10" value="100"></div>
+<div><label>ディスク 1 枚の質量 [kg]</label><input id="q1D" type="number" step="0.5" value="7"></div>
+<div><label>前輪の受け持ち [%]</label><input id="q1F" type="number" step="5" value="70"></div>
+</div>
+<div class="kpi" id="q1Kpi"></div>
+<p class="note">鋳鉄の比熱 460 J/(kg·K)。止まるまでの短い時間には熱が逃げないとした値です（ブレーキとシャシー制御の学習ノートも参照）。</p>
+
+<!-- ================= 2 ================= -->
+<h2 id="s2">2. 内部エネルギーとエンタルピー</h2>
+<p>気体の分子が持つ運動のエネルギーの合計が<b>内部エネルギー U</b> で、理想気体では温度だけで決まります（u = c<sub>v</sub> T）。エンジンの吸気や排気、ターボの圧縮機のように、<b>流れながら</b>状態が変わる場合は、押し込むための仕事 p v を足した<b>エンタルピー</b> h = u + p v = c<sub>p</sub> T を使うと便利です。</p>
+<div class="eq">c<sub>p</sub> − c<sub>v</sub> = R　　κ = c<sub>p</sub> / c<sub>v</sub>（空気：c<sub>p</sub> = 1005、c<sub>v</sub> = 718 J/(kg·K)、R = 287 J/(kg·K)、κ = 1.4）<span class="c">流れの中の機械がする仕事：P = ṁ ( h<sub>出口</sub> − h<sub>入口</sub> ) = ṁ c<sub>p</sub> ΔT</span></div>
+<p>ターボチャージャーの圧縮機は空気を圧縮して密度を上げますが、<b>空気の温度も上がります</b>。理想的な断熱圧縮での出口温度に、圧縮機の効率 η を考えると次のようになります。</p>
+<div class="eq">T<sub>2</sub> = T<sub>1</sub> [ 1 + ( π<sup>(κ−1)/κ</sup> − 1 ) / η ]<span class="c">π：圧力比（出口 ÷ 入口）。温度が上がると密度が下がるので、インタークーラーで冷やす</span></div>
+<div class="calc">
+<div><label>吸気温度 [°C]</label><input id="c2T" type="number" step="5" value="25"></div>
+<div><label>圧力比 π</label><input id="c2P" type="number" step="0.1" value="2.0"></div>
+<div><label>圧縮機の効率 η</label><input id="c2E" type="number" step="0.05" value="0.72"></div>
+<div><label>空気の流量 [g/s]</label><input id="c2M" type="number" step="10" value="150"></div>
+</div>
+<div class="kpi" id="c2Kpi"></div>
+
+<!-- ================= 3 ================= -->
+<h2 id="s3">3. 理想気体の状態変化</h2>
+<p>理想気体は p v = R T（v：1 kg あたりの体積）にしたがいます。圧縮・膨張のしかたによって、温度と圧力の変わり方が違います。</p>
+<div class="tbl"><table>
+<tr><th>変化</th><th>式</th><th>特徴</th></tr>
+<tr><td>等温変化</td><td>p v = 一定</td><td>ゆっくり圧縮して、熱を外に逃がしながら温度を保つ</td></tr>
+<tr><td><b>断熱変化</b></td><td>p v<sup>κ</sup> = 一定、T v<sup>κ−1</sup> = 一定</td><td>熱が出入りしない（速い圧縮）。仕事がそのまま温度の上昇になる</td></tr>
+<tr><td>ポリトロープ変化</td><td>p v<sup>n</sup> = 一定（1 &lt; n &lt; κ）</td><td>実際のエンジンの圧縮は、壁に熱が逃げるので n ≈ 1.3</td></tr>
+<tr><td>等容・等圧変化</td><td>v = 一定・p = 一定</td><td>サイクルの加熱・放熱の過程に使う</td></tr>
+</table></div>
+<div class="calc">
+<div><label>圧縮比 ε（はじめの体積 ÷ 圧縮後の体積）</label><input id="p3E" type="number" step="0.5" value="10"></div>
+<div><label>はじめの温度 [°C]</label><input id="p3T" type="number" step="5" value="25"></div>
+<div><label>はじめの圧力 [kPa]</label><input id="p3P" type="number" step="5" value="100"></div>
+</div>
+<div id="p3Out" class="tbl"></div>
+<p>ディーゼルエンジンは、圧縮比 16〜20 の断熱圧縮で空気を 500 °C 以上にし、そこに燃料を噴いて<b>自然に着火</b>させます。</p>
+
+<!-- ================= 4 ================= -->
+<h2 id="s4">4. p-V 線図と仕事</h2>
+<p>ピストンが動いて体積が dV だけ変わると、気体は p dV の仕事をします。圧力と体積の関係を描いた <b>p-V 線図</b>では、<b>線の下の面積が仕事</b>になります。サイクル（ひと回りして元に戻る変化）では、<b>囲まれた面積が 1 回あたりの正味の仕事</b>です。</p>
+<div class="chart"><h4>圧縮のしかたの違い（3 章の条件、1 kg あたり）</h4><canvas id="cPV" height="250"></canvas><div class="tip"></div><div class="legend"><span><i style="border-top:3px solid var(--acc3)"></i>等温（n = 1）</span><span><i style="border-top:3px solid var(--acc2)"></i>n = 1.3</span><span><i style="border-top:3px solid var(--acc)"></i>断熱（n = 1.4）</span></div></div>
+<p>断熱圧縮は、熱が逃げないぶん圧力が高くなり、<b>必要な仕事も大きくなります</b>（線の下の面積が大きい）。ターボの圧縮機で冷やしながら圧縮できれば仕事が少なくて済む、というのがインタークーラーを多段に入れる考え方です。</p>
+
+<!-- ================= 5 ================= -->
+<h2 id="s5">5. エンジンのサイクルと理論熱効率</h2>
+<p>実際のエンジンを、空気だけが入ったシリンダーを外から加熱・冷却する理想的なサイクル（<b>空気標準サイクル</b>）に置き換えると、効率の理論的な上限が分かります。</p>
+<div class="tbl"><table>
+<tr><th>サイクル</th><th>加熱のしかた</th><th>理論熱効率</th><th>使われるエンジン</th></tr>
+<tr><td><b>オットー</b></td><td>上死点で一瞬に加熱（等容）</td><td>η = 1 − 1 / ε<sup>κ−1</sup></td><td>ガソリンエンジン</td></tr>
+<tr><td><b>ディーゼル</b></td><td>ピストンが下がりながら加熱（等圧）</td><td>η = 1 − ( ρ<sup>κ</sup> − 1 ) / [ κ ( ρ − 1 ) ε<sup>κ−1</sup> ]</td><td>ディーゼルエンジン（ρ：締切比）</td></tr>
+<tr><td><b>アトキンソン</b></td><td>オットーと同じだが、<b>膨張比を圧縮比より大きく</b>する</td><td>数値で計算</td><td>ハイブリッド車のエンジン（吸気バルブを遅く閉じて実現：ミラーサイクル）</td></tr>
+</table></div>
+<div class="calc">
+<div><label>圧縮比 ε</label><input id="e5E" type="number" step="0.5" value="10"></div>
+<div><label>アトキンソンの膨張比</label><input id="e5X" type="number" step="0.5" value="13"></div>
+<div><label>1 kg あたりの加熱量 [kJ/kg]</label><input id="e5Q" type="number" step="100" value="1800"></div>
+</div>
+<div class="kpi" id="e5Kpi"></div>
+<div class="chart"><h4>圧縮比と理論熱効率</h4><canvas id="cE" height="230"></canvas><div class="tip"></div><div class="legend"><span><i style="border-top:3px solid var(--acc)"></i>オットー（κ = 1.4）</span><span><i style="border-top:3px solid var(--acc2)"></i>ディーゼル（上の加熱量）</span><span><i style="border-top:3px dashed var(--muted)"></i>オットー（κ = 1.3：実際のガスに近い）</span></div></div>
+<p>圧縮比を上げるほど効率は上がりますが、ガソリンエンジンでは<b>ノッキング</b>（混合気が勝手に爆発すること）が起きるので 10〜14 程度に抑えられます。ディーゼルは空気だけを圧縮するのでノッキングがなく、高い圧縮比を使えます。実際のエンジンの効率は、熱の逃げや摩擦、ポンプ損失があるので、理論値の 6〜7 割程度です。</p>
+
+<!-- ================= 6 ================= -->
+<h2 id="s6">6. 第二法則とエントロピー</h2>
+<p>第一法則は「エネルギーは保存される」と言いますが、<b>熱をすべて仕事に変えることはできません</b>。これが<b>熱力学の第二法則</b>です。高温の熱源 T<sub>H</sub> から熱をもらい、低温 T<sub>L</sub> に熱を捨てて働く熱機関の効率には、理論上の上限があります（<b>カルノー効率</b>）。</p>
+<div class="eq">η<sub>max</sub> = 1 − T<sub>L</sub> / T<sub>H</sub>　　Δs = c<sub>p</sub> ln( T<sub>2</sub> / T<sub>1</sub> ) − R ln( p<sub>2</sub> / p<sub>1</sub> )<span class="c">T は絶対温度。エントロピー s は「熱の質の低さ」の目安で、熱 dQ を温度 T で受け取ると ds = dQ / T だけ増える。自然に起きる変化では、全体のエントロピーは必ず増える</span></div>
+<div class="calc">
+<div><label>高温側の温度 [°C]</label><input id="c6H" type="number" step="100" value="2000"></div>
+<div><label>低温側の温度 [°C]</label><input id="c6L" type="number" step="5" value="25"></div>
+</div>
+<div class="kpi" id="c6Kpi"></div>
+
+<!-- ================= 7 ================= -->
+<h2 id="s7">7. T-s 線図</h2>
+<p>温度 T とエントロピー s の関係を描いた <b>T-s 線図</b>では、<b>線の下の面積が熱</b>になります。断熱変化（熱の出入りがない理想的な変化）は s が変わらないので<b>縦の線</b>になります。オットーサイクルは、縦の線 2 本（圧縮・膨張）と、等容の曲線 2 本（加熱・放熱）で囲まれます。</p>
+<div class="chart"><h4>オットーサイクルとアトキンソンサイクルの T-s 線図（5 章の条件）</h4><canvas id="cTS" height="260"></canvas><div class="tip"></div><div class="legend"><span><i style="border-top:3px solid var(--acc)"></i>オットー</span><span><i style="border-top:3px solid var(--acc2)"></i>アトキンソン</span></div></div>
+<p>上の面積（加えた熱）は同じで、アトキンソンは下の面積（捨てる熱）が小さくなっています。<b>膨張を長くして、排気の熱をより多く仕事に変えている</b>ためです。</p>
+
+<!-- ================= 8 ================= -->
+<h2 id="s8">8. 伝熱：伝導・対流・放射</h2>
+<div class="tbl"><table>
+<tr><th>伝わり方</th><th>式</th><th>クルマの例</th></tr>
+<tr><td><b>伝導</b>（物の中を伝わる）</td><td>Φ = k A ΔT / L</td><td>シリンダーの壁、ブレーキパッドから液へ</td></tr>
+<tr><td><b>対流</b>（流体が運ぶ）</td><td>Φ = h A ΔT</td><td>ラジエーター、冷却水、走行風</td></tr>
+<tr><td><b>放射</b>（電磁波で伝わる）</td><td>Φ = ε σ A ( T<sub>1</sub>⁴ − T<sub>2</sub>⁴ )</td><td>排気管・触媒の熱、日射</td></tr>
+</table></div>
+<p>Φ は 1 秒あたりに伝わる熱（熱流量 [W]）、k は熱伝導率、h は熱伝達率、ε は放射率、σ = 5.67×10<sup>−8</sup> W/(m²·K⁴) です。電気回路の抵抗と同じように、伝導は L / k、対流は 1 / h を<b>熱抵抗</b>として直列に足せます。ここでは、車室のドアの壁（外板の鋼板・断熱材・内装）を通る熱を計算します。</p>
+<div class="calc">
+<div><label>車室の温度 [°C]</label><input id="w8I" type="number" step="1" value="22"></div>
+<div><label>外気温 [°C]</label><input id="w8O" type="number" step="5" value="-10"></div>
+<div><label>断熱材の厚さ [mm]（k = 0.04）</label><input id="w8T" type="number" step="5" value="10"></div>
+<div><label>外側の熱伝達率 [W/(m²·K)]（走行風で大きい）</label><input id="w8H" type="number" step="5" value="40"></div>
+<div><label>壁の面積 [m²]（車室全体の目安）</label><input id="w8A" type="number" step="0.5" value="8"></div>
+</div>
+<div class="kpi" id="w8Kpi"></div>
+<div class="chart"><h4>壁の中の温度（車室側 → 外側）</h4><canvas id="cW" height="210"></canvas><div class="tip"></div></div>
+<div class="kpi" id="r8Kpi"></div>
+<p class="note">ガラスの面積が大きい実際の車室では、これより熱が逃げやすくなります（熱マネジメントの学習ノートも参照）。放射の例は、温度 600 °C・面積 0.1 m²・放射率 0.8 の排気管が、30 °C のまわりへ出す熱です。</p>
+
+<!-- ================= 9 ================= -->
+<h2 id="s9">9. 冷凍サイクルとヒートポンプ</h2>
+<p>エアコンは、冷媒を<b>圧縮 → 凝縮（熱を捨てる）→ 膨張 → 蒸発（熱を奪う）</b>と循環させて、低温側から高温側へ熱を運びます。運んだ熱と使った仕事の比を<b>成績係数 COP</b> といい、1 より大きくなります（仕事より多くの熱を運べる）。</p>
+<div class="eq">冷房：COP<sub>c</sub> = Q<sub>L</sub> / W ≤ T<sub>L</sub> / ( T<sub>H</sub> − T<sub>L</sub> )　　暖房（ヒートポンプ）：COP<sub>h</sub> = Q<sub>H</sub> / W ≤ T<sub>H</sub> / ( T<sub>H</sub> − T<sub>L</sub> )<span class="c">右辺はカルノーの値（理論上の上限）。実際は熱交換器の温度差や圧縮機の損失があるので、その 4〜5 割程度</span></div>
+<p>電気自動車の暖房では、電熱ヒーター（COP = 1）の代わりに<b>ヒートポンプ</b>を使うと、同じ暖かさを数分の一の電力で得られます。ただし<b>外気温が低いほど COP は下がります</b>。</p>
+<div class="calc">
+<div><label>外気温 [°C]</label><input id="h9O" type="number" step="5" value="-5"></div>
+<div><label>車室に送る空気の温度 [°C]</label><input id="h9I" type="number" step="5" value="40"></div>
+<div><label>必要な暖房の熱 [kW]</label><input id="h9Q" type="number" step="0.5" value="3"></div>
+<div><label>カルノーの値に対する割合</label><input id="h9R" type="number" step="0.05" value="0.45"></div>
+</div>
+<div class="kpi" id="h9Kpi"></div>
+<div class="chart"><h4>外気温と暖房の COP</h4><canvas id="cH" height="210"></canvas><div class="tip"></div><div class="legend"><span><i style="border-top:3px dashed var(--muted)"></i>カルノー</span><span><i style="border-top:3px solid var(--acc)"></i>実際の目安</span><span><i style="border-top:3px solid #d0402c"></i>電熱ヒーター（COP = 1）</span></div></div>
+
+<!-- ================= 10 ================= -->
+<h2 id="s10">10. 計算ツール：オットーサイクル</h2>
+<p>ガソリンエンジンの理想サイクル（オットーサイクル）の 4 つの状態点を計算し、p-V 線図と、効率・平均有効圧（1 サイクルの仕事を排気量で割った値で、エンジンの出力の目安）を求めます。</p>
+<div class="calc">
+<div><label>圧縮比 ε</label><input id="xE" type="number" step="0.5" value="10"></div>
+<div><label>吸気の圧力 [kPa]（ターボなら大きく）</label><input id="xP" type="number" step="10" value="100"></div>
+<div><label>吸気の温度 [°C]</label><input id="xT" type="number" step="5" value="25"></div>
+<div><label>1 kg あたりの加熱量 [kJ/kg]</label><input id="xQ" type="number" step="100" value="1800"></div>
+<div><label>比熱比 κ</label><input id="xK" type="number" step="0.05" value="1.4"></div>
+<div><label>排気量 [L]（1 気筒）</label><input id="xV" type="number" step="0.1" value="0.5"></div>
+<div><label>回転数 [rpm]</label><input id="xN" type="number" step="500" value="3000"></div>
+</div>
+<div id="xOut" class="tbl"></div>
+<div class="kpi" id="xKpi"></div>
+<div class="chart"><h4>p-V 線図</h4><canvas id="cX" height="250"></canvas><div class="tip"></div></div>
+<p class="note">空気標準サイクル（比熱一定の理想気体、損失なし）での値です。実際は燃焼が一瞬ではなく、熱が壁に逃げ、ガスの比熱も温度で変わるので、最高温度・圧力・効率はこれより低くなります。</p>
+</div>
+
+<script>
+const $=id=>document.getElementById(id);
+const dark=matchMedia('(prefers-color-scheme: dark)');
+const css=n=>getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+const G=9.81;
+function prep(cv){const dpr=window.devicePixelRatio||1,w=cv.clientWidth,h=+cv.getAttribute('height');cv.width=w*dpr;cv.height=h*dpr;cv.style.height=h+'px';const c=cv.getContext('2d');c.setTransform(dpr,0,0,dpr,0,0);c.clearRect(0,0,w,h);c.font='12px "Yu Gothic UI",sans-serif';return {c,w,h};}
+const ticks=(lo,hi,n)=>{const st=Math.pow(10,Math.floor(Math.log10((hi-lo)/n)));const s=[1,2,2.5,5,10].map(m=>m*st).find(s=>(hi-lo)/s<=n)||st*10;const a=[];for(let x=Math.ceil(lo/s)*s;x<=hi+1e-9;x+=s)a.push(+x.toFixed(6));return a;};
+function frame(c,box,xr,yr,xl,yl,noGrid){
+  const {l,t,r,b}=box,X=x=>l+(x-xr[0])/(xr[1]-xr[0])*(r-l),Y=y=>b-(y-yr[0])/(yr[1]-yr[0])*(b-t);
+  c.strokeStyle=css('--grid');c.lineWidth=1;c.fillStyle=css('--muted');c.textAlign='right';c.textBaseline='middle';
+  ticks(yr[0],yr[1],5).forEach(y=>{if(!noGrid){c.beginPath();c.moveTo(l,Y(y));c.lineTo(r,Y(y));c.stroke();}c.fillText(y,l-5,Y(y));});
+  c.textAlign='center';c.textBaseline='top';ticks(xr[0],xr[1],7).forEach(x=>c.fillText(x,X(x),b+5));
+  c.strokeStyle=css('--muted');c.beginPath();c.moveTo(l,b);c.lineTo(r,b);c.stroke();
+  c.fillText(xl,(l+r)/2,b+20);c.save();c.translate(12,(t+b)/2);c.rotate(-Math.PI/2);c.fillText(yl,0,-6);c.restore();
+  return {X,Y};
+}
+function tip(cv,html,x,y){const t=cv.parentNode.querySelector('.tip');if(!html){t.style.display='none';return;}t.innerHTML=html;t.style.display='block';const pw=cv.parentNode.clientWidth;t.style.left=Math.max(4,Math.min(x+14,pw-t.offsetWidth-4))+'px';t.style.top=(y+10)+'px';}
+function line(c,pts,X,Y,col,w,dash){c.strokeStyle=col;c.lineWidth=w;c.lineJoin='round';c.setLineDash(dash||[]);c.beginPath();pts.forEach(([x,y],k)=>k?c.lineTo(X(x),Y(y)):c.moveTo(X(x),Y(y)));c.stroke();c.setLineDash([]);}
+function dot(c,x,y,col){c.fillStyle=col;c.strokeStyle=css('--bg');c.lineWidth=2;c.beginPath();c.arc(x,y,5,0,7);c.fill();c.stroke();}
+const num=id=>parseFloat($(id).value);
+function hover(cv,box,pick,draw){const c=cv.getContext('2d'),snap=c.getImageData(0,0,cv.width,cv.height);
+  cv.onmousemove=e=>{const rc=cv.getBoundingClientRect(),mx=e.clientX-rc.left,my=e.clientY-rc.top;if(mx<box.l||mx>box.r){c.putImageData(snap,0,0);tip(cv);return;}
+    c.putImageData(snap,0,0);const h=draw(c,pick(mx,my),mx,my);tip(cv,h,mx,my);};
+  cv.onmouseleave=()=>{c.putImageData(snap,0,0);tip(cv);};}
+const rpm=w=>w*60/(2*Math.PI);
+const ok=x=>Number.isFinite(x),TAU=2*Math.PI;
+// ---- 多項式・複素数・伝達関数 ----
+const pm=(a,b)=>{const r=new Array(a.length+b.length-1).fill(0);a.forEach((x,i)=>b.forEach((y,j)=>r[i+j]+=x*y));return r};
+const cmul=(a,b)=>[a[0]*b[0]-a[1]*b[1],a[0]*b[1]+a[1]*b[0]],cdiv=(a,b)=>{const d=b[0]*b[0]+b[1]*b[1];return[(a[0]*b[0]+a[1]*b[1])/d,(a[1]*b[0]-a[0]*b[1])/d]};
+function roots(c){let a=c.slice();while(a.length&&Math.abs(a[0])<1e-14)a.shift();const n=a.length-1;if(n<1)return[];a=a.map(x=>x/a[0]);let z=[];for(let i=0;i<n;i++){const ang=TAU*i/n+0.4,r=1+Math.max(...a.map(Math.abs));z.push([r*0.5*Math.cos(ang),r*0.5*Math.sin(ang)])}
+ for(let it=0;it<800;it++){let mx=0;for(let i=0;i<n;i++){let p=[1,0];for(let k=1;k<=n;k++){p=cmul(p,z[i]);p[0]+=a[k]}let q=[1,0];for(let j=0;j<n;j++)if(j!==i)q=cmul(q,[z[i][0]-z[j][0],z[i][1]-z[j][1]]);const d=cdiv(p,q);z[i]=[z[i][0]-d[0],z[i][1]-d[1]];mx=Math.max(mx,Math.hypot(d[0],d[1]))}if(mx<1e-12)break}
+ return z.map(([x,y])=>[Math.abs(x)<1e-9?0:x,Math.abs(y)<1e-7?0:y])}
+// 可制御正準形で数値積分。u(t) 関数、むだ時間 L、インパルスは初期状態で
+function tfSim(num,den,uf,T,opt){opt=opt||{};let a=den.slice();while(a.length&&Math.abs(a[0])<1e-14)a.shift();const n=a.length-1,a0=a[0];a=a.map(x=>x/a0);let b=num.map(x=>x/a0);while(b.length<n+1)b.unshift(0);if(b.length>n+1)return null;
+ const D=b[0],C=[];for(let i=1;i<=n;i++)C.push(b[n-i+1]-a[n-i+1]*D);const L=opt.L||0,N=opt.N||4000,dt=T/N,sub=Math.max(1,Math.ceil(dt*Math.max(1,...roots(den).map(p=>Math.hypot(p[0],p[1])))/0.05)),h=dt/sub;
+ const f=(x,u)=>{const d=new Array(n);for(let i=0;i<n-1;i++)d[i]=x[i+1];let s=u;for(let i=0;i<n;i++)s-=a[n-i]*x[i];d[n-1]=s;return d};
+ let x=new Array(n).fill(0);const ud=t=>t<L?0:uf(t-L);if(opt.imp){if(n===0)return null;if(L===0)x[n-1]=1}let impDone=!opt.imp||L===0;const out=[];
+ for(let k=0;k<=N;k++){const t=k*dt;if(!impDone&&t>=L){x[n-1]+=1;impDone=true}const u=opt.imp?0:ud(t);let y=D*u;for(let i=0;i<n;i++)y+=C[i]*x[i];out.push([t,y,opt.imp?(Math.abs(t-L)<dt/2?1:0):u]);if(!ok(y)||Math.abs(y)>1e9)break;
+  for(let s=0;s<sub;s++){const tt=t+s*h,u1=opt.imp?0:ud(tt),u2=opt.imp?0:ud(tt+h/2),u3=opt.imp?0:ud(tt+h);const k1=f(x,u1),x2=x.map((v,i)=>v+k1[i]*h/2),k2=f(x2,u2),x3=x.map((v,i)=>v+k2[i]*h/2),k3=f(x3,u2),x4=x.map((v,i)=>v+k3[i]*h),k4=f(x4,u3);x=x.map((v,i)=>v+h/6*(k1[i]+2*k2[i]+2*k3[i]+k4[i]))}}
+ return out}
+function stepInfo(d,fv){let mx=-1e9,tp=0,ts=0,t10=null,t90=null;d.forEach(([t,y])=>{if(y>mx){mx=y;tp=t}if(t10===null&&y>=0.1*fv)t10=t;if(t90===null&&y>=0.9*fv)t90=t;if(Math.abs(y-fv)>0.02*Math.abs(fv))ts=t});return{os:fv?Math.max(0,(mx-fv)/Math.abs(fv)*100):0,tp,ts,tr:t90!==null&&t10!==null?t90-t10:NaN,settled:ts<d[d.length-1][0]*0.97,mn:Math.min(...d.map(p=>p[1]))}}
+function plotT(id,series,T,xl,yl,yr,extra){const cv=$(id),{c,w,h}=prep(cv),box={l:46,t:12,r:w-12,b:h-38};let lo=Infinity,hi=-Infinity;series.forEach(s=>s.d.forEach(p=>{if(ok(p[1])){lo=Math.min(lo,p[1]);hi=Math.max(hi,p[1])}}));
+ if(yr){lo=yr[0];hi=yr[1]}else{const m=(hi-lo)*0.08||0.5;lo-=m;hi+=m}const {X,Y}=frame(c,box,[0,T],[lo,hi],xl,yl);c.save();c.beginPath();c.rect(box.l,box.t,box.r-box.l,box.b-box.t);c.clip();if(extra)extra(c,X,Y);
+ series.forEach(s=>line(c,s.d.map(p=>[p[0],Math.max(lo-1e3,Math.min(hi+1e3,p[1]))]),X,Y,s.col,s.w||2.5,s.dash));c.restore();
+ hover(cv,box,mx=>Math.max(0,Math.min(T,(mx-box.l)/(box.r-box.l)*T)),(cc,t)=>{let html=`<b>${t.toFixed(2)} s</b>`;series.forEach(s=>{if(!s.name)return;const i=Math.min(s.d.length-1,Math.max(0,Math.round(t/T*(s.d.length-1))));const p=s.d[i];if(!p)return;if(p[1]>=lo&&p[1]<=hi)dot(cc,X(p[0]),Y(p[1]),s.col);html+=`<br>${s.name} ${p[1].toFixed(3)}`});return html});return{X,Y,box,c}}
+const C=n=>css(n);
+// s 平面の描画
+function splane(id,poles,zeros,opt){opt=opt||{};const cv=$(id),{c,w,h}=prep(cv),box={l:46,t:12,r:w-12,b:h-30};const all=poles.concat(zeros||[]),R=opt.R||Math.max(2,...all.map(p=>Math.max(Math.abs(p[0]),Math.abs(p[1]))))*1.25;
+ const xr=[-R*1.7,R*0.45],yr=[-R,R];const X=x=>box.l+(x-xr[0])/(xr[1]-xr[0])*(box.r-box.l),Y=y=>box.b-(y-yr[0])/(yr[1]-yr[0])*(box.b-box.t);
+ if(opt.region)opt.region(c,X,Y,xr,yr,box);
+ c.fillStyle=css('--acc2');c.globalAlpha=0.07;c.fillRect(X(0),box.t,box.r-X(0),box.b-box.t);c.globalAlpha=1;
+ c.strokeStyle=css('--grid');c.lineWidth=1;c.fillStyle=css('--muted');c.textAlign='center';c.textBaseline='top';ticks(xr[0],xr[1],8).forEach(x=>{c.beginPath();c.moveTo(X(x),box.t);c.lineTo(X(x),box.b);c.stroke();c.fillText(x,X(x),box.b+3)});
+ c.textAlign='right';c.textBaseline='middle';ticks(yr[0],yr[1],6).forEach(y=>{c.beginPath();c.moveTo(box.l,Y(y));c.lineTo(box.r,Y(y));c.stroke();c.fillText(y,box.l-4,Y(y))});
+ c.strokeStyle=css('--fg');c.lineWidth=1.4;c.beginPath();c.moveTo(box.l,Y(0));c.lineTo(box.r,Y(0));c.moveTo(X(0),box.t);c.lineTo(X(0),box.b);c.stroke();
+ c.fillStyle=css('--muted');c.textAlign='right';c.textBaseline='top';c.fillText('虚部 jω',X(0)-4,box.t+2);c.textAlign='right';c.fillText('実部 σ',box.r-2,Y(0)+3);c.fillStyle=css('--acc2');c.fillText('不安定（右半分）',box.r-2,box.t+2);c.fillStyle=css('--acc3');c.textAlign='left';c.fillText('安定（左半分）',box.l+4,box.t+2);
+ c.lineWidth=2.5;poles.forEach(([x,y])=>{const px=X(x),py=Y(y),s=6;c.strokeStyle=x>1e-9?css('--acc2'):css('--acc');c.beginPath();c.moveTo(px-s,py-s);c.lineTo(px+s,py+s);c.moveTo(px+s,py-s);c.lineTo(px-s,py+s);c.stroke()});
+ (zeros||[]).forEach(([x,y])=>{c.strokeStyle=css('--acc4');c.beginPath();c.arc(X(x),Y(y),6,0,7);c.stroke()});
+ hover(cv,box,(mx,my)=>[xr[0]+(mx-box.l)/(box.r-box.l)*(xr[1]-xr[0]),yr[0]+(box.b-my)/(box.b-box.t)*(yr[1]-yr[0])],(cc,p)=>`σ = ${p[0].toFixed(2)}、ω = ${p[1].toFixed(2)}`);return{X,Y}}
+// ---- 共通（A7 と同じ） ----
+const warnK=(id,m)=>$(id).innerHTML=`<div><small>入力</small><b class="warn">${m}</b></div>`;
+const kp=(l,v,s,cls)=>`<div><small>${l}</small><b class="${cls||''}">${v}</b>${s?`<small>${s}</small>`:''}</div>`;
+const DEG=Math.PI/180,KMH=3.6;
+const f1=x=>x.toFixed(1),f2=x=>x.toFixed(2),f3=x=>x.toFixed(3);
+const cross=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]],dot3=(a,b)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2],nrm3=a=>Math.hypot(a[0],a[1],a[2]);
+const mm3=(A,B)=>A.map(r=>B[0].map((_,j)=>r[0]*B[0][j]+r[1]*B[1][j]+r[2]*B[2][j]));
+const RX=a=>{const c=Math.cos(a),s=Math.sin(a);return[[1,0,0],[0,c,-s],[0,s,c]]},RY=a=>{const c=Math.cos(a),s=Math.sin(a);return[[c,0,s],[0,1,0],[-s,0,c]]},RZ=a=>{const c=Math.cos(a),s=Math.sin(a);return[[c,-s,0],[s,c,0],[0,0,1]]};
+function interp(d,x){if(!d.length||x<d[0][0]||x>d[d.length-1][0])return null;let lo=0,hi=d.length-1;while(hi-lo>1){const m=(lo+hi)>>1;if(d[m][0]<=x)lo=m;else hi=m}const a=d[lo],b=d[hi];if(b[0]===a[0])return a[1];return a[1]+(b[1]-a[1])*(x-a[0])/(b[0]-a[0])}
+// 汎用の折れ線グラフ（横軸は任意の量）
+function plotG(id,series,xr,yr,xl,yl,o){o=o||{};const cv=$(id),{c,w,h}=prep(cv),box={l:50,t:12,r:w-12,b:h-38};
+ if(!yr){let lo=Infinity,hi=-Infinity;series.forEach(s=>s.d.forEach(p=>{if(ok(p[1])){lo=Math.min(lo,p[1]);hi=Math.max(hi,p[1])}}));const m=(hi-lo)*0.08||0.5;yr=[lo-m,hi+m]}
+ const {X,Y}=frame(c,box,xr,yr,xl,yl);c.save();c.beginPath();c.rect(box.l,box.t,box.r-box.l,box.b-box.t);c.clip();if(o.extra)o.extra(c,X,Y);
+ series.forEach(s=>line(c,s.d.map(p=>[p[0],Math.max(yr[0]-1e3,Math.min(yr[1]+1e3,p[1]))]),X,Y,s.col,s.w||2.5,s.dash));if(o.after)o.after(c,X,Y);c.restore();
+ hover(cv,box,mx=>xr[0]+(mx-box.l)/(box.r-box.l)*(xr[1]-xr[0]),(cc,x)=>{let html=`<b>${x.toFixed(o.xd===undefined?2:o.xd)}${o.xu||''}</b>`;series.forEach(s=>{if(!s.name)return;const v=interp(s.d,x);if(v===null||!ok(v))return;if(v>=yr[0]&&v<=yr[1])dot(cc,X(x),Y(v),s.col);html+=`<br>${s.name} ${v.toFixed(o.yd===undefined?2:o.yd)}${o.yu||''}`});return html});return{X,Y}}
+const vline=(x,col,dash)=>(c,X,Y)=>{c.strokeStyle=col;c.lineWidth=1.2;c.setLineDash(dash||[3,3]);c.beginPath();c.moveTo(X(x),0);c.lineTo(X(x),2000);c.stroke();c.setLineDash([])};
+const hline=(y,col,dash)=>(c,X,Y)=>{c.strokeStyle=col;c.lineWidth=1.2;c.setLineDash(dash||[4,4]);c.beginPath();c.moveTo(0,Y(y));c.lineTo(4000,Y(y));c.stroke();c.setLineDash([])};
+const both=(...fs)=>(c,X,Y)=>fs.forEach(f=>f&&f(c,X,Y));
+function rk4(f,x,h){const k1=f(x),k2=f(x.map((v,i)=>v+h/2*k1[i])),k3=f(x.map((v,i)=>v+h/2*k2[i])),k4=f(x.map((v,i)=>v+h*k3[i]));return x.map((v,i)=>v+h/6*(k1[i]+2*k2[i]+2*k3[i]+k4[i]))}
+const vecS=(v,u)=>`(${v.map(x=>(Math.abs(x)<5e-10?0:x).toFixed(2)).join(', ')})${u?' '+u:''}`;
+
+// ---- A3 熱力学（空気を理想気体、比熱一定とした「空気標準サイクル」）----
+const AIR={R:287,cp:1005,cv:718,k:1.4};
+// 状態変化：v1 → v2 のポリトロープ変化（n = 1：等温、n = κ：断熱）
+function poly(p1,T1,v1,v2,n){const p2=p1*Math.pow(v1/v2,n),T2=T1*Math.pow(v1/v2,n-1);const w=n===1?p1*v1*Math.log(v2/v1):(p1*v1-p2*v2)/(n-1);return{p2,T2,w}}   // w：気体がする仕事 [J/kg]（圧縮でマイナス）
+// サイクル（1 kg あたり）。状態点の配列 {p,v,T,s} と、正味の仕事・加えた熱・効率を返す
+function cycle(type,o){const k=o.k||AIR.k,R=AIR.R,cv=R/(k-1),cp=k*cv,p1=o.p1,T1=o.T1,v1=R*T1/p1,ec=o.eps,q=o.q*1000;const st=[],sf=(T,p)=>cp*Math.log(T/T1)-R*Math.log(p/p1);
+ const add=(p,v,T)=>st.push({p,v,T,s:sf(T,p)});add(p1,v1,T1);
+ let v2=v1/ec,T2=T1*Math.pow(ec,k-1),p2=R*T2/v2;add(p2,v2,T2);let qin=q,T3,p3,v3;
+ if(type==='otto'||type==='atk'){T3=T2+q/cv;v3=v2;p3=R*T3/v3}else{T3=T2+q/cp;p3=p2;v3=R*T3/p3}add(p3,v3,T3);
+ const ve=type==='atk'?v2*o.epsE:v1,T4=T3*Math.pow(v3/ve,k-1),p4=R*T4/ve;add(p4,ve,T4);
+ let qout;if(type==='atk'){if(ve>v1){// 膨張しきった後、等圧で 1 へ戻る（p4 が大気圧より低ければ等容で冷やしてから）
+   const Ta=p1*ve/R;add(p1,ve,Ta);qout=cv*(T4-Ta)+cp*(Ta-T1)}else{qout=cv*(T4-T1)}}else qout=cv*(T4-T1);
+ const w=qin-qout;return{st,w,qin,eta:w/qin,mep:w/(v1-v2),v1,v2,k,cp}}
+const ottoEta=(e,k)=>1-1/Math.pow(e,k-1);
+const dieselEta=(e,rc,k)=>1-(Math.pow(rc,k)-1)/(k*(rc-1)*Math.pow(e,k-1));
+// 過程の途中の点（p-V・T-s 線図を描く用）
+function cyclePath(c,type){const out=[],st=c.st,k=c.k,R=AIR.R,cp=c.cp,p1=st[0].p,T1=st[0].T,sf=(T,p)=>cp*Math.log(T/T1)-R*Math.log(p/p1),N=40;
+ const adi=(a,b)=>{for(let i=0;i<=N;i++){const v=a.v*Math.pow(b.v/a.v,i/N),p=a.p*Math.pow(a.v/v,k),T=p*v/R;out.push({p,v,T,s:sf(T,p)})}};
+ const lin=(a,b)=>{for(let i=0;i<=N;i++){const v=a.v+(b.v-a.v)*i/N,p=a.p+(b.p-a.p)*i/N,T=p*v/R;out.push({p,v,T,s:sf(T,p)})}};
+ adi(st[0],st[1]);lin(st[1],st[2]);adi(st[2],st[3]);for(let j=3;j<st.length-1;j++)lin(st[j],st[j+1]);lin(st[st.length-1],st[0]);return out}
+// 伝熱：多層の壁（熱抵抗を直列に足す）。layers：[{L [m], k [W/(m·K)]}]、h：熱伝達率 [W/(m²·K)]
+function wall(layers,hi,ho,Ti,To){const R=[1/hi,...layers.map(l=>l.L/l.k),1/ho],Rt=R.reduce((a,b)=>a+b,0),q=(Ti-To)/Rt;let T=Ti;const Ts=[Ti];R.forEach(r=>{T-=q*r;Ts.push(T)});return{q,Rt,R,Ts}}
+const SIGMA=5.67e-8;
+// ---- A3 ----
+const f0=x=>x.toFixed(0),K0=273.15;
+// ---- 1 ----
+function q1Run(){const m=num('q1M'),V=num('q1V')/KMH,md=num('q1D'),fr=num('q1F')/100;if(![m,V,md,fr].every(ok)||m<=0||md<=0||fr<0||fr>1)return warnK('q1Kpi','入力の範囲を確かめてください');
+ const E=0.5*m*V*V,Ef=E*fr/2,dT=Ef/(md*460);
+ $('q1Kpi').innerHTML=kp('運動エネルギー',`${f0(E/1000)} kJ`,`= ½ m v²`)+kp('前のディスク 1 枚が受ける熱',`${f0(Ef/1000)} kJ`,`前輪 ${f0(fr*100)}% を左右 2 枚で`)+kp('ディスクの温度上昇',`${f0(dT)} K`,'1 回の停止で',dT>150?'warn':'')+kp('同じ熱で水を温めると',`${f2(Ef/4186)} kg`,'を 1 K 上げる量（水の比熱 4,186 J/(kg·K)）')}
+// ---- 2 ----
+function c2Run(){const T1=num('c2T')+K0,pi=num('c2P'),eta=num('c2E'),md=num('c2M')/1000;if(![T1,pi,eta,md].every(ok)||pi<1||eta<=0||eta>1||md<=0)return warnK('c2Kpi','圧力比 ≥ 1、0 < η ≤ 1 にしてください');
+ const k=AIR.k,Ts=T1*Math.pow(pi,(k-1)/k),T2=T1+(Ts-T1)/eta,P=md*AIR.cp*(T2-T1),rho=pi*T1/T2;
+ $('c2Kpi').innerHTML=kp('出口の温度',`${f0(T2-K0)} °C`,`理想（断熱）なら ${f0(Ts-K0)} °C`)+kp('圧縮機の動力',`${f2(P/1000)} kW`,`= ṁ c<sub>p</sub> ΔT（排気タービンが出す）`)+kp('密度の増え方',`${f2(rho)} 倍`,`冷やさないとき（圧力は ${pi} 倍）`)+kp('吸気温度まで冷やすと',`${f2(pi)} 倍`,'インタークーラーの効果')}
+// ---- 3・4 ----
+function p3Run(){const e=num('p3E'),T1=num('p3T')+K0,p1=num('p3P')*1000;if(![e,T1,p1].every(ok)||e<=1||T1<=0||p1<=0)return;
+ const v1=AIR.R*T1/p1,v2=v1/e,rows=[[1,'等温'],[1.3,'ポリトロープ（n = 1.3）'],[1.4,'断熱（n = κ = 1.4）']].map(([n,nm])=>{const r=poly(p1,T1,v1,v2,n);return{n,nm,...r}});
+ $('p3Out').innerHTML='<table class="num"><tr><th>変化</th><th>圧縮後の圧力</th><th>圧縮後の温度</th><th>必要な仕事（1 kg あたり）</th></tr>'+rows.map(r=>`<tr><td style="text-align:left">${r.nm}</td><td>${f0(r.p2/1000)} kPa</td><td>${f0(r.T2-K0)} °C</td><td>${f0(-r.w/1000)} kJ/kg</td></tr>`).join('')+'</table>';
+ const S=rows.map((r,i)=>{const d=[];for(let j=0;j<=80;j++){const v=v2+(v1-v2)*j/80;d.push([v,p1*Math.pow(v1/v,r.n)/1000])}return{d,col:C(['--acc3','--acc2','--acc'][i]),name:r.nm}});
+ plotG('cPV',S,[0,v1*1.05],[0,rows[2].p2/1000*1.08],'比体積 v [m³/kg]','圧力 [kPa]',{xd:3,xu:' m³/kg',yu:' kPa',yd:0})}
+// ---- 5・7 ----
+function e5Run(){const e=num('e5E'),x=num('e5X'),q=num('e5Q');if(![e,x,q].every(ok)||e<=1||x<e||q<=0)return warnK('e5Kpi','膨張比 ≥ 圧縮比 にしてください');
+ const o={p1:100e3,T1:298.15,eps:e,q,epsE:x},O=cycle('otto',o),D=cycle('diesel',o),A=cycle('atk',o),rc=D.st[2].v/D.st[1].v,err=Math.abs(O.eta-ottoEta(e,1.4)),errD=Math.abs(D.eta-dieselEta(e,rc,1.4));
+ $('e5Kpi').innerHTML=kp('オットー',`${f1(O.eta*100)} %`,`式 1 − 1/ε<sup>κ−1</sup> との差 ${err.toExponential(0)}`)+kp('ディーゼル（同じ ε）',`${f1(D.eta*100)} %`,`締切比 ρ = ${f2(rc)}（式との差 ${errD.toExponential(0)}）`)+kp('ディーゼル（ε = 18）',`${f1(cycle('diesel',{...o,eps:18}).eta*100)} %`,'圧縮比を高くできるので有利')+kp('アトキンソン',`${f1(A.eta*100)} %`,`膨張比 ${x}。膨張後の圧力 ${f0(A.st[3].p/1000)} kPa`,A.st[3].p<100e3?'warn':'');
+ const d1=[],d2=[],d3=[];for(let i=0;i<=90;i++){const ee=2+i*0.25;d1.push([ee,ottoEta(ee,1.4)*100]);d2.push([ee,cycle('diesel',{...o,eps:ee}).eta*100]);d3.push([ee,ottoEta(ee,1.3)*100])}
+ plotG('cE',[{d:d1,col:C('--acc'),name:'オットー'},{d:d2,col:C('--acc2'),name:'ディーゼル'},{d:d3,col:C('--muted'),dash:[6,4],w:2,name:'κ 1.3'}],[2,24.5],[0,75],'圧縮比 ε','理論熱効率 [%]',{xd:1,yu:' %',yd:1,extra:vline(e,C('--muted'))});
+ const po=cyclePath(O),pa=cyclePath(A);plotG('cTS',[{d:po.map(p=>[p.s,p.T]),col:C('--acc'),name:'オットー'},{d:pa.map(p=>[p.s,p.T]),col:C('--acc2'),name:'アトキンソン'}],[Math.min(...pa.map(p=>p.s))-50,Math.max(...po.map(p=>p.s))+80],null,'エントロピー s [J/(kg·K)]','温度 T [K]',{xd:0,yd:0,yu:' K'})}
+// ---- 6 ----
+function c6Run(){const H=num('c6H')+K0,L=num('c6L')+K0;if(![H,L].every(ok)||H<=L||L<=0)return warnK('c6Kpi','高温側 > 低温側 にしてください');
+ $('c6Kpi').innerHTML=kp('カルノー効率',`${f1((1-L/H)*100)} %`,`= 1 − ${f0(L)} / ${f0(H)}`)+kp('排気（600 °C）を熱源にすると',`${f1((1-L/(873.15))*100)} %`,'排熱回収の上限')+kp('冷却水（90 °C）を熱源にすると',`${f1((1-L/363.15)*100)} %`,'低い温度の熱は仕事に変えにくい')}
+// ---- 8 ----
+function w8Run(){const Ti=num('w8I'),To=num('w8O'),t=num('w8T')/1000,ho=num('w8H'),A=num('w8A');if(![Ti,To,t,ho,A].every(ok)||t<0||ho<=0||A<=0)return warnK('w8Kpi','入力の範囲を確かめてください');
+ const lay=[{L:0.003,k:0.2,n:'内装'},{L:Math.max(t,1e-6),k:0.04,n:'断熱材'},{L:0.0008,k:50,n:'鋼板'}],r=wall(lay,8,ho,Ti,To),r0=wall([lay[0],{L:1e-6,k:0.04},lay[2]],8,ho,Ti,To);
+ $('w8Kpi').innerHTML=kp('壁 1 m² を通る熱',`${f0(r.q)} W/m²`,`熱抵抗の合計 ${f3(r.Rt)} m²·K/W`)+kp('車室全体で',`${f2(r.q*A/1000)} kW`,`面積 ${A} m²`)+kp('断熱材がないと',`${f2(r0.q*A/1000)} kW`,`${f1(r0.q/r.q)} 倍`)+kp('内装の表面温度',`${f1(r.Ts[1])} °C`,'冷たいと寒く感じる');
+ const names=['車室','内装の表面','断熱材','鋼板','外板の表面','外気'];let x=0;const xs=[0,...[0.01,0.003,Math.max(t,1e-6),0.0008,0.01]].map(d=>x+=d),pts=[];[0,1,2,3,4].forEach(i=>{pts.push([xs[i]*1000,r.Ts[i]]);pts.push([xs[i+1]*1000,r.Ts[i+1]])});
+ plotG('cW',[{d:pts,col:C('--acc'),name:'温度'}],[0,xs[5]*1000],null,'車室からの距離 [mm]（境膜は 10 mm で表示）','温度 [°C]',{xd:1,xu:' mm',yu:' °C',yd:1});
+ const Te=873.15,Ta=303.15,Qr=0.8*SIGMA*0.1*(Te**4-Ta**4);$('r8Kpi').innerHTML=kp('放射の例：排気管',`${f2(Qr/1000)} kW`,'600 °C、0.1 m²、ε 0.8')+kp('300 °C なら',`${f2(0.8*SIGMA*0.1*((573.15)**4-Ta**4)/1000)} kW`,'T⁴ に比例するので急に小さくなる')}
+// ---- 9 ----
+function h9Run(){const To=num('h9O')+K0,Ti=num('h9I')+K0,Q=num('h9Q'),r=num('h9R');if(![To,Ti,Q,r].every(ok)||Ti<=To||Q<=0||r<=0||r>1)return warnK('h9Kpi','送る空気の温度 > 外気温、0 < 割合 ≤ 1 にしてください');
+ const cc=Ti/(Ti-To),c=Math.max(1,cc*r);
+ $('h9Kpi').innerHTML=kp('カルノーの COP',f2(cc),`= ${f0(Ti)} / (${f0(Ti)} − ${f0(To)})`)+kp('実際の目安の COP',f2(c),`カルノーの ${f0(r*100)}%`)+kp('必要な電力',`${f2(Q/c)} kW`,`電熱ヒーターなら ${f2(Q)} kW`)+kp('電力の節約',`${f0((1-1/c)*100)} %`,'電熱ヒーターに比べて');
+ const d1=[],d2=[];for(let i=0;i<=60;i++){const t=-30+i*0.75+K0,cc_=Ti/(Ti-t);d1.push([t-K0,cc_]);d2.push([t-K0,Math.max(1,cc_*r)])}
+ plotG('cH',[{d:d1,col:C('--muted'),dash:[6,4],w:2,name:'カルノー'},{d:d2,col:C('--acc'),name:'実際'}],[-30,15],[0,Math.min(12,Math.max(...d1.map(p=>p[1]))*1.05)],'外気温 [°C]','COP',{xu:' °C',xd:1,yd:2,extra:both(hline(1,'#d0402c'),vline(To-K0,C('--muted')))})}
+// ---- 10 ----
+function xRun(){const e=num('xE'),p1=num('xP')*1000,T1=num('xT')+K0,q=num('xQ'),k=num('xK'),Vd=num('xV')/1000,N=num('xN');if(![e,p1,T1,q,k,Vd,N].every(ok)||e<=1||p1<=0||T1<=0||q<=0||k<=1||Vd<=0||N<=0)return warnK('xKpi','入力の範囲を確かめてください');
+ const c=cycle('otto',{p1,T1,eps:e,q,k}),Vc=Vd/(e-1),V1=Vd+Vc,m=p1*V1/(AIR.R*T1),W=c.w*m,P=W*N/120;
+ $('xOut').innerHTML='<table class="num"><tr><th>状態</th><th>体積 [cc]</th><th>圧力 [kPa]</th><th>温度 [°C]</th></tr>'+c.st.map((s,i)=>`<tr><td>${['① 吸気が終わった（下死点）','② 圧縮が終わった（上死点）','③ 燃焼が終わった（上死点）','④ 膨張が終わった（下死点）'][i]}</td><td>${f0(s.v*m*1e6)}</td><td>${f0(s.p/1000)}</td><td>${f0(s.T-K0)}</td></tr>`).join('')+'</table>';
+ $('xKpi').innerHTML=kp('理論熱効率',`${f1(c.eta*100)} %`,`式 1 − 1/ε<sup>κ−1</sup> = ${f1(ottoEta(e,k)*100)} %`)+kp('平均有効圧',`${f0(c.mep/1000)} kPa`,`= ${f2(c.mep/1e6)} MPa`)+kp('1 サイクルの仕事',`${f0(W)} J`,`空気 ${f3(m*1000)} g`)+kp('1 気筒の出力（理論）',`${f1(P/1000)} kW`,`${N} rpm（4 ストロークは 2 回転で 1 回）`)+kp('最高圧力・最高温度',`${f1(c.st[2].p/1e6)} MPa・${f0(c.st[2].T-K0)} °C`,'実際は熱が逃げるのでこれより低い');
+ const pa=cyclePath(c);plotG('cX',[{d:pa.map(p=>[p.v*m*1e6,p.p/1000]),col:C('--acc'),name:'p'}],[0,V1*1e6*1.05],[0,c.st[2].p/1000*1.08],'体積 [cc]','圧力 [kPa]',{xd:0,xu:' cc',yu:' kPa',yd:0})}
+
+let tmr=null;const later=f=>{clearTimeout(tmr);tmr=setTimeout(f,150)};
+function all(){q1Run();c2Run();p3Run();e5Run();c6Run();w8Run();h9Run();xRun();}
+document.querySelectorAll('input,select').forEach(e=>e.addEventListener('input',()=>later(all)));
+addEventListener('resize',()=>later(all));dark.addEventListener('change',all);
+all();
+</script>
+</body>
+</html>

@@ -1,0 +1,319 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>熱力学3Dビューア</title>
+<style>
+:root{--bg:#fbfaf7;--fg:#1f2328;--muted:#5b6470;--line:#d9d5cc;--acc:#1f5fa8;--acc2:#b8561d;--box:#f1eee7;--eq:#eef3fa;--cv:#e9edf2}
+@media (prefers-color-scheme:dark){:root{--bg:#17191c;--fg:#e6e6e3;--muted:#a3a9b1;--line:#3a3d42;--acc:#79aef0;--acc2:#f0a06b;--box:#212328;--eq:#1d2633;--cv:#101418}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:15px/1.7 "Yu Gothic UI","Meiryo",sans-serif}
+.wrap{max-width:1100px;margin:0 auto;padding:16px 16px 60px}
+h1{font-size:1.6em;margin:.2em 0}
+a{color:var(--acc)}
+.tabs{display:flex;flex-wrap:wrap;gap:6px;margin:12px 0}
+.tabs button,.ctl button{font:inherit;padding:6px 14px;border:1px solid var(--line);border-radius:6px;background:var(--box);color:var(--fg);cursor:pointer}
+.tabs button.on,.ctl button.on{background:var(--acc);color:#fff;border-color:var(--acc)}
+#cv{width:100%;height:62vh;min-height:360px;display:block;border-radius:10px;background:var(--cv);touch-action:none;cursor:grab}
+.bar{display:flex;flex-wrap:wrap;gap:14px;align-items:center;margin:10px 0;font-size:.92em;color:var(--muted)}
+.ctl{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;margin:8px 0}
+.ctl input[type=range]{width:200px}
+.row{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;width:100%}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+@media (max-width:800px){.grid{grid-template-columns:1fr}}
+.panel{background:var(--box);border:1px solid var(--line);border-radius:8px;padding:10px 16px}
+.panel h3{margin:.3em 0;color:var(--acc);font-size:1.05em}
+.eq{background:var(--eq);border-left:4px solid var(--acc);padding:6px 12px;margin:8px 0;font-family:"Cambria Math","Cambria","Times New Roman",serif;font-size:1.06em;overflow-x:auto;white-space:nowrap}
+table{border-collapse:collapse;width:100%;font-size:.92em}
+th,td{border:1px solid var(--line);padding:4px 8px;text-align:left}
+.warn{color:#d0402c;font-weight:bold}
+.lg span{display:inline-block;width:12px;height:12px;border-radius:2px;margin:0 4px 0 10px;vertical-align:-1px}
+</style>
+</head>
+<body>
+<div class="wrap">
+<div style="font-size:.9em;margin:0 0 4px"><a href="../index.html" style="color:var(--acc);text-decoration:none">← トップ（目次）へ戻る</a></div>
+<h1>基礎編 A3：熱力学 3Dビューア</h1>
+<div class="bar">ドラッグで回転／ホイールで拡大縮小（外部ライブラリなし・オフラインで動作）　<a href="note.html">← 学習ノートへ</a>　<a href="../basics-materials/3d.html">← A2 材料力学 3Dビューアへ</a></div>
+<div class="tabs" id="tabs"></div>
+<canvas id="cv"></canvas>
+<div class="bar">
+<button id="play" style="font:inherit;padding:4px 12px">一時停止</button>
+<label>動きの速さ <input id="spd" type="range" min="0.1" max="2" step="0.1" value="1"></label>
+<span class="lg">色：<span style="background:rgb(70,120,220)"></span>温度が低い<span style="background:rgb(90,200,120)"></span>中くらい<span style="background:rgb(220,60,50)"></span>高い<span style="background:rgb(232,128,48)"></span>熱の流れ<span style="background:rgb(60,190,200)"></span>冷やす空気・水</span>
+</div>
+<div class="ctl" id="ctl"></div>
+<div class="grid">
+<div class="panel" id="desc"></div>
+<div class="panel" id="info"></div>
+</div>
+<div class="panel" id="parts" style="margin-top:16px"></div>
+</div>
+<script>
+// ---------- 数学 ----------
+const PI=Math.PI,cos=Math.cos,sin=Math.sin;
+const I3=[[1,0,0],[0,1,0],[0,0,1]];
+function mm(A,B){const C=[[0,0,0],[0,0,0],[0,0,0]];for(let i=0;i<3;i++)for(let j=0;j<3;j++)for(let k=0;k<3;k++)C[i][j]+=A[i][k]*B[k][j];return C}
+function mv(A,v){return[A[0][0]*v[0]+A[0][1]*v[1]+A[0][2]*v[2],A[1][0]*v[0]+A[1][1]*v[1]+A[1][2]*v[2],A[2][0]*v[0]+A[2][1]*v[1]+A[2][2]*v[2]]}
+function Rx(a){const c=cos(a),s=sin(a);return[[1,0,0],[0,c,-s],[0,s,c]]}
+function Ry(a){const c=cos(a),s=sin(a);return[[c,0,s],[0,1,0],[-s,0,c]]}
+const Q1=[[0,1,0],[0,0,1],[1,0,0]];
+const O=[0,0,0],G=9.81,DEG=PI/180,KM=3.6,S=10;   // 1 m = 10 単位
+const add=(a,b)=>[a[0]+b[0],a[1]+b[1],a[2]+b[2]],sub=(a,b)=>[a[0]-b[0],a[1]-b[1],a[2]-b[2]],scl=(a,k)=>[a[0]*k,a[1]*k,a[2]*k],nrm=a=>Math.hypot(a[0],a[1],a[2]);
+// ---------- 色 ----------
+const ORANGE=[232,128,48],BLUE=[66,128,214],STEEL=[160,168,182],DARK=[85,88,96],GOLD=[250,212,70],GREEN=[70,190,110],TIRE=[50,50,56],PURPLE=[150,110,200],REDC=[220,60,50],CYAN=[60,190,200];
+const ASPH=[92,96,104],GRASS=[112,140,98],LINEW=[236,236,236],WHITE=[236,237,241],GRAYC=[150,156,166];
+const lerpC=(a,b,t)=>{t=Math.max(0,Math.min(1,t));return a.map((x,i)=>x+(b[i]-x)*t)};
+// ---------- 形状生成 ----------
+function lathe(prof,n,c,stripes){const F=[];for(let i=0;i<n;i++){const a0=2*PI*i/n,a1=2*PI*(i+1)/n,d=(stripes&&Math.floor(i*stripes/n)%2)?0.72:1;
+ for(let j=0;j<prof.length-1;j++){const[r0,z0]=prof[j],[r1,z1]=prof[j+1];
+  F.push({v:[[r0*cos(a0),r0*sin(a0),z0],[r0*cos(a1),r0*sin(a1),z0],[r1*cos(a1),r1*sin(a1),z1],[r1*cos(a0),r1*sin(a0),z1]],c,d})}}return F}
+const cyl=(r,z0,z1,n,c,st)=>lathe([[0,z0],[r,z0],[r,z1],[0,z1]],n,c,st);
+function tr(F,t){return F.map(f=>({...f,v:f.v.map(p=>[p[0]+t[0],p[1]+t[1],p[2]+t[2]])}))}
+function xf(F,R,T){return F.map(f=>({...f,v:f.v.map(p=>{const q=mv(R,p);return[q[0]+T[0],q[1]+T[1],q[2]+T[2]]})}))}
+const sc=(F,k)=>F.map(f=>({...f,v:f.v.map(p=>[p[0]*k,p[1]*k,p[2]*k])}));
+function box(x0,x1,y0,y1,z0,z1,c){const p=(i,j,k)=>[[x0,x1][i],[y0,y1][j],[z0,z1][k]];
+ return[[p(0,0,0),p(1,0,0),p(1,1,0),p(0,1,0)],[p(0,0,1),p(1,0,1),p(1,1,1),p(0,1,1)],[p(0,0,0),p(1,0,0),p(1,0,1),p(0,0,1)],[p(0,1,0),p(1,1,0),p(1,1,1),p(0,1,1)],[p(0,0,0),p(0,1,0),p(0,1,1),p(0,0,1)],[p(1,0,0),p(1,1,0),p(1,1,1),p(1,0,1)]].map(v=>({v,c}))}
+function orientY(u){const ax=[u[2],0,-u[0]],s=Math.hypot(...ax),c=u[1];if(s<1e-6)return c<0?Rx(PI):I3;
+ const k=ax.map(x=>x/s),a=Math.atan2(s,c),C=cos(a),S_=sin(a),V=1-C;
+ return[[C+k[0]*k[0]*V,k[0]*k[1]*V-k[2]*S_,k[0]*k[2]*V+k[1]*S_],[k[1]*k[0]*V+k[2]*S_,C+k[1]*k[1]*V,k[1]*k[2]*V-k[0]*S_],[k[2]*k[0]*V-k[1]*S_,k[2]*k[1]*V+k[0]*S_,C+k[2]*k[2]*V]]}
+function rod(P,Q,r,c,n){const d=sub(Q,P),len=nrm(d);if(len<0.05)return[];return xf(xf(cyl(r,0,len,n||8,c),Q1,O),orientY(scl(d,1/len)),P)}
+function arrow(P,d,w){const len=nrm(d);if(len<0.5)return[];const hd=Math.min(len*0.45,w*3.2),M=orientY(scl(d,1/len));
+ return xf(xf(cyl(w/2,0,len-hd,8),Q1,O).concat(xf(lathe([[0,len-hd],[w*1.6,len-hd],[0,len]],10),Q1,O)),M,P)}
+function polyRods(pts,r,c,n){let F=[];for(let i=0;i<pts.length-1;i++)F=F.concat(rod(pts[i],pts[i+1],r,c,n||6));return F}
+// 路面の四角形（メートルで指定）・扇形・扇形の帯
+const quad=(x0,x1,z0,z1,c,y)=>{y=y||0;return{v:[[x0*S,y,z0*S],[x1*S,y,z0*S],[x1*S,y,z1*S],[x0*S,y,z1*S]],c}};
+function fanM(x,z,a,h,r,y){const n=Math.max(3,Math.ceil(h/4)),F=[];for(let i=0;i<n;i++){const a0=(a-h+2*h*i/n)*DEG,a1=(a-h+2*h*(i+1)/n)*DEG;
+ F.push({v:[[x*S,y,z*S],[(x+r*cos(a0))*S,y,(z+r*sin(a0))*S],[(x+r*cos(a1))*S,y,(z+r*sin(a1))*S]]})}return F}
+function ringM(x,z,a,h,r0,r1,y){const n=Math.max(3,Math.ceil(h/4)),F=[],P=(r,b)=>[(x+r*cos(b))*S,y,(z+r*sin(b))*S];
+ for(let i=0;i<n;i++){const a0=(a-h+2*h*i/n)*DEG,a1=(a-h+2*h*(i+1)/n)*DEG;F.push({v:[P(r0,a0),P(r0,a1),P(r1,a1),P(r1,a0)]})}return F}
+const smooth=(t,a,b)=>{const u=Math.max(0,Math.min(1,(t-a)/(b-a)));return u*u*(3-2*u)};
+
+// ---------- 描画エンジン（ペインタ法：トランスミッション3D構造と共通） ----------
+const cv=document.getElementById('cv'),ctx=cv.getContext('2d');
+const cam={yaw:0.5,pitch:0.4,dist:100};let RC=I3,W=0,H=0,FL=1,cur=null;
+const LT=(()=>{const v=[-0.4,0.6,0.7],n=Math.hypot(...v);return v.map(x=>x/n)})();
+function project(p){const q=mv(RC,[p[0]-cur.target[0],p[1]-cur.target[1],p[2]-cur.target[2]]);const d=cam.dist-q[2];return d<5?null:[W/2+FL*q[0]/d,H/2-FL*q[1]/d]}
+function render(){
+ const dpr=window.devicePixelRatio||1,cw=cv.clientWidth,ch=cv.clientHeight;
+ if(cv.width!==Math.round(cw*dpr)||cv.height!==Math.round(ch*dpr)){cv.width=Math.round(cw*dpr);cv.height=Math.round(ch*dpr)}
+ ctx.setTransform(dpr,0,0,dpr,0,0);W=cw;H=ch;FL=Math.min(W,H)*1.25;ctx.clearRect(0,0,W,H);
+ RC=mm(Rx(cam.pitch),Ry(cam.yaw));const tg=cur.target,list=[];
+ for(const pt of cur.parts){if(pt.hide)continue;
+  let R=I3,T=O,faces=pt.mesh;if(pt.dyn)faces=pt.dyn();else if(pt.M){const M=pt.M();R=M.R;T=M.T}
+  const RR=mm(RC,R),TT=mv(RC,[T[0]-tg[0],T[1]-tg[1],T[2]-tg[2]]),al=pt.alpha||1;
+  for(const f of faces){const n=f.v.length,q=new Array(n);let z=0,bad=false;
+   for(let i=0;i<n;i++){const p=f.v[i],a=mv(RR,p);a[0]+=TT[0];a[1]+=TT[1];a[2]=cam.dist-(a[2]+TT[2]);if(a[2]<5){bad=true;break}q[i]=a;z+=a[2]}
+   if(bad)continue;
+   let nx=0,ny=0,nz=0;for(let i=0;i<n;i++){const a=q[i],b=q[(i+1)%n];nx+=(a[1]-b[1])*(-a[2]-b[2]);ny+=(-a[2]+b[2])*(a[0]+b[0]);nz+=(a[0]-b[0])*(a[1]+b[1])}
+   const ln=Math.hypot(nx,ny,nz);if(ln<1e-9)continue;
+   const k=(0.3+0.7*Math.abs((nx*LT[0]+ny*LT[1]+nz*LT[2])/ln))*(f.d||1),c=f.c||pt.col;
+   list.push({p:q.map(a=>[W/2+FL*a[0]/a[2],H/2-FL*a[1]/a[2]]),z:z/n,s:`rgb(${c[0]*k|0},${c[1]*k|0},${c[2]*k|0})`,al,L:pt.bg||0})}}
+ list.sort((a,b)=>a.L!==b.L?b.L-a.L:b.z-a.z);ctx.lineJoin='round';ctx.lineWidth=0.6;
+ for(const f of list){ctx.beginPath();ctx.moveTo(f.p[0][0],f.p[0][1]);for(let i=1;i<f.p.length;i++)ctx.lineTo(f.p[i][0],f.p[i][1]);ctx.closePath();
+  ctx.globalAlpha=f.al;ctx.fillStyle=f.s;ctx.fill();if(f.al===1){ctx.strokeStyle=f.s;ctx.stroke()}}
+ ctx.globalAlpha=1;ctx.font='13px "Yu Gothic UI",sans-serif';
+ for(const lb of (cur.labels?cur.labels():[])){const s=project(lb.p);if(!s)continue;const w=ctx.measureText(lb.t).width+10;
+  ctx.fillStyle=lb.warn?'rgba(200,50,40,.85)':'rgba(20,24,30,.72)';ctx.fillRect(s[0]-w/2,s[1]-11,w,20);ctx.fillStyle='#fff';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(lb.t,s[0],s[1])}
+ if(cur.hud)cur.hud(ctx,W,H);
+}
+let drag=null;cv.addEventListener('pointerdown',e=>{drag=[e.clientX,e.clientY];cv.setPointerCapture(e.pointerId);cv.style.cursor='grabbing'});
+cv.addEventListener('pointermove',e=>{if(!drag)return;cam.yaw+=(e.clientX-drag[0])*0.008;cam.pitch=Math.max(-1.5,Math.min(1.5,cam.pitch+(e.clientY-drag[1])*0.008));drag=[e.clientX,e.clientY]});
+cv.addEventListener('pointerup',()=>{drag=null;cv.style.cursor='grab'});
+cv.addEventListener('wheel',e=>{e.preventDefault();cam.dist=Math.max(30,Math.min(9000,cam.dist*(e.deltaY>0?1.1:1/1.1)))},{passive:false});
+const f1=x=>x.toFixed(1),f2=x=>x.toFixed(2),f3=x=>x.toFixed(3),f0=x=>x.toFixed(0),$=id=>document.getElementById(id);
+function hudBox(c,x,y,w,h){c.fillStyle='rgba(20,24,30,.8)';c.fillRect(x,y,w,h);c.font='12px "Yu Gothic UI",sans-serif';c.textBaseline='middle'}
+function hudBar(c,x,y,w,label,val,min,max,col,txt){c.fillStyle='rgba(255,255,255,.8)';c.textAlign='left';c.fillText(label,x,y);
+ const bx=x+96,bw=w-170,z=bx+bw*(Math.max(0,-min))/(max-min);c.fillStyle='rgba(255,255,255,.15)';c.fillRect(bx,y-6,bw,12);c.fillStyle=col;const vx=bx+bw*(Math.max(min,Math.min(max,val))-min)/(max-min);c.fillRect(Math.min(z,vx),y-6,Math.abs(vx-z),12);
+ c.fillStyle='#fff';c.textAlign='right';c.fillText(txt,x+w-6,y)}
+// 折れ線（hist の各点から値を取り出して描く）
+function hudLine(c,data,X,Y,f,col,dash){c.strokeStyle=col;c.lineWidth=1.8;c.setLineDash(dash?[4,3]:[]);c.beginPath();let on=false;
+ data.forEach(d=>{const v=f(d);if(v==null||isNaN(v)){on=false;return}const xx=X(d.t),yy=Y(v);if(xx==null){on=false;return}on?c.lineTo(xx,yy):c.moveTo(xx,yy);on=true});c.stroke();c.setLineDash([])}
+const btns=(key,list,curv)=>list.map(([v,n])=>`<button data-${key}="${v}" class="${String(v)===String(curv)?'on':''}">${n}</button>`).join('');
+
+
+// ---------- 共通 ----------
+function Rz(a){const c=cos(a),s=sin(a);return[[c,-s,0],[s,c,0],[0,0,1]]}
+const ticks=(lo,hi,n)=>{const st=Math.pow(10,Math.floor(Math.log10((hi-lo)/n)));const s=[1,2,2.5,5,10].map(m=>m*st).find(s=>(hi-lo)/s<=n)||st*10;const a=[];for(let x=Math.ceil(lo/s)*s;x<=hi+1e-9;x+=s)a.push(+x.toFixed(6));return a;};
+function hudGraph(c,x,y,w,h,title,data,t0,t1,lo,hi,series,refs){hudBox(c,x,y,w,h);c.fillStyle='rgba(255,255,255,.85)';c.textAlign='left';c.fillText(title,x+8,y+11);
+ const X=t=>x+34+(t-t0)/(t1-t0)*(w-44),Y=v=>y+h-14-(v-lo)/(hi-lo)*(h-32);c.strokeStyle='rgba(255,255,255,.2)';c.lineWidth=1;
+ ticks(lo,hi,3).forEach(v=>{c.beginPath();c.moveTo(x+34,Y(v));c.lineTo(x+w-10,Y(v));c.stroke();c.fillStyle='rgba(255,255,255,.6)';c.textAlign='right';c.fillText(v,x+31,Y(v))});
+ (refs||[]).forEach(([v,col])=>{c.strokeStyle=col;c.setLineDash([4,3]);c.beginPath();c.moveTo(x+34,Y(v));c.lineTo(x+w-10,Y(v));c.stroke();c.setLineDash([])});
+ series.forEach(([f,col,dash])=>hudLine(c,data,t=>t>=t0&&t<=t1?X(t):null,v=>Y(Math.max(lo,Math.min(hi,v))),f,col,dash))}
+const col=(F,c)=>F.map(q=>({...q,c})),TAU=2*PI,YEL=[255,200,60];
+const rgb=c=>`rgb(${c.map(v=>v|0).join(',')})`;
+const DEGR=180/PI;
+const ok=x=>Number.isFinite(x);
+function hudText(c,x,y,w,lines){const h=18+lines.length*19;hudBox(c,x,y,w,h);lines.forEach(([t,col],i)=>{c.fillStyle=col||'rgba(255,255,255,.9)';c.textAlign='left';c.fillText(t,x+10,y+18+i*19)})}
+// 車両の座標（x 前・y 左・z 上）→ 画面の座標（y が上）
+const MV=[[1,0,0],[0,0,1],[0,-1,0]];
+const toW=v=>[v[0],v[2],-v[1]];
+const dot3=(a,b)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2];
+function rotAx(u,a){const c=cos(a),s=sin(a),V=1-c,[x,y,z]=u;return[[c+x*x*V,x*y*V-z*s,x*z*V+y*s],[y*x*V+z*s,c+y*y*V,y*z*V-x*s],[z*x*V-y*s,z*y*V+x*s,c+z*z*V]]}
+// 車輪（y 軸まわりに回る。中心が原点）
+function wheelR(r,t,spin,c0){const F=lathe([[r*0.86,-t],[r,-t],[r,t],[r*0.86,t],[r*0.86,-t]],24,c0||TIRE,8).concat(cyl(r*0.86,-t*0.15,t*0.15,18,STEEL,6),cyl(r*0.1,-t*1.6,t*1.6,10,DARK));return xf(xf(F,Rz(spin),O),Rx(-PI/2),O)}
+const cplx={m:(a,b)=>[a[0]*b[0]-a[1]*b[1],a[0]*b[1]+a[1]*b[0]],a:(a,b)=>[a[0]+b[0],a[1]+b[1]],s:(a,k)=>[a[0]*k,a[1]*k]};
+const kmhS=v=>`${v} m/s（${(v*3.6).toFixed(0)} km/h）`;
+
+// ---- A3 熱力学（空気を理想気体、比熱一定とした「空気標準サイクル」）----
+const AIR={R:287,cp:1005,cv:718,k:1.4};
+// 状態変化：v1 → v2 のポリトロープ変化（n = 1：等温、n = κ：断熱）
+function poly(p1,T1,v1,v2,n){const p2=p1*Math.pow(v1/v2,n),T2=T1*Math.pow(v1/v2,n-1);const w=n===1?p1*v1*Math.log(v2/v1):(p1*v1-p2*v2)/(n-1);return{p2,T2,w}}   // w：気体がする仕事 [J/kg]（圧縮でマイナス）
+// サイクル（1 kg あたり）。状態点の配列 {p,v,T,s} と、正味の仕事・加えた熱・効率を返す
+function cycle(type,o){const k=o.k||AIR.k,R=AIR.R,cv=R/(k-1),cp=k*cv,p1=o.p1,T1=o.T1,v1=R*T1/p1,ec=o.eps,q=o.q*1000;const st=[],sf=(T,p)=>cp*Math.log(T/T1)-R*Math.log(p/p1);
+ const add=(p,v,T)=>st.push({p,v,T,s:sf(T,p)});add(p1,v1,T1);
+ let v2=v1/ec,T2=T1*Math.pow(ec,k-1),p2=R*T2/v2;add(p2,v2,T2);let qin=q,T3,p3,v3;
+ if(type==='otto'||type==='atk'){T3=T2+q/cv;v3=v2;p3=R*T3/v3}else{T3=T2+q/cp;p3=p2;v3=R*T3/p3}add(p3,v3,T3);
+ const ve=type==='atk'?v2*o.epsE:v1,T4=T3*Math.pow(v3/ve,k-1),p4=R*T4/ve;add(p4,ve,T4);
+ let qout;if(type==='atk'){if(ve>v1){// 膨張しきった後、等圧で 1 へ戻る（p4 が大気圧より低ければ等容で冷やしてから）
+   const Ta=p1*ve/R;add(p1,ve,Ta);qout=cv*(T4-Ta)+cp*(Ta-T1)}else{qout=cv*(T4-T1)}}else qout=cv*(T4-T1);
+ const w=qin-qout;return{st,w,qin,eta:w/qin,mep:w/(v1-v2),v1,v2,k,cp}}
+const ottoEta=(e,k)=>1-1/Math.pow(e,k-1);
+const dieselEta=(e,rc,k)=>1-(Math.pow(rc,k)-1)/(k*(rc-1)*Math.pow(e,k-1));
+// 過程の途中の点（p-V・T-s 線図を描く用）
+function cyclePath(c,type){const out=[],st=c.st,k=c.k,R=AIR.R,cp=c.cp,p1=st[0].p,T1=st[0].T,sf=(T,p)=>cp*Math.log(T/T1)-R*Math.log(p/p1),N=40;
+ const adi=(a,b)=>{for(let i=0;i<=N;i++){const v=a.v*Math.pow(b.v/a.v,i/N),p=a.p*Math.pow(a.v/v,k),T=p*v/R;out.push({p,v,T,s:sf(T,p)})}};
+ const lin=(a,b)=>{for(let i=0;i<=N;i++){const v=a.v+(b.v-a.v)*i/N,p=a.p+(b.p-a.p)*i/N,T=p*v/R;out.push({p,v,T,s:sf(T,p)})}};
+ adi(st[0],st[1]);lin(st[1],st[2]);adi(st[2],st[3]);for(let j=3;j<st.length-1;j++)lin(st[j],st[j+1]);lin(st[st.length-1],st[0]);return out}
+// 伝熱：多層の壁（熱抵抗を直列に足す）。layers：[{L [m], k [W/(m·K)]}]、h：熱伝達率 [W/(m²·K)]
+function wall(layers,hi,ho,Ti,To){const R=[1/hi,...layers.map(l=>l.L/l.k),1/ho],Rt=R.reduce((a,b)=>a+b,0),q=(Ti-To)/Rt;let T=Ti;const Ts=[Ti];R.forEach(r=>{T-=q*r;Ts.push(T)});return{q,Rt,R,Ts}}
+const SIGMA=5.67e-8;
+// ---------- A3 熱力学 ----------
+const YQ=[[0,1,0],[0,0,1],[1,0,0]];   // lathe の z 軸を y 軸（上）へ
+const heat=t=>{t=Math.max(0,Math.min(1,t));return t<0.5?lerpC([70,120,220],[90,200,120],t*2):lerpC([90,200,120],[220,60,50],(t-0.5)*2)};
+const tCol=(T,a,b)=>heat((T-a)/(b-a));
+const vcyl=(r,y0,y1,c,n)=>xf(cyl(r,y0,y1,n||20,c),YQ,O);
+function hudCurve(c,x,y,w,h,title,xr,yr,data,pts,xl,yl){hudBox(c,x,y,w,h);c.fillStyle='rgba(255,255,255,.85)';c.textAlign='left';c.fillText(title,x+8,y+11);
+ const X=v=>x+40+(v-xr[0])/(xr[1]-xr[0])*(w-52),Y=v=>y+h-18-(v-yr[0])/(yr[1]-yr[0])*(h-38);c.strokeStyle='rgba(255,255,255,.3)';c.lineWidth=1;c.beginPath();c.moveTo(X(xr[0]),Y(yr[1]));c.lineTo(X(xr[0]),Y(yr[0]));c.lineTo(X(xr[1]),Y(yr[0]));c.stroke();
+ c.fillStyle='rgba(255,255,255,.6)';c.textAlign='left';c.fillText(yl,x+44,y+26);c.textAlign='right';c.fillText(xl,x+w-8,y+h-6);
+ data.forEach(([d,col])=>{c.strokeStyle=col;c.lineWidth=1.8;c.beginPath();d.forEach((p,i)=>i?c.lineTo(X(p[0]),Y(p[1])):c.moveTo(X(p[0]),Y(p[1])));c.stroke()});
+ (pts||[]).forEach(([p,col])=>{c.fillStyle=col||'rgb(255,210,80)';c.beginPath();c.arc(X(p[0]),Y(p[1]),5,0,TAU);c.fill()})}
+// シリンダー（半透明の筒）
+function liner(x,r,y0,y1){return xf(lathe([[r,y0],[r,y1]],24,[200,210,225]),YQ,[x,0,0])}
+
+// ================= モデル1：ピストンと p-V 線図 =================
+const PB=4.3,PSR=4.3,PL=14,PT1=298.15,PP1=100e3;   // ボア半径・クランク半径・コンロッド長 [cm]
+const STROKES=['吸気','圧縮','膨張（燃焼のあと）','排気'];
+const ottM={name:'① ピストンと p-V 線図',live:true,st:{eps:10},cam:{yaw:0.55,pitch:0.2,dist:62},target:[6,13,0],
+ reset(){this.st.th=0},
+ cyc(){const s=this.st;return cycle('otto',{p1:PP1,T1:PT1,eps:s.eps,q:1800})},
+ x(th){return PSR*(1-Math.cos(th))+PL-Math.sqrt(PL*PL-(PSR*Math.sin(th))**2)},   // 上死点からの距離 [cm]
+ g(){const s=this.st,A=PI*PB*PB,Vd=A*2*PSR,Vc=Vd/(s.eps-1),th=((s.th%(4*PI))+4*PI)%(4*PI),V=Vc+A*this.x(th),c=this.cyc(),k=AIR.k,V1=Vc+Vd,ph=Math.floor(th/PI);
+  let p,T;if(ph===0){p=PP1;T=PT1}else if(ph===1){p=PP1*Math.pow(V1/V,k);T=PT1*Math.pow(V1/V,k-1)}else if(ph===2){p=c.st[2].p*Math.pow(Vc/V,k);T=c.st[2].T*Math.pow(Vc/V,k-1)}else{p=PP1*1.05;T=c.st[3].T*Math.pow(PP1/c.st[3].p,(k-1)/k)}
+  return{th,ph,V,Vc,Vd,V1,p,T,c,A}},
+ build(){const me=this,P=[],top=2*PSR+PL+0.5,yc=top+2;   // 上死点のピストン上面 = PSR+PL
+  // ガス
+  P.push({dyn:()=>{const q=me.g(),yp=PSR*Math.cos(q.th)+Math.sqrt(PL*PL-(PSR*Math.sin(q.th))**2)+1.2,yh=PSR+PL+1.2+q.Vc/q.A;return vcyl(PB-0.05,yp,yh,tCol(q.T,280,2400),24)},col:STEEL});
+  // ピストン・コンロッド・クランク
+  P.push({dyn:()=>{const q=me.g(),sn=Math.sin(q.th),cs=Math.cos(q.th),yp=PSR*cs+Math.sqrt(PL*PL-(PSR*sn)**2),cp=[PSR*sn,PSR*cs,0];
+   return vcyl(PB-0.1,yp-2,yp+1.2,STEEL,24).concat(rod([0,yp,0],cp,0.7,DARK,8),rod([0,0,-1.6],[0,0,1.6],1.2,DARK,10),col(xf(cyl(PSR+1,-1.4,-0.8,20,DARK),I3,[0,0,0]),DARK),rod([0,0,-1.1],[cp[0],cp[1],-1.1],0.9,DARK,8))},col:STEEL});
+  // シリンダーヘッドとバルブ・点火プラグ
+  P.push({dyn:()=>{const q=me.g(),yh=PSR+PL+1.2+q.Vc/q.A,F=box(-PB-1.5,PB+1.5,yh,yh+3,-PB-1.5,PB+1.5,DARK),lift=(ph)=>q.ph===ph?Math.sin((q.th-ph*PI))*1.0:0;
+   F.push(...col(vcyl(1.3,yh-0.35-lift(0),yh-lift(0),BLUE,14),BLUE),...rod([-2.2,yh-lift(0),0],[-2.2,yh+6,0],0.3,STEEL,6),...col(xf(vcyl(1.3,yh-0.35-lift(3),yh-lift(3),REDC,14),I3,[2.2,0,0]),REDC),...rod([2.2,yh-lift(3),0],[2.2,yh+6,0],0.3,STEEL,6));
+
+   const sp=q.th>2*PI-0.12&&q.th<2*PI+0.35;F.push(...col(vcyl(0.45,yh-0.6,yh+5,sp?YEL:[230,230,230],8),sp?YEL:[230,230,230]));
+   return F},col:DARK});
+  P.push({dyn:()=>{const q=me.g(),yh=PSR+PL+1.2+q.Vc/q.A;return liner(0,PB+0.2,PSR*-1+PL-PSR-1,yh)},col:[200,210,225],alpha:0.22,bg:-1});
+  this.parts=P;this.reset()},
+ update(dt,w){this.st.th+=dt*w*(4*PI/8)},
+ ctrl(){const s=this.st;return`<div class="row"><span>圧縮比 ε：</span>${btns('oe',[[8,'8'],[10,'10'],[12,'12'],[14,'14']],s.eps)}</div>`},
+ bind(){const s=this.st;document.querySelectorAll('[data-oe]').forEach(b=>b.onclick=()=>{s.eps=+b.dataset.oe;$('ctl').innerHTML=this.ctrl();this.bind();updInfo()})},
+ desc:`<h3>見どころ</h3>4 ストロークのガソリンエンジンの 1 気筒を、理想的なオットーサイクルで動かしています（8 秒で 2 回転＝1 サイクル）。ガスの色は温度（青：低い → 赤：高い）、右下は <b>p-V 線図</b>で、黄色の点がいまの状態です。
+ <b>吸気</b>（青いバルブが開く）→ <b>圧縮</b>（断熱圧縮で温度が上がる）→ 上死点で<b>点火</b>（プラグが黄色に光る）して圧力が一気に上がり → <b>膨張</b>（ここで仕事をする）→ <b>排気</b>（赤いバルブが開く）。p-V 線図の<b>囲まれた面積が 1 サイクルの仕事</b>です。
+ 圧縮比を上げると、囲まれた面積に対して捨てる熱が減り、<b>効率が上がります</b>。`,
+ info(){const q=this.g(),c=q.c;return`<h3>${STROKES[q.ph]}行程</h3><table><tr><td>クランク角</td><td>${(q.th*180/PI).toFixed(0)}°</td></tr><tr><td>体積</td><td>${q.V.toFixed(0)} cc</td></tr><tr><td>圧力</td><td>${(q.p/1000).toFixed(0)} kPa</td></tr><tr><td>ガスの温度</td><td>${(q.T-273.15).toFixed(0)} °C</td></tr><tr><td>排気量・すき間の体積</td><td>${q.Vd.toFixed(0)} cc・${q.Vc.toFixed(0)} cc</td></tr><tr><td>理論熱効率</td><td>${(c.eta*100).toFixed(1)} %</td></tr></table><div class="eq" style="font-size:.9em;white-space:normal">η = 1 − 1 / ε<sup>κ−1</sup>（κ = 1.4、加熱量 1,800 kJ/kg）</div>`},
+ labels(){const q=this.g(),yh=PSR+PL+1.2+q.Vc/q.A;return[{p:[-9,yh+4,0],t:'吸気'},{p:[9,yh+4,0],t:'排気'},...(q.th>2*PI-0.12&&q.th<2*PI+0.35?[{p:[0,yh+9,0],t:'点火',warn:true}]:[])]},
+ hud(c,W,H){const q=this.g(),m=PP1*q.V1*1e-6/(AIR.R*PT1),pa=cyclePath(q.c).map(p=>[p.v*m*1e6,p.p/1e6]),pmp=[[q.Vc,0.1],[q.V1,0.1]];hudCurve(c,W-330,H-180,320,170,`p-V 線図（ε = ${this.st.eps}）`,[0,q.V1*1.05],[0,q.c.st[2].p/1e6*1.08],[[pa,'rgb(120,190,255)'],[pmp,'rgba(255,255,255,.5)']],[[[q.V,q.p/1e6]]],'体積 [cc]','MPa')}};
+
+// ================= モデル2：断熱圧縮と等温圧縮 =================
+const CR=5,CH=30,NPA=28,CX=13;
+function mkPa(seed){let r=seed;const rnd=()=>{r=(r*16807)%2147483647;return r/2147483647};return Array.from({length:NPA},()=>({a:rnd()*TAU,r:Math.sqrt(rnd())*0.85,y:rnd(),vx:rnd()-0.5,vy:rnd()-0.5,vz:rnd()-0.5}))}
+const cmpM={name:'② 断熱圧縮と等温圧縮',live:true,st:{eps:10},cam:{yaw:0.2,pitch:0.2,dist:95},target:[6,12,0],
+ reset(){Object.assign(this.st,{t:0,pa:[mkPa(7),mkPa(11)]})},
+ g(){const s=this.st,f=(1-Math.cos(s.t))/2,r=1/(1+(s.eps-1)*f*1/1),V=1-(1-1/s.eps)*f,ad={p:Math.pow(1/V,AIR.k),T:PT1*Math.pow(1/V,AIR.k-1)},is={p:1/V,T:PT1};return{f,V,ad,is,dir:Math.sin(s.t)}},
+ build(){const me=this,P=[],xs=[-CX,CX];
+  xs.forEach((x0,k)=>{
+   P.push({dyn:()=>{const q=me.g(),h=CH*q.V,T=k?q.is.T:q.ad.T,Tm=PT1*Math.pow(me.st.eps,AIR.k-1);return xf(vcyl(CR-0.05,0,h,tCol(T,PT1-30,Tm),24),I3,[x0,0,0])},col:STEEL,alpha:0.55});
+   P.push({dyn:()=>{const q=me.g(),h=CH*q.V,T=k?q.is.T:q.ad.T,Tm=PT1*Math.pow(me.st.eps,AIR.k-1);
+    const F=[].concat(xf(vcyl(CR-0.1,h,h+2.5,STEEL,24),I3,[x0,0,0]),rod([x0,h+2.5,0],[x0,CH+8,0],0.5,STEEL,8));
+    // 分子（速さは √T に比例）
+    me.st.pa[k].forEach(p=>{const yy=0.6+p.y*(h-1.2),xx=x0+Math.cos(p.a)*p.r*CR,zz=Math.sin(p.a)*p.r*CR;F.push(...box(xx-0.35,xx+0.35,yy-0.35,yy+0.35,zz-0.35,zz+0.35,WHITE).map(f=>({...f,c:[245,245,245]})))});
+    return F},col:STEEL});
+   P.push({mesh:xf(vcyl(CR+1.2,-1.5,0,DARK,24),I3,[x0,0,0]),col:DARK});
+   P.push({dyn:()=>liner(x0,CR+0.2,0,CH+1),col:[200,210,225],alpha:0.22,bg:-1})});
+  // 等温側：冷却の水（青い輪）と、逃げる熱の矢印
+  P.push({dyn:()=>{const q=me.g(),F=[];for(let i=0;i<4;i++){const y=3+i*6,pts=[];for(let j=0;j<=24;j++){const a=TAU*j/24;pts.push([CX+Math.cos(a)*(CR+0.9),y,Math.sin(a)*(CR+0.9)])}F.push(...polyRods(pts,0.35,CYAN,6))}
+   if(q.dir>0.05){const L=2+5*q.dir;F.push(...col(arrow([CX+CR+1.5,CH*q.V*0.5,0],[L,0,0],0.8),ORANGE),...col(arrow([CX-CR-1.5,CH*q.V*0.5,0],[-L,0,0],0.8),ORANGE))}return F},col:CYAN});
+  P.push({mesh:box(-26,26,-2.5,-1.5,-10,10,[200,202,208]),col:WHITE,bg:1});
+  this.parts=P;this.reset()},
+ update(dt,w){const s=this.st,h=dt*w;s.t+=h*TAU/8;const q=this.g();
+  [q.ad.T,q.is.T].forEach((T,k)=>{const sp=1.6*Math.sqrt(T/PT1);s.pa[k].forEach(p=>{p.y+=p.vy*h*sp*(30/(CH*q.V));p.a+=p.vx*h*sp*0.8;p.r+=p.vz*h*sp*0.3;if(p.y<0){p.y=-p.y;p.vy=Math.abs(p.vy)}if(p.y>1){p.y=2-p.y;p.vy=-Math.abs(p.vy)}if(p.r<0.05){p.r=0.05;p.vz=Math.abs(p.vz)}if(p.r>0.85){p.r=0.85;p.vz=-Math.abs(p.vz)}})})},
+ ctrl(){const s=this.st;return`<div class="row"><span>圧縮比（いちばん縮めたとき）：</span>${btns('ce',[[3,'3'],[10,'10'],[20,'20']],s.eps)}</div>`},
+ bind(){const s=this.st;document.querySelectorAll('[data-ce]').forEach(b=>b.onclick=()=>{s.eps=+b.dataset.ce;$('ctl').innerHTML=this.ctrl();this.bind();updInfo()})},
+ desc:`<h3>見どころ</h3>同じ空気を、2 本のシリンダーで同じだけ圧縮しています。<b>左は断熱圧縮</b>（速く押して熱が逃げない）、<b>右は等温圧縮</b>（水で冷やしながらゆっくり押す）です。ガスの色は温度、白い粒は空気の分子のイメージで、<b>温度が高いほど速く動きます</b>（分子の速さは √T に比例）。
+ 断熱圧縮では、押した仕事がそのまま分子の運動（内部エネルギー）になり、温度が上がります。ディーゼルエンジンはこの温度上昇で燃料に火をつけます。等温圧縮では、押した仕事と同じだけの熱をオレンジの矢印のように外へ逃がすので、温度は変わりません。
+ 右下の p-V 線図のとおり、<b>断熱圧縮のほうが圧力が高く、必要な仕事も大きい</b>です。`,
+ info(){const q=this.g(),e=this.st.eps,V2=1/e,wa=poly(PP1,PT1,1,V2,AIR.k),wi=poly(PP1,PT1,1,V2,1),v1=AIR.R*PT1/PP1;return`<h3>いまの状態（体積は最初の ${(q.V*100).toFixed(0)}%）</h3><table><tr><th></th><th>断熱（左）</th><th>等温（右）</th></tr><tr><td>圧力</td><td>${(q.ad.p*100).toFixed(0)} kPa</td><td>${(q.is.p*100).toFixed(0)} kPa</td></tr><tr><td>温度</td><td>${(q.ad.T-273.15).toFixed(0)} °C</td><td>${(q.is.T-273.15).toFixed(0)} °C</td></tr><tr><td>いちばん縮めたときの仕事</td><td>${(-poly(PP1,PT1,v1,v1/e,AIR.k).w/1000).toFixed(0)} kJ/kg</td><td>${(-poly(PP1,PT1,v1,v1/e,1).w/1000).toFixed(0)} kJ/kg</td></tr><tr><td>いちばん縮めたときの温度</td><td>${(PT1*Math.pow(e,AIR.k-1)-273.15).toFixed(0)} °C</td><td>25 °C</td></tr></table>`},
+ labels(){const q=this.g();return[{p:[-CX,CH+11,0],t:'断熱'},{p:[CX,CH+11,0],t:'等温（冷やす）'}]},
+ hud(c,W,H){const q=this.g(),e=this.st.eps,a=[],b=[];for(let i=0;i<=60;i++){const V=1-(1-1/e)*i/60;a.push([V,Math.pow(1/V,AIR.k)]);b.push([V,1/V])}hudCurve(c,W-330,H-180,320,170,'p-V 線図（最初の状態を 1 とした比）',[0,1.05],[0,Math.pow(e,AIR.k)*1.05],[[a,'rgb(255,140,100)'],[b,'rgb(120,200,255)']],[[[q.V,q.ad.p],'rgb(255,140,100)'],[[q.V,q.is.p],'rgb(120,200,255)']],'体積の比','圧力の比')}};
+
+// ================= モデル3：壁とラジエーターの伝熱 =================
+const LAY=[{n:'内装',L:0.003,k:0.2,c:[180,150,120]},{n:'断熱材',L:0.01,k:0.04,c:[240,230,170]},{n:'鋼板',L:0.0008,k:50,c:[150,155,165]}];
+const RTA=30,RTIN=95,CPW=3600;
+const htM={name:'③ 壁とラジエーターの伝熱',live:true,st:{mode:'wall',ins:10,ho:40,ua:1200,mf:1},cam:{yaw:0.45,pitch:0.25,dist:95},target:[3,-2,0],
+ reset(){this.st.t=0},
+ wl(){const s=this.st,lay=LAY.map((l,i)=>i===1?{...l,L:Math.max(s.ins,0.001)/1000}:l);return{lay,r:wall(lay,8,s.ho,22,-10)}},
+ rd(){const s=this.st,C=s.mf*CPW,NTU=s.ua/C,Tout=RTA+(RTIN-RTA)*Math.exp(-NTU);return{C,NTU,Tout,Q:C*(RTIN-Tout)}},
+ build(){const me=this,P=[];
+  P.push({dyn:()=>{const s=me.st,F=[];if(s.mode!=='wall')return F;const{lay,r}=me.wl(),sc=0.8;   // 1 mm = 0.8 単位（鋼板は太く表示）
+   let x=-6;lay.forEach((l,i)=>{const w=Math.max(l.L*1000*sc,1.2),n=Math.max(1,Math.round(w/1.2)),Ta=r.Ts[i+1],Tb=r.Ts[i+2];for(let j=0;j<n;j++){const T=Ta+(Tb-Ta)*(j+0.5)/n;F.push(...box(x+w*j/n,x+w*(j+1)/n,-16,16,-16,16,tCol(T,-10,22)))}x+=w});
+   // 熱の流れ（オレンジの粒。速さと数は熱流束に比例）
+   const n=Math.max(1,Math.round(r.q/8)),xe=x;for(let i=0;i<n;i++){const ph=((s.t*0.25+i/n)%1),xx=-22+(xe+18+22)*ph,yy=-13+26*((i*0.618)%1),zz=17.5+3*((i*0.383)%1);F.push(...col(arrow([xx,yy,zz],[4,0,0],0.8),ORANGE))}
+   return F},col:STEEL});
+  P.push({dyn:()=>{const s=me.st,F=[];if(s.mode!=='rad')return F;const q=me.rd(),NT=8,TW=20,TH=24;
+   F.push(...box(-TW/2-2,TW/2+2,TH/2,TH/2+3,-2,2,tCol(RTIN,55,RTIN)),...box(-TW/2-2,TW/2+2,-TH/2-3,-TH/2,-2,2,tCol(q.Tout,55,RTIN)));
+   for(let i=0;i<NT;i++){const x=-TW/2+TW*i/(NT-1),N=10;for(let j=0;j<N;j++){const f0=j/N,f1=(j+1)/N,T=RTA+(RTIN-RTA)*Math.exp(-q.NTU*(f0+f1)/2);F.push(...box(x-0.5,x+0.5,TH/2-TH*f1,TH/2-TH*f0,-1.5,1.5,tCol(T,55,RTIN)))}}
+   for(let k=0;k<12;k++){const y=-TH/2+TH*(k+0.5)/12;F.push(...box(-TW/2,TW/2,y-0.08,y+0.08,-1.4,1.4,[190,195,205]))}
+   // 冷却水の流れ（粒）と空気の矢印
+   for(let i=0;i<NT;i++){const x=-TW/2+TW*i/(NT-1);for(let m=0;m<2;m++){const ph=(s.t*0.12*s.mf+m/2+i*0.13)%1;F.push(...box(x-0.6,x+0.6,TH/2-TH*ph-0.6,TH/2-TH*ph+0.6,-1.6,1.6,[255,255,255]))}}
+   const av=s.ua/1200;for(let k=0;k<3;k++){const y=-8+8*k;F.push(...col(arrow([-6,y,10+3*av],[0,0,-(6+3*av)],1),CYAN),...col(arrow([6,y,-3],[0,0,-(4+2*av)],1),ORANGE))}
+   return F},col:STEEL});
+  this.parts=P;this.reset()},
+ update(dt,w){this.st.t+=dt*w},
+ ctrl(){const s=this.st;let h=`<div class="row"><span>見るもの：</span>${btns('hm',[['wall','車室の壁（ドア）'],['rad','ラジエーター']],s.mode)}</div>`;
+  if(s.mode==='wall')h+=`<div class="row"><span>断熱材：</span>${btns('hi',[[0,'なし'],[10,'10 mm'],[30,'30 mm']],s.ins)}</div><div class="row"><span>外側の空気：</span>${btns('ho',[[10,'止まっている'],[40,'走行中'],[100,'高速走行']],s.ho)}</div>`;
+  else h+=`<div class="row"><span>空気側（車速・ファン）：</span>${btns('hu',[[600,'停車（ファン）'],[1200,'60 km/h'],[1800,'120 km/h']],s.ua)}</div><div class="row"><span>冷却水の流量：</span>${btns('hf',[[0.5,'0.5 kg/s'],[1,'1 kg/s'],[2,'2 kg/s']],s.mf)}</div>`;return h},
+ bind(){const s=this.st,re=()=>{$('ctl').innerHTML=this.ctrl();this.bind();updInfo()};[['hm','mode',0],['hi','ins',1],['ho','ho',1],['hu','ua',1],['hf','mf',1]].forEach(([k,p,n])=>document.querySelectorAll(`[data-${k}]`).forEach(b=>b.onclick=()=>{s[p]=n?+b.dataset[k]:b.dataset[k];re()}))},
+ desc:`<h3>見どころ</h3><b>車室の壁</b>：左が車室（22 °C）、右が外気（−10 °C）で、内装・断熱材・鋼板の 3 層を拡大して並べています。色は温度、オレンジの矢印は流れる熱で、<b>数が多く速いほど熱がたくさん逃げます</b>。熱伝導率の小さい断熱材のところで温度が大きく下がるのが分かります（熱抵抗が大きい）。鋼板は熱をよく通すので、ほとんど温度が変わりません。
+ <b>ラジエーター</b>：上のタンクに 95 °C の冷却水が入り、8 本のチューブを下へ流れながら、フィン（灰色の板）のすき間を通る空気（青い矢印）に熱を渡して冷えます。空気の量（車速）を増やすと、出口の温度が下がって<b>捨てられる熱が増えます</b>。冷却水の流量を増やすと、出口の温度は高くなりますが、捨てる熱は増えます。白い粒は冷却水の流れです。`,
+ info(){const s=this.st;if(s.mode==='wall'){const{r}=this.wl();return`<h3>車室の壁（断熱材 ${s.ins} mm）</h3><table><tr><td>壁 1 m² を通る熱</td><td>${r.q.toFixed(0)} W/m²</td></tr><tr><td>熱抵抗の合計</td><td>${r.Rt.toFixed(3)} m²·K/W</td></tr><tr><td>内装の表面温度</td><td>${r.Ts[1].toFixed(1)} °C</td></tr><tr><td>外板の表面温度</td><td>${r.Ts[4].toFixed(1)} °C</td></tr><tr><td>車室全体（8 m²）</td><td>${(r.q*8/1000).toFixed(2)} kW</td></tr></table><div class="eq" style="font-size:.9em;white-space:normal">q = ΔT / ( 1/h<sub>内</sub> + Σ L/k + 1/h<sub>外</sub> )</div>`}
+  const q=this.rd();return`<h3>ラジエーター</h3><table><tr><td>入口・出口の水温</td><td>${RTIN} °C → ${q.Tout.toFixed(1)} °C</td></tr><tr><td>捨てる熱</td><td>${(q.Q/1000).toFixed(1)} kW</td></tr><tr><td>UA（伝わりやすさ）</td><td>${s.ua} W/K</td></tr><tr><td>NTU = UA / (ṁ c)</td><td>${q.NTU.toFixed(2)}</td></tr><tr><td>外気温</td><td>${RTA} °C</td></tr></table><div class="eq" style="font-size:.9em;white-space:normal">T<sub>出口</sub> = T<sub>空気</sub> + ( T<sub>入口</sub> − T<sub>空気</sub> ) e<sup>−NTU</sup>（空気側の温度上昇は無視した簡略モデル）</div>`},
+ labels(){const s=this.st;if(s.mode==='wall'){const{lay}=this.wl();return[{p:[-16,19,0],t:'車室 22 °C'},{p:[16,19,0],t:'外気 −10 °C'},{p:[0,-19,16],t:'内装 → 断熱材 → 鋼板'}]}return[{p:[0,17,0],t:'入口 95 °C'},{p:[0,-17,0],t:`出口 ${this.rd().Tout.toFixed(0)} °C`}]},
+ hud(c,W,H){const s=this.st;if(s.mode==='wall'){const{lay,r}=this.wl(),d=[];let x=0;d.push([-3,r.Ts[0]],[0,r.Ts[1]]);lay.forEach((l,i)=>{x+=l.L*1000;d.push([x,r.Ts[i+2]])});d.push([x+3,r.Ts[5]]);hudCurve(c,W-330,H-180,320,170,'壁の中の温度（境膜は 3 mm で表示）',[-3,Math.max(x+3,10)],[-12,24],[[d,'rgb(255,160,90)']],[],'mm','°C')}
+  else{const q=this.rd(),d=[];for(let i=0;i<=40;i++){const f=i/40;d.push([f*100,RTA+(RTIN-RTA)*Math.exp(-q.NTU*f)])}hudCurve(c,W-330,H-180,320,170,'チューブの中の水温（入口 → 出口）',[0,100],[RTA,RTIN+3],[[d,'rgb(255,160,90)']],[],'位置 [%]','°C')}}};
+
+// ---------- 部品の説明 ----------
+const PARTS=[
+ [['ガス','シリンダーの中','色は温度（青：低い → 赤：高い）。','点火の直後がいちばん高温。'],['ピストン','ガスの下','上下に動いて体積を変える。',''],['コンロッド・クランク','下','ピストンの往復を回転に変える。','2 回転で 1 サイクル。'],['バルブ','上','青：吸気、赤：排気。','開くと下へ下がる。'],['点火プラグ','上の中央','上死点で黄色に光る。',''],['右下のグラフ','画面','p-V 線図。囲まれた面積が仕事。','']],
+ [['左のシリンダー','左','断熱圧縮。熱が逃げないので温度が上がる。',''],['右のシリンダー','右','等温圧縮。青い輪（水）で冷やす。','オレンジの矢印は逃げる熱。'],['白い粒','ガスの中','分子のイメージ。温度が高いほど速い。',''],['右下のグラフ','画面','p-V 線図（赤：断熱、青：等温）。','']],
+ [['壁の層','中央','内装・断熱材・鋼板（厚さは拡大）。色は温度。','断熱材で温度が大きく下がる。'],['オレンジの矢印','壁を通る','流れる熱。数と速さが熱の量。',''],['ラジエーター','中央','8 本のチューブとフィン。色は水温。','上から下へ流れて冷える。'],['青い矢印','ラジエーターの前','流れ込む空気。','後ろのオレンジは温まった空気。']]];
+const MODELS=[ottM,cmpM,htM];
+function partsHTML(k){return'<h3>部品・記号の説明</h3><div style="overflow-x:auto"><table><tr><th>名称</th><th>図での色・位置</th><th>役割</th><th>ポイント</th></tr>'+PARTS[k].map(r=>`<tr><td><b>${r[0]}</b></td><td>${r[1]}</td><td>${r[2]}</td><td>${r[3]}</td></tr>`).join('')+'</table></div>'}
+// ---------- アプリ ----------
+const models=MODELS;let playing=true;
+function updInfo(){$('info').innerHTML=cur.info()}
+function setModel(k){cur=models[k];Object.assign(cam,cur.cam);cur.build();cur.update(0,0);
+ $('ctl').innerHTML=cur.ctrl();cur.bind();$('desc').innerHTML=cur.desc;$('parts').innerHTML=partsHTML(k);updInfo();
+ document.querySelectorAll('#tabs button').forEach((b,i)=>b.classList.toggle('on',i===k))}
+$('tabs').innerHTML=models.map((m,k)=>`<button>${m.name}</button>`).join('');
+document.querySelectorAll('#tabs button').forEach((b,k)=>b.onclick=()=>setModel(k));
+$('play').onclick=e=>{playing=!playing;e.target.textContent=playing?'一時停止':'再生'};
+let last=performance.now(),acc=0;
+function loop(now){const dt=Math.min(0.05,(now-last)/1000);last=now;
+ if(playing)cur.update(dt,+$('spd').value);render();
+ if(cur.live&&(acc+=dt)>0.25){acc=0;updInfo()}requestAnimationFrame(loop)}
+setModel(Math.min(models.length-1,+location.hash.slice(1)||0));requestAnimationFrame(loop);
+</script>
+</body>
+</html>
