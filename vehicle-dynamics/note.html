@@ -48,6 +48,7 @@ svg text{fill:var(--fg);font-family:"Yu Gothic UI",sans-serif}
 .kpi div{background:var(--box);border:1px solid var(--line);border-radius:8px;padding:8px 12px}
 .kpi small{display:block;color:var(--muted);font-size:.82em}
 .kpi b{font-size:1.5em;font-variant-numeric:tabular-nums}
+@media print{.eq{white-space:normal;overflow:visible}.tbl{overflow:visible}.chart,.kpi div,.calc,.eq,.tbl,table tr,figure,svg{break-inside:avoid}h2,h3,h4{break-after:avoid}}
 </style>
 </head>
 <body>
