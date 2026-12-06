@@ -1,0 +1,312 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>流体力学3Dビューア</title>
+<style>
+:root{--bg:#fbfaf7;--fg:#1f2328;--muted:#5b6470;--line:#d9d5cc;--acc:#1f5fa8;--acc2:#b8561d;--box:#f1eee7;--eq:#eef3fa;--cv:#e9edf2}
+@media (prefers-color-scheme:dark){:root{--bg:#17191c;--fg:#e6e6e3;--muted:#a3a9b1;--line:#3a3d42;--acc:#79aef0;--acc2:#f0a06b;--box:#212328;--eq:#1d2633;--cv:#101418}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:15px/1.7 "Yu Gothic UI","Meiryo",sans-serif}
+.wrap{max-width:1100px;margin:0 auto;padding:16px 16px 60px}
+h1{font-size:1.6em;margin:.2em 0}
+a{color:var(--acc)}
+.tabs{display:flex;flex-wrap:wrap;gap:6px;margin:12px 0}
+.tabs button,.ctl button{font:inherit;padding:6px 14px;border:1px solid var(--line);border-radius:6px;background:var(--box);color:var(--fg);cursor:pointer}
+.tabs button.on,.ctl button.on{background:var(--acc);color:#fff;border-color:var(--acc)}
+#cv{width:100%;height:62vh;min-height:360px;display:block;border-radius:10px;background:var(--cv);touch-action:none;cursor:grab}
+.bar{display:flex;flex-wrap:wrap;gap:14px;align-items:center;margin:10px 0;font-size:.92em;color:var(--muted)}
+.ctl{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;margin:8px 0}
+.ctl input[type=range]{width:200px}
+.row{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;width:100%}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+@media (max-width:800px){.grid{grid-template-columns:1fr}}
+.panel{background:var(--box);border:1px solid var(--line);border-radius:8px;padding:10px 16px}
+.panel h3{margin:.3em 0;color:var(--acc);font-size:1.05em}
+.eq{background:var(--eq);border-left:4px solid var(--acc);padding:6px 12px;margin:8px 0;font-family:"Cambria Math","Cambria","Times New Roman",serif;font-size:1.06em;overflow-x:auto;white-space:nowrap}
+table{border-collapse:collapse;width:100%;font-size:.92em}
+th,td{border:1px solid var(--line);padding:4px 8px;text-align:left}
+.warn{color:#d0402c;font-weight:bold}
+.lg span{display:inline-block;width:12px;height:12px;border-radius:2px;margin:0 4px 0 10px;vertical-align:-1px}
+</style>
+</head>
+<body>
+<div class="wrap">
+<div style="font-size:.9em;margin:0 0 4px"><a href="../index.html" style="color:var(--acc);text-decoration:none">← トップ（目次）へ戻る</a></div>
+<h1>基礎編 A4：流体力学 3Dビューア</h1>
+<div class="bar">ドラッグで回転／ホイールで拡大縮小（外部ライブラリなし・オフラインで動作）　<a href="note.html">← 学習ノートへ</a>　<a href="../basics-thermo/3d.html">← A3 熱力学 3Dビューアへ</a></div>
+<div class="tabs" id="tabs"></div>
+<canvas id="cv"></canvas>
+<div class="bar">
+<button id="play" style="font:inherit;padding:4px 12px">一時停止</button>
+<label>動きの速さ <input id="spd" type="range" min="0.1" max="2" step="0.1" value="1"></label>
+<span class="lg">色：<span style="background:rgb(70,120,220)"></span>遅い・圧力が高い<span style="background:rgb(90,200,120)"></span>中くらい<span style="background:rgb(220,60,50)"></span>速い・圧力が低い（液圧は高い）<span style="background:rgb(232,128,48)"></span>力・速度</span>
+</div>
+<div class="ctl" id="ctl"></div>
+<div class="grid">
+<div class="panel" id="desc"></div>
+<div class="panel" id="info"></div>
+</div>
+<div class="panel" id="parts" style="margin-top:16px"></div>
+</div>
+<script>
+// ---------- 数学 ----------
+const PI=Math.PI,cos=Math.cos,sin=Math.sin;
+const I3=[[1,0,0],[0,1,0],[0,0,1]];
+function mm(A,B){const C=[[0,0,0],[0,0,0],[0,0,0]];for(let i=0;i<3;i++)for(let j=0;j<3;j++)for(let k=0;k<3;k++)C[i][j]+=A[i][k]*B[k][j];return C}
+function mv(A,v){return[A[0][0]*v[0]+A[0][1]*v[1]+A[0][2]*v[2],A[1][0]*v[0]+A[1][1]*v[1]+A[1][2]*v[2],A[2][0]*v[0]+A[2][1]*v[1]+A[2][2]*v[2]]}
+function Rx(a){const c=cos(a),s=sin(a);return[[1,0,0],[0,c,-s],[0,s,c]]}
+function Ry(a){const c=cos(a),s=sin(a);return[[c,0,s],[0,1,0],[-s,0,c]]}
+const Q1=[[0,1,0],[0,0,1],[1,0,0]];
+const O=[0,0,0],G=9.81,DEG=PI/180,KM=3.6,S=10;   // 1 m = 10 単位
+const add=(a,b)=>[a[0]+b[0],a[1]+b[1],a[2]+b[2]],sub=(a,b)=>[a[0]-b[0],a[1]-b[1],a[2]-b[2]],scl=(a,k)=>[a[0]*k,a[1]*k,a[2]*k],nrm=a=>Math.hypot(a[0],a[1],a[2]);
+// ---------- 色 ----------
+const ORANGE=[232,128,48],BLUE=[66,128,214],STEEL=[160,168,182],DARK=[85,88,96],GOLD=[250,212,70],GREEN=[70,190,110],TIRE=[50,50,56],PURPLE=[150,110,200],REDC=[220,60,50],CYAN=[60,190,200];
+const ASPH=[92,96,104],GRASS=[112,140,98],LINEW=[236,236,236],WHITE=[236,237,241],GRAYC=[150,156,166];
+const lerpC=(a,b,t)=>{t=Math.max(0,Math.min(1,t));return a.map((x,i)=>x+(b[i]-x)*t)};
+// ---------- 形状生成 ----------
+function lathe(prof,n,c,stripes){const F=[];for(let i=0;i<n;i++){const a0=2*PI*i/n,a1=2*PI*(i+1)/n,d=(stripes&&Math.floor(i*stripes/n)%2)?0.72:1;
+ for(let j=0;j<prof.length-1;j++){const[r0,z0]=prof[j],[r1,z1]=prof[j+1];
+  F.push({v:[[r0*cos(a0),r0*sin(a0),z0],[r0*cos(a1),r0*sin(a1),z0],[r1*cos(a1),r1*sin(a1),z1],[r1*cos(a0),r1*sin(a0),z1]],c,d})}}return F}
+const cyl=(r,z0,z1,n,c,st)=>lathe([[0,z0],[r,z0],[r,z1],[0,z1]],n,c,st);
+function tr(F,t){return F.map(f=>({...f,v:f.v.map(p=>[p[0]+t[0],p[1]+t[1],p[2]+t[2]])}))}
+function xf(F,R,T){return F.map(f=>({...f,v:f.v.map(p=>{const q=mv(R,p);return[q[0]+T[0],q[1]+T[1],q[2]+T[2]]})}))}
+const sc=(F,k)=>F.map(f=>({...f,v:f.v.map(p=>[p[0]*k,p[1]*k,p[2]*k])}));
+function box(x0,x1,y0,y1,z0,z1,c){const p=(i,j,k)=>[[x0,x1][i],[y0,y1][j],[z0,z1][k]];
+ return[[p(0,0,0),p(1,0,0),p(1,1,0),p(0,1,0)],[p(0,0,1),p(1,0,1),p(1,1,1),p(0,1,1)],[p(0,0,0),p(1,0,0),p(1,0,1),p(0,0,1)],[p(0,1,0),p(1,1,0),p(1,1,1),p(0,1,1)],[p(0,0,0),p(0,1,0),p(0,1,1),p(0,0,1)],[p(1,0,0),p(1,1,0),p(1,1,1),p(1,0,1)]].map(v=>({v,c}))}
+function orientY(u){const ax=[u[2],0,-u[0]],s=Math.hypot(...ax),c=u[1];if(s<1e-6)return c<0?Rx(PI):I3;
+ const k=ax.map(x=>x/s),a=Math.atan2(s,c),C=cos(a),S_=sin(a),V=1-C;
+ return[[C+k[0]*k[0]*V,k[0]*k[1]*V-k[2]*S_,k[0]*k[2]*V+k[1]*S_],[k[1]*k[0]*V+k[2]*S_,C+k[1]*k[1]*V,k[1]*k[2]*V-k[0]*S_],[k[2]*k[0]*V-k[1]*S_,k[2]*k[1]*V+k[0]*S_,C+k[2]*k[2]*V]]}
+function rod(P,Q,r,c,n){const d=sub(Q,P),len=nrm(d);if(len<0.05)return[];return xf(xf(cyl(r,0,len,n||8,c),Q1,O),orientY(scl(d,1/len)),P)}
+function arrow(P,d,w){const len=nrm(d);if(len<0.5)return[];const hd=Math.min(len*0.45,w*3.2),M=orientY(scl(d,1/len));
+ return xf(xf(cyl(w/2,0,len-hd,8),Q1,O).concat(xf(lathe([[0,len-hd],[w*1.6,len-hd],[0,len]],10),Q1,O)),M,P)}
+function polyRods(pts,r,c,n){let F=[];for(let i=0;i<pts.length-1;i++)F=F.concat(rod(pts[i],pts[i+1],r,c,n||6));return F}
+// 路面の四角形（メートルで指定）・扇形・扇形の帯
+const quad=(x0,x1,z0,z1,c,y)=>{y=y||0;return{v:[[x0*S,y,z0*S],[x1*S,y,z0*S],[x1*S,y,z1*S],[x0*S,y,z1*S]],c}};
+function fanM(x,z,a,h,r,y){const n=Math.max(3,Math.ceil(h/4)),F=[];for(let i=0;i<n;i++){const a0=(a-h+2*h*i/n)*DEG,a1=(a-h+2*h*(i+1)/n)*DEG;
+ F.push({v:[[x*S,y,z*S],[(x+r*cos(a0))*S,y,(z+r*sin(a0))*S],[(x+r*cos(a1))*S,y,(z+r*sin(a1))*S]]})}return F}
+function ringM(x,z,a,h,r0,r1,y){const n=Math.max(3,Math.ceil(h/4)),F=[],P=(r,b)=>[(x+r*cos(b))*S,y,(z+r*sin(b))*S];
+ for(let i=0;i<n;i++){const a0=(a-h+2*h*i/n)*DEG,a1=(a-h+2*h*(i+1)/n)*DEG;F.push({v:[P(r0,a0),P(r0,a1),P(r1,a1),P(r1,a0)]})}return F}
+const smooth=(t,a,b)=>{const u=Math.max(0,Math.min(1,(t-a)/(b-a)));return u*u*(3-2*u)};
+
+// ---------- 描画エンジン（ペインタ法：トランスミッション3D構造と共通） ----------
+const cv=document.getElementById('cv'),ctx=cv.getContext('2d');
+const cam={yaw:0.5,pitch:0.4,dist:100};let RC=I3,W=0,H=0,FL=1,cur=null;
+const LT=(()=>{const v=[-0.4,0.6,0.7],n=Math.hypot(...v);return v.map(x=>x/n)})();
+function project(p){const q=mv(RC,[p[0]-cur.target[0],p[1]-cur.target[1],p[2]-cur.target[2]]);const d=cam.dist-q[2];return d<5?null:[W/2+FL*q[0]/d,H/2-FL*q[1]/d]}
+function render(){
+ const dpr=window.devicePixelRatio||1,cw=cv.clientWidth,ch=cv.clientHeight;
+ if(cv.width!==Math.round(cw*dpr)||cv.height!==Math.round(ch*dpr)){cv.width=Math.round(cw*dpr);cv.height=Math.round(ch*dpr)}
+ ctx.setTransform(dpr,0,0,dpr,0,0);W=cw;H=ch;FL=Math.min(W,H)*1.25;ctx.clearRect(0,0,W,H);
+ RC=mm(Rx(cam.pitch),Ry(cam.yaw));const tg=cur.target,list=[];
+ for(const pt of cur.parts){if(pt.hide)continue;
+  let R=I3,T=O,faces=pt.mesh;if(pt.dyn)faces=pt.dyn();else if(pt.M){const M=pt.M();R=M.R;T=M.T}
+  const RR=mm(RC,R),TT=mv(RC,[T[0]-tg[0],T[1]-tg[1],T[2]-tg[2]]),al=pt.alpha||1;
+  for(const f of faces){const n=f.v.length,q=new Array(n);let z=0,bad=false;
+   for(let i=0;i<n;i++){const p=f.v[i],a=mv(RR,p);a[0]+=TT[0];a[1]+=TT[1];a[2]=cam.dist-(a[2]+TT[2]);if(a[2]<5){bad=true;break}q[i]=a;z+=a[2]}
+   if(bad)continue;
+   let nx=0,ny=0,nz=0;for(let i=0;i<n;i++){const a=q[i],b=q[(i+1)%n];nx+=(a[1]-b[1])*(-a[2]-b[2]);ny+=(-a[2]+b[2])*(a[0]+b[0]);nz+=(a[0]-b[0])*(a[1]+b[1])}
+   const ln=Math.hypot(nx,ny,nz);if(ln<1e-9)continue;
+   const k=(0.3+0.7*Math.abs((nx*LT[0]+ny*LT[1]+nz*LT[2])/ln))*(f.d||1),c=f.c||pt.col;
+   list.push({p:q.map(a=>[W/2+FL*a[0]/a[2],H/2-FL*a[1]/a[2]]),z:z/n,s:`rgb(${c[0]*k|0},${c[1]*k|0},${c[2]*k|0})`,al,L:pt.bg||0})}}
+ list.sort((a,b)=>a.L!==b.L?b.L-a.L:b.z-a.z);ctx.lineJoin='round';ctx.lineWidth=0.6;
+ for(const f of list){ctx.beginPath();ctx.moveTo(f.p[0][0],f.p[0][1]);for(let i=1;i<f.p.length;i++)ctx.lineTo(f.p[i][0],f.p[i][1]);ctx.closePath();
+  ctx.globalAlpha=f.al;ctx.fillStyle=f.s;ctx.fill();if(f.al===1){ctx.strokeStyle=f.s;ctx.stroke()}}
+ ctx.globalAlpha=1;ctx.font='13px "Yu Gothic UI",sans-serif';
+ for(const lb of (cur.labels?cur.labels():[])){const s=project(lb.p);if(!s)continue;const w=ctx.measureText(lb.t).width+10;
+  ctx.fillStyle=lb.warn?'rgba(200,50,40,.85)':'rgba(20,24,30,.72)';ctx.fillRect(s[0]-w/2,s[1]-11,w,20);ctx.fillStyle='#fff';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(lb.t,s[0],s[1])}
+ if(cur.hud)cur.hud(ctx,W,H);
+}
+let drag=null;cv.addEventListener('pointerdown',e=>{drag=[e.clientX,e.clientY];cv.setPointerCapture(e.pointerId);cv.style.cursor='grabbing'});
+cv.addEventListener('pointermove',e=>{if(!drag)return;cam.yaw+=(e.clientX-drag[0])*0.008;cam.pitch=Math.max(-1.5,Math.min(1.5,cam.pitch+(e.clientY-drag[1])*0.008));drag=[e.clientX,e.clientY]});
+cv.addEventListener('pointerup',()=>{drag=null;cv.style.cursor='grab'});
+cv.addEventListener('wheel',e=>{e.preventDefault();cam.dist=Math.max(30,Math.min(9000,cam.dist*(e.deltaY>0?1.1:1/1.1)))},{passive:false});
+const f1=x=>x.toFixed(1),f2=x=>x.toFixed(2),f3=x=>x.toFixed(3),f0=x=>x.toFixed(0),$=id=>document.getElementById(id);
+function hudBox(c,x,y,w,h){c.fillStyle='rgba(20,24,30,.8)';c.fillRect(x,y,w,h);c.font='12px "Yu Gothic UI",sans-serif';c.textBaseline='middle'}
+function hudBar(c,x,y,w,label,val,min,max,col,txt){c.fillStyle='rgba(255,255,255,.8)';c.textAlign='left';c.fillText(label,x,y);
+ const bx=x+96,bw=w-170,z=bx+bw*(Math.max(0,-min))/(max-min);c.fillStyle='rgba(255,255,255,.15)';c.fillRect(bx,y-6,bw,12);c.fillStyle=col;const vx=bx+bw*(Math.max(min,Math.min(max,val))-min)/(max-min);c.fillRect(Math.min(z,vx),y-6,Math.abs(vx-z),12);
+ c.fillStyle='#fff';c.textAlign='right';c.fillText(txt,x+w-6,y)}
+// 折れ線（hist の各点から値を取り出して描く）
+function hudLine(c,data,X,Y,f,col,dash){c.strokeStyle=col;c.lineWidth=1.8;c.setLineDash(dash?[4,3]:[]);c.beginPath();let on=false;
+ data.forEach(d=>{const v=f(d);if(v==null||isNaN(v)){on=false;return}const xx=X(d.t),yy=Y(v);if(xx==null){on=false;return}on?c.lineTo(xx,yy):c.moveTo(xx,yy);on=true});c.stroke();c.setLineDash([])}
+const btns=(key,list,curv)=>list.map(([v,n])=>`<button data-${key}="${v}" class="${String(v)===String(curv)?'on':''}">${n}</button>`).join('');
+
+
+// ---------- 共通 ----------
+function Rz(a){const c=cos(a),s=sin(a);return[[c,-s,0],[s,c,0],[0,0,1]]}
+const ticks=(lo,hi,n)=>{const st=Math.pow(10,Math.floor(Math.log10((hi-lo)/n)));const s=[1,2,2.5,5,10].map(m=>m*st).find(s=>(hi-lo)/s<=n)||st*10;const a=[];for(let x=Math.ceil(lo/s)*s;x<=hi+1e-9;x+=s)a.push(+x.toFixed(6));return a;};
+function hudGraph(c,x,y,w,h,title,data,t0,t1,lo,hi,series,refs){hudBox(c,x,y,w,h);c.fillStyle='rgba(255,255,255,.85)';c.textAlign='left';c.fillText(title,x+8,y+11);
+ const X=t=>x+34+(t-t0)/(t1-t0)*(w-44),Y=v=>y+h-14-(v-lo)/(hi-lo)*(h-32);c.strokeStyle='rgba(255,255,255,.2)';c.lineWidth=1;
+ ticks(lo,hi,3).forEach(v=>{c.beginPath();c.moveTo(x+34,Y(v));c.lineTo(x+w-10,Y(v));c.stroke();c.fillStyle='rgba(255,255,255,.6)';c.textAlign='right';c.fillText(v,x+31,Y(v))});
+ (refs||[]).forEach(([v,col])=>{c.strokeStyle=col;c.setLineDash([4,3]);c.beginPath();c.moveTo(x+34,Y(v));c.lineTo(x+w-10,Y(v));c.stroke();c.setLineDash([])});
+ series.forEach(([f,col,dash])=>hudLine(c,data,t=>t>=t0&&t<=t1?X(t):null,v=>Y(Math.max(lo,Math.min(hi,v))),f,col,dash))}
+const col=(F,c)=>F.map(q=>({...q,c})),TAU=2*PI,YEL=[255,200,60];
+const rgb=c=>`rgb(${c.map(v=>v|0).join(',')})`;
+const DEGR=180/PI;
+const ok=x=>Number.isFinite(x);
+function hudText(c,x,y,w,lines){const h=18+lines.length*19;hudBox(c,x,y,w,h);lines.forEach(([t,col],i)=>{c.fillStyle=col||'rgba(255,255,255,.9)';c.textAlign='left';c.fillText(t,x+10,y+18+i*19)})}
+// 車両の座標（x 前・y 左・z 上）→ 画面の座標（y が上）
+const MV=[[1,0,0],[0,0,1],[0,-1,0]];
+const toW=v=>[v[0],v[2],-v[1]];
+const dot3=(a,b)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2];
+function rotAx(u,a){const c=cos(a),s=sin(a),V=1-c,[x,y,z]=u;return[[c+x*x*V,x*y*V-z*s,x*z*V+y*s],[y*x*V+z*s,c+y*y*V,y*z*V-x*s],[z*x*V-y*s,z*y*V+x*s,c+z*z*V]]}
+// 車輪（y 軸まわりに回る。中心が原点）
+function wheelR(r,t,spin,c0){const F=lathe([[r*0.86,-t],[r,-t],[r,t],[r*0.86,t],[r*0.86,-t]],24,c0||TIRE,8).concat(cyl(r*0.86,-t*0.15,t*0.15,18,STEEL,6),cyl(r*0.1,-t*1.6,t*1.6,10,DARK));return xf(xf(F,Rz(spin),O),Rx(-PI/2),O)}
+const cplx={m:(a,b)=>[a[0]*b[0]-a[1]*b[1],a[0]*b[1]+a[1]*b[0]],a:(a,b)=>[a[0]+b[0],a[1]+b[1]],s:(a,k)=>[a[0]*k,a[1]*k]};
+const kmhS=v=>`${v} m/s（${(v*3.6).toFixed(0)} km/h）`;
+
+// ---- A4 流体力学 ----
+// 流体の性質：密度 ρ [kg/m³]、粘度 μ [Pa·s]
+const FLUIDS={air:{n:'空気（20 °C）',rho:1.20,mu:1.81e-5},water:{n:'水（20 °C）',rho:998,mu:1.00e-3},cool:{n:'冷却水（LLC 50%、90 °C）',rho:1030,mu:1.0e-3},oil:{n:'エンジンオイル（5W-30、100 °C）',rho:840,mu:8.4e-3},oilc:{n:'エンジンオイル（5W-30、20 °C）',rho:870,mu:0.17},brake:{n:'ブレーキ液（DOT4、20 °C）',rho:1050,mu:5.5e-3}};
+const GR=9.81;
+// 管摩擦係数（ダルシー）。層流は 64/Re、乱流はコールブルックの式を反復で解く
+function fricF(Re,eD){if(Re<=0)return NaN;if(Re<2300)return 64/Re;let f=0.02;for(let i=0;i<60;i++){const r=-2*Math.log10(eD/3.7+2.51/(Re*Math.sqrt(f)));f=1/(r*r)}return f}
+// 管路の圧力損失 [Pa]：直管 + 局所損失
+function pipeLoss(fl,Q,D,L,eps,K){const A=Math.PI*D*D/4,v=Q/A,Re=fl.rho*v*D/fl.mu,f=fricF(Re,eps/D),q=0.5*fl.rho*v*v;return{v,Re,f,dpf:f*L/D*q,dpk:K*q,dp:(f*L/D+K)*q,q}}
+// ポンプの特性（揚程 H = H0 (1 − (Q/Qmax)²)）を回転数比 r で相似則に合わせる：Q ∝ r、H ∝ r²
+const pumpH=(Q,H0,Qm,r)=>r*r*H0*(1-(Q/(r*Qm))**2);
+// 二分法
+function bisect(g,a,b){let ga=g(a);for(let i=0;i<80;i++){const m=(a+b)/2,gm=g(m);if((gm>0)===(ga>0)){a=m;ga=gm}else b=m}return(a+b)/2}
+// 境界層の厚さ（平板）。層流：5x/√Re、乱流：0.37x/Re^0.2
+const blLam=(x,Re)=>5*x/Math.sqrt(Re),blTur=(x,Re)=>0.37*x/Math.pow(Re,0.2);
+// ジューコフスキー翼（円を写像した翼）。複素数は [実部, 虚部]
+const cx={a:(p,q)=>[p[0]+q[0],p[1]+q[1]],s:(p,q)=>[p[0]-q[0],p[1]-q[1]],m:(p,q)=>[p[0]*q[0]-p[1]*q[1],p[0]*q[1]+p[1]*q[0]],d:(p,q)=>{const r=q[0]*q[0]+q[1]*q[1];return[(p[0]*q[0]+p[1]*q[1])/r,(p[1]*q[0]-p[0]*q[1])/r]},e:t=>[Math.cos(t),Math.sin(t)],k:(p,k)=>[p[0]*k,p[1]*k],ab:p=>Math.hypot(p[0],p[1]),sq:p=>{const r=Math.hypot(p[0],p[1]),t=Math.atan2(p[1],p[0])/2;return[Math.sqrt(r)*Math.cos(t),Math.sqrt(r)*Math.sin(t)]}};
+// mode 'wing'：中心 mu、半径 R の円を z = ζ + c²/ζ で写す。'cyl'：円柱（写像なし）、G は循環
+function flowSet(mode,alpha,camber,spin){if(mode==='cyl'){const R=1,G=spin*4*Math.PI*R;return{mode,mu:[0,0],R,c:0,alpha,G,U:1}}
+ const c=1,mu=[-0.09,camber],R=cx.ab(cx.s([c,0],mu)),beta=Math.asin(mu[1]/R),G=4*Math.PI*R*Math.sin(alpha+beta);return{mode,mu,R,c,alpha,beta,G,U:1}}
+function toZ(F,ze){if(!F.c)return ze;return cx.a(ze,cx.d([F.c*F.c,0],ze))}
+function toZeta(F,z){if(!F.c)return z;const r=cx.sq(cx.s(cx.m(z,z),[4*F.c*F.c,0])),a=cx.k(cx.a(z,r),0.5),b=cx.k(cx.s(z,r),0.5);return cx.ab(cx.s(a,F.mu))>=cx.ab(cx.s(b,F.mu))?a:b}
+// z 平面の速度 [u, v]（流れの速さ U = 1）
+function vel(F,z){const ze=toZeta(F,z),zp=cx.s(ze,F.mu);if(cx.ab(zp)<F.R*0.999)return[0,0];const ea=cx.e(-F.alpha),eb=cx.e(F.alpha);
+ let dw=cx.s(ea,cx.d(cx.k(eb,F.R*F.R),cx.m(zp,zp)));dw=cx.a(dw,cx.d([0,F.G/(2*Math.PI)],zp));
+ if(F.c){const dz=cx.s([1,0],cx.d([F.c*F.c,0],cx.m(ze,ze)));if(cx.ab(dz)<1e-3)return[0,0];dw=cx.d(dw,dz)}return[dw[0],-dw[1]]}
+// 表面の点と、その点の圧力係数 Cp = 1 − (V/U)²（ζ 平面で計算して写像の伸びで割る）
+function surface(F,N){const out=[];for(let i=0;i<N;i++){const th=TAU*i/N,ze=cx.a(F.mu,cx.k(cx.e(th),F.R)),z=toZ(F,ze),zp=cx.s(ze,F.mu);
+ let dw=cx.s(cx.e(-F.alpha),cx.d(cx.k(cx.e(F.alpha),F.R*F.R),cx.m(zp,zp)));dw=cx.a(dw,cx.d([0,F.G/(2*Math.PI)],zp));let V=cx.ab(dw);if(F.c){const dz=cx.ab(cx.s([1,0],cx.d([F.c*F.c,0],cx.m(ze,ze))));V=dz<0.02?NaN:V/dz}out.push({z,cp:1-V*V,th})}return out}
+// ---------- A4 流体力学 ----------
+const heat=t=>{t=Math.max(0,Math.min(1,t));return t<0.5?lerpC([70,120,220],[90,200,120],t*2):lerpC([90,200,120],[220,60,50],(t-0.5)*2)};
+const XQ=[[0,0,1],[1,0,0],[0,1,0]];   // lathe の z 軸を x 軸へ
+function hudCurve(c,x,y,w,h,title,xr,yr,data,pts,xl,yl){hudBox(c,x,y,w,h);c.fillStyle='rgba(255,255,255,.85)';c.textAlign='left';c.fillText(title,x+8,y+11);
+ const X=v=>x+40+(v-xr[0])/(xr[1]-xr[0])*(w-52),Y=v=>y+h-18-(v-yr[0])/(yr[1]-yr[0])*(h-38);c.strokeStyle='rgba(255,255,255,.3)';c.lineWidth=1;c.beginPath();c.moveTo(X(xr[0]),Y(yr[1]));c.lineTo(X(xr[0]),Y(yr[0]));c.lineTo(X(xr[1]),Y(yr[0]));c.stroke();
+ c.fillStyle='rgba(255,255,255,.6)';c.textAlign='left';c.fillText(yl,x+44,y+26);c.textAlign='right';c.fillText(xl,x+w-8,y+h-6);
+ data.forEach(([d,col])=>{c.strokeStyle=col;c.lineWidth=1.8;c.beginPath();d.forEach((p,i)=>i?c.lineTo(X(p[0]),Y(p[1])):c.moveTo(X(p[0]),Y(p[1])));c.stroke()});
+ (pts||[]).forEach(([p,col])=>{c.fillStyle=col||'rgb(255,210,80)';c.beginPath();c.arc(X(p[0]),Y(p[1]),5,0,TAU);c.fill()})}
+let SEED=12345;const rnd=()=>{SEED=(SEED*16807)%2147483647;return SEED/2147483647};
+
+// ================= モデル1：管の中の層流と乱流 =================
+const PR=6,PLEN=70,NDYE=7,NP=154;
+const pipeM={name:'① 管の中の層流と乱流',live:true,st:{Re:1000},cam:{yaw:0.12,pitch:0.12,dist:100},target:[0,0,0],
+ reset(){SEED=777;this.st.pa=Array.from({length:NP},(_,i)=>{const k=i%NDYE,r=-0.92+1.84*k/(NDYE-1);const j=Math.floor(i/NDYE);return{x:-PLEN/2+PLEN*(j+0.5*(k%2))/(NP/NDYE),k,r0:r,r,a:PI/2,yy:0,zz:0}})},
+ prof(rn){const s=this.st;if(s.Re<2300)return 2*(1-rn*rn);return(1+1/7)*(1+2/7)/2*Math.pow(Math.max(0,1-rn),1/7)},   // 平均流速 = 1
+ build(){const me=this,P=[];
+  P.push({mesh:xf(lathe([[PR,-PLEN/2],[PR,PLEN/2]],28,[200,210,225]),XQ,O),col:[200,210,225],alpha:0.2,bg:-1});
+  P.push({mesh:xf(lathe([[PR,-PLEN/2-0.5],[PR+0.6,-PLEN/2-0.5],[PR+0.6,-PLEN/2+0.5],[PR,-PLEN/2+0.5]],28,DARK),XQ,O).concat(xf(lathe([[PR,PLEN/2-0.5],[PR+0.6,PLEN/2-0.5],[PR+0.6,PLEN/2+0.5],[PR,PLEN/2+0.5]],28,DARK),XQ,O)),col:DARK});
+  // 染料の粒（中心からの距離ごとに色を変える）
+  P.push({dyn:()=>{const F=[];me.st.pa.forEach(p=>{const y=p.r*PR*Math.sin(p.a)+p.yy,z=p.r*PR*Math.cos(p.a)*0.15+p.zz,c=heat(Math.abs(p.r0)/0.92);F.push(...box(p.x-0.45,p.x+0.45,y-0.45,y+0.45,z-0.45,z+0.45,c))});return F},col:STEEL});
+  // 速度分布の矢印（右端の断面）
+  P.push({dyn:()=>{const F=[];for(let i=-6;i<=6;i++){const rn=Math.abs(i)/6.3,u=me.prof(rn);F.push(...col(arrow([PLEN/2+3,i*PR/6.3,0],[u*7,0,0],0.5),ORANGE))}return F},col:ORANGE});
+  this.parts=P;this.reset()},
+ update(dt,w){const s=this.st,h=dt*w,tur=s.Re>=2300,amp=tur?Math.min(1,(s.Re-2300)/8000)*0.5+0.25:0;
+  s.pa.forEach(p=>{const u=this.prof(Math.min(0.99,Math.abs(p.r)));p.x+=h*u*8;
+   if(tur){p.r+=(rnd()-0.5)*h*amp*3;p.r=Math.max(-0.95,Math.min(0.95,p.r));p.zz+=(rnd()-0.5)*h*amp*20;p.zz=Math.max(-PR*0.8,Math.min(PR*0.8,p.zz))}
+   if(p.x>PLEN/2){p.x-=PLEN;p.r=p.r0;p.yy=0;p.zz=0}})},
+ ctrl(){const s=this.st;return`<div class="row"><span>レイノルズ数 Re：</span>${btns('pr',[[500,'500'],[1500,'1,500'],[5000,'5,000'],[20000,'20,000']],s.Re)}</div>`},
+ bind(){const s=this.st;document.querySelectorAll('[data-pr]').forEach(b=>b.onclick=()=>{s.Re=+b.dataset.pr;this.reset();$('ctl').innerHTML=this.ctrl();this.bind();updInfo()})},
+ desc:`<h3>見どころ</h3>透明な管の中を流れる水に、色の違う染料の粒を、中心（青）から壁ぎわ（赤）まで高さを変えて流しています（流れの速さはどの Re でも同じ速さに見えるようにそろえています）。右端のオレンジの矢印は、断面の<b>速度分布</b>です。
+ <b>層流</b>（Re &lt; 2,300）では、粒は自分の高さを保ったまま進みます。速度分布は<b>放物線</b>で、中心は平均の 2 倍の速さ、壁ぎわはほとんど止まっています。
+ <b>乱流</b>（Re &gt; 4,000）では、渦で粒が上下に混ざり、色がばらばらになります。混ざるので速度分布は<b>平らに近く</b>なり（1/7 乗則）、壁のすぐ近くで速さが急に変わります。そのぶん壁の摩擦が大きく、<b>熱もよく伝わります</b>（ラジエーターやエンジンの冷却では乱流が有利）。`,
+ info(){const s=this.st,tur=s.Re>=2300;return`<h3>Re = ${s.Re.toLocaleString()}（${s.Re<2300?'層流':s.Re<4000?'遷移域':'乱流'}）</h3><table><tr><td>中心の速さ ÷ 平均の速さ</td><td>${this.prof(0).toFixed(2)}</td></tr><tr><td>管摩擦係数 f</td><td>${fricF(s.Re,0).toFixed(4)}${tur?'（なめらかな管）':'（= 64/Re）'}</td></tr><tr><td>同じ流速の水（20 °C）で管の直径</td><td>流速 0.1 m/s なら ${(s.Re*1e-6/0.1*1000).toFixed(0)} mm</td></tr></table><div class="eq" style="font-size:.9em;white-space:normal">層流：u = 2 U (1 − (r/R)²)　乱流：u ≈ 1.22 U (1 − r/R)<sup>1/7</sup></div>`},
+ labels(){return[{p:[-PLEN/2,PR+4,0],t:'流れ →'}]},
+ hud(c,W,H){const d=[];for(let i=-50;i<=50;i++){const rn=i/50;d.push([this.prof(Math.abs(rn)),rn])}hudCurve(c,W-250,H-180,240,170,'速度分布（u ÷ 平均の速さ）',[0,2.1],[-1,1],[[d,'rgb(255,170,90)']],[],'u / U','r / R')}};
+
+// ================= モデル2：翼と円柱まわりの流れ =================
+const FS=8,NSTR=15;   // 1 = 8 単位
+const flowM={name:'② 翼と円柱まわりの流れ',live:true,st:{mode:'wing',aoa:5,spin:0},cam:{yaw:0.3,pitch:0.3,dist:115},target:[0,0,0],
+ F(){const s=this.st;return s.mode==='wing'?flowSet('wing',s.aoa*PI/180,0.08):flowSet('cyl',0,0,s.spin)},
+ reset(){const pa=[];for(let i=0;i<NSTR;i++)for(let j=0;j<10;j++)pa.push({x:-5+j*1.1,y:-2.8+5.6*i/(NSTR-1),t:j});this.st.pa=pa;this.st.F=this.F()},
+ build(){const me=this,P=[];
+  // 物体（翼 or 円柱）を z 方向に伸ばす。表面の色は圧力係数
+  P.push({dyn:()=>{const F=me.st.F,S=surface(F,72),Fc=[];for(let i=0;i<S.length;i++){const a=S[i],b=S[(i+1)%S.length],cp=ok(a.cp)&&ok(b.cp)?(a.cp+b.cp)/2:1,c=heat(0.5-cp*0.25);
+    Fc.push({v:[[a.z[0]*FS,a.z[1]*FS,-6],[b.z[0]*FS,b.z[1]*FS,-6],[b.z[0]*FS,b.z[1]*FS,6],[a.z[0]*FS,a.z[1]*FS,6]],c})}
+   const cap=z=>({v:S.map(p=>[p.z[0]*FS,p.z[1]*FS,z]),c:[150,155,165]});Fc.push(cap(-6),cap(6));return Fc},col:STEEL});
+  // 流れの粒（色は速さ）
+  P.push({dyn:()=>{const F=me.st.F,R=[];me.st.pa.forEach(p=>{const v=vel(F,[p.x,p.y]),sp=Math.hypot(v[0],v[1]),x=p.x*FS,y=p.y*FS;R.push(...box(x-0.35,x+0.35,y-0.35,y+0.35,6.2,6.9,heat((sp-0.8)/0.6)))});return R},col:STEEL});
+  // 揚力の矢印
+  P.push({dyn:()=>{const F=me.st.F,L=F.G;if(Math.abs(L)<0.02)return[];const c=F.mode==='wing'?[0,0]:[0,0];return col(arrow([c[0],c[1]+(L>0?1.5:-1.5)*FS*0.5,0],[0,L*5,0],1.2),ORANGE)},col:ORANGE,bg:-1});
+  this.parts=P;this.reset()},
+ update(dt,w){const s=this.st,F=s.F,h=dt*w*0.9;s.pa.forEach(p=>{for(let k=0;k<3;k++){const v=vel(F,[p.x,p.y]),v2=vel(F,[p.x+v[0]*h/6,p.y+v[1]*h/6]);p.x+=v2[0]*h/3;p.y+=v2[1]*h/3}
+   const ze=toZeta(F,[p.x,p.y]);if(p.x>5||cx.ab(cx.s(ze,F.mu))<F.R*1.01||Math.abs(p.y)>4){p.x-=11;if(p.x<-6||Math.abs(p.y)>4)p.x=-5;p.y=-2.8+5.6*(Math.round((p.y+2.8)/5.6*(NSTR-1))/(NSTR-1));if(Math.abs(p.y)>2.8)p.y=Math.sign(p.y)*2.8}})},
+ ctrl(){const s=this.st;let h=`<div class="row"><span>物体：</span>${btns('fm',[['wing','翼（ジューコフスキー翼）'],['cyl','円柱']],s.mode)}</div>`;
+  h+=s.mode==='wing'?`<div class="row"><span>迎え角：</span>${btns('fa',[[0,'0°'],[5,'5°'],[10,'10°'],[-5,'−5°（ウイングを逆さにした向き）']],s.aoa)}</div>`:`<div class="row"><span>円柱の回転：</span>${btns('fs',[[0,'回さない'],[0.5,'ゆっくり'],[0.9,'速く']],s.spin)}</div>`;return h},
+ bind(){const s=this.st,re=()=>{this.reset();$('ctl').innerHTML=this.ctrl();this.bind();updInfo()};document.querySelectorAll('[data-fm]').forEach(b=>b.onclick=()=>{s.mode=b.dataset.fm;re()});document.querySelectorAll('[data-fa]').forEach(b=>b.onclick=()=>{s.aoa=+b.dataset.fa;re()});document.querySelectorAll('[data-fs]').forEach(b=>b.onclick=()=>{s.spin=+b.dataset.fs;re()})},
+ desc:`<h3>見どころ</h3>左から右へ流れる空気の中に物体を置き、流れの粒（色は速さ：青は遅い → 赤は速い）を流しています。物体の表面の色は圧力（赤：圧力が低い、青：圧力が高い）です。粘性を無視した理想的な流れ（ポテンシャル流れ）で計算しています。
+ <b>翼</b>：迎え角をつけると、翼の上側の流れが速くなって<b>圧力が下がり</b>、下側は遅くなって圧力が上がります（ベルヌーイの定理）。この圧力の差が<b>揚力</b>（オレンジの矢印）です。後ろの尖ったところから流れがなめらかに離れる条件（クッタの条件）で、翼のまわりの「循環」が決まります。迎え角を −5° にすると、レーシングカーのウイングのように<b>下向きの力（ダウンフォース）</b>になります。
+ <b>円柱</b>：回さないと流れは上下対称で、力は出ません。回すと片側が速くなって、横向きの力（<b>マグヌス効果</b>）が出ます。
+ 理想的な流れでは<b>抗力が 0</b> になります（ダランベールのパラドックス）。実際は境界層のはく離で後ろに渦ができ、抗力が出ます。`,
+ info(){const s=this.st,F=s.F,cl=F.mode==='wing'?2*F.G/4:F.G*2/2;return`<h3>${F.mode==='wing'?`翼：迎え角 ${s.aoa}°`:'円柱'}</h3><table><tr><td>循環 Γ（U = 1）</td><td>${F.G.toFixed(2)}</td></tr><tr><td>揚力係数 C<sub>L</sub></td><td class="${cl<0?'warn':''}">${cl.toFixed(2)}${cl<0?'（下向き）':''}</td></tr><tr><td>揚力（100 km/h、面積 1 m² あたり）</td><td>${(0.5*1.2*27.78**2*cl).toFixed(0)} N</td></tr></table><div class="eq" style="font-size:.9em;white-space:normal">${F.mode==='wing'?'L = ρ U Γ（クッタ・ジューコフスキーの定理）。C<sub>L</sub> = 2Γ / (U c)、c：翼の長さ（≈ 4）':'L = ρ U Γ。C<sub>L</sub> = Γ / (U R)（直径基準）'}</div>`},
+ labels(){const s=this.st,F=s.F;return[{p:[-40,30,0],t:'流れ →'},...(Math.abs(F.G)>0.02?[{p:[0,(F.G>0?1:-1)*(FS*0.75+F.G*5+4),0],t:F.G>0?'揚力':'下向きの力'}]:[])]},
+ hud(c,W,H){const F=this.st.F,S=surface(F,120),up=[],lo=[];S.forEach(p=>{if(!ok(p.cp))return;const x=(p.z[0]-Math.min(...S.map(q=>q.z[0])))/(Math.max(...S.map(q=>q.z[0]))-Math.min(...S.map(q=>q.z[0])));((F.mode==="wing"?p.th<PI:p.z[1]>=0)?up:lo).push([x,-p.cp])});up.sort((a,b)=>a[0]-b[0]);lo.sort((a,b)=>a[0]-b[0]);
+  hudCurve(c,W-300,H-190,290,180,'表面の圧力（上向きが負圧）',[0,1],[-1.2,Math.max(3.2,...up.map(p=>p[1]))],[[up,'rgb(255,140,100)'],[lo,'rgb(120,200,255)']],[],'前 → 後ろ','−Cp')}};
+
+// ================= モデル3：油圧ブレーキ =================
+const MD=22.2,BRD=20;   // マスターシリンダーの直径 [mm]、ディスク半径の表示
+const brkM={name:'③ 油圧ブレーキ：パスカルの原理',live:true,st:{F:200,boost:1,cal:54},cam:{yaw:0.55,pitch:0.35,dist:135},target:[0,0,0],
+ reset(){this.st.t=0},
+ g(){const s=this.st,k=0.5-0.5*Math.cos(s.t*1.2),Fp=s.F*k,Fm=Fp*4*(s.boost?5:1),Am=PI*MD*MD/4,Ac=PI*s.cal*s.cal/4,p=Fm/Am,Fc=p*Ac;return{k,Fp,Fm,p,Fc,Am,Ac,xm:k*s.F/400*12,xc:k*s.F/400*12*Am/Ac}},
+ build(){const me=this,P=[];
+  // ブレーキディスク（z 軸まわりに回る）とハブ
+  P.push({dyn:()=>{const s=me.st;return xf(cyl(BRD,-1,1,36,[175,178,186],12),Rz(s.t*(1-me.g().k*0.85)*3),[40,0,0]).concat(xf(cyl(8,-4,2,18,DARK),I3,[40,0,0]))},col:STEEL});
+  // キャリパー（ディスクの上側をまたぐ）とピストン・パッド
+  P.push({dyn:()=>{const s=me.st,q=me.g(),F=[],cx_=40,cy=BRD-6,pr=s.cal/10;
+   F.push(...box(cx_-9,cx_+9,cy-6,cy+8,-11,-7,REDC),...box(cx_-9,cx_+9,cy-6,cy+8,7,11,REDC),...box(cx_-9,cx_+9,cy+8,cy+11,-11,11,REDC));
+   // ピストン（内側）とパッド
+   const gap=1.6-q.k*0.6;F.push(...col(xf(cyl(pr,-7,-4.5+q.xc*0.15,20,STEEL),I3,[cx_,cy+1,0]),STEEL));
+   F.push(...box(cx_-6,cx_+6,cy-5,cy+7,-1-gap-1.2,-1-gap,[90,80,70]),...box(cx_-6,cx_+6,cy-5,cy+7,1+gap,1+gap+1.2,[90,80,70]));return F},col:REDC});
+  // マスターシリンダーと配管の液（色は圧力）
+  P.push({dyn:()=>{const s=me.st,q=me.g(),c=heat(q.p/12),F=[];
+   F.push(...col(xf(lathe([[0,-21+q.xm],[3.2,-21+q.xm],[3.2,-8],[0,-8]],18,c),XQ,O),c));
+   F.push(...polyRods([[-8,0,0],[5,0,0],[5,-18,0],[28,-18,0],[28,BRD-5,-9],[40,BRD-5,-9]],0.9,c,8));return F},col:STEEL});
+  P.push({mesh:xf(lathe([[3.6,-24],[3.6,-6]],20,[200,210,225]),XQ,O),col:[200,210,225],alpha:0.25,bg:-1});
+  // ペダル・プッシュロッド・ブースター
+  P.push({dyn:()=>{const s=me.st,q=me.g(),xm=q.xm,F=[],ang=q.k*s.F/400*0.35,piv=[-62,22,0],L=44,end=[piv[0]+Math.sin(ang)*L,piv[1]-Math.cos(ang)*L,0],rodP=[piv[0]+Math.sin(ang)*11,piv[1]-Math.cos(ang)*11,0];
+   F.push(...rod(piv,end,1.2,DARK,8),...box(end[0]-1,end[0]+2,end[1]-4,end[1]+1,-5,5,[60,60,66]),...rod(rodP,[-40+xm,0,0],0.7,STEEL,8));
+   if(s.boost)F.push(...col(xf(lathe([[0,-40],[11,-38],[11,-27],[0,-25]],24,[120,125,135]),XQ,[xm*0.1,0,0]),[120,125,135]));
+   F.push(...rod([-40+xm,0,0],[-22+xm,0,0],0.7,STEEL,8),...col(xf(cyl(3.1,-23+xm,-21+xm,16,STEEL),XQ,O),STEEL));return F},col:DARK});
+  // 力の矢印
+  P.push({dyn:()=>{const q=me.g(),F=[];const a=(p,d,c)=>F.push(...col(arrow(p,d,1),c));const L1=q.Fp/40,L3=q.Fc/4000;if(L1>0.5)a([-62+Math.sin(q.k*0.35)*44+3,-22,0],[L1,0,0],ORANGE);if(L3>0.5)a([40,BRD+2,-20-L3],[0,0,L3],ORANGE);return F},col:ORANGE,bg:-1});
+  this.parts=P;this.reset()},
+ update(dt,w){this.st.t+=dt*w},
+ ctrl(){const s=this.st;return`<div class="row"><span>踏む力（最大）：</span>${btns('bf',[[100,'100 N'],[200,'200 N'],[400,'400 N']],s.F)}</div><div class="row"><span>ブースター：</span>${btns('bb',[[1,'あり（5 倍）'],[0,'なし']],s.boost)}</div><div class="row"><span>キャリパーのピストン：</span>${btns('bc',[[42,'42 mm'],[54,'54 mm'],[60,'60 mm']],s.cal)}</div>`},
+ bind(){const s=this.st,re=()=>{$('ctl').innerHTML=this.ctrl();this.bind();updInfo()};[['bf','F'],['bb','boost'],['bc','cal']].forEach(([k,p])=>document.querySelectorAll(`[data-${k}]`).forEach(b=>b.onclick=()=>{s[p]=+b.dataset[k];re()}))},
+ desc:`<h3>見どころ</h3>左のペダルを踏むと、てこ（4 倍）とブースターで力が大きくなり、細い<b>マスターシリンダー</b>のピストンを押します。液の圧力は配管を通って、<b>どこでも同じ大きさ</b>で太い<b>キャリパーのピストン</b>に伝わります（パスカルの原理）。液の色は圧力（青：低い → 赤：高い）です。
+ キャリパーのピストンはマスターより面積が大きいので、<b>力は面積の比だけ大きく</b>なり、パッドがディスクを強く挟みます。そのかわり、ピストンはほとんど動きません（液の体積は同じなので、動く距離は面積の比だけ小さい）。踏み込むとディスクの回転が遅くなります。
+ ブースターを外すと、同じ踏む力でも液圧が 1/5 になります（エンジンが止まって負圧がないときに、ペダルが重くなるのはこのため）。`,
+ info(){const s=this.st,q=this.g();return`<h3>いまの状態（踏み込み ${(q.k*100).toFixed(0)}%）</h3><table><tr><td>ペダルを踏む力</td><td>${q.Fp.toFixed(0)} N</td></tr><tr><td>マスターシリンダーを押す力</td><td>${q.Fm.toFixed(0)} N</td></tr><tr><td>液圧</td><td>${q.p.toFixed(1)} MPa</td></tr><tr><td>キャリパーのピストンの力</td><td>${(q.Fc/1000).toFixed(1)} kN</td></tr><tr><td>面積の比（キャリパー ÷ マスター）</td><td>${(q.Ac/q.Am).toFixed(1)} 倍</td></tr></table><div class="eq" style="font-size:.9em;white-space:normal">p = F<sub>m</sub> / A<sub>m</sub>、F<sub>c</sub> = p A<sub>c</sub>。マスター 22.2 mm</div>`},
+ labels(){return[{p:[-62,28,0],t:'ペダル'},{p:[-15,8,0],t:'マスターシリンダー'},{p:[40,BRD+16,0],t:'キャリパー'},...(this.st.boost?[{p:[-33,14,0],t:'ブースター'}]:[])]},
+ hud(c,W,H){const q=this.g(),s=this.st;hudBox(c,W-330,H-112,320,102);const mx=Math.max(1,24000);hudBar(c,W-322,H-90,312,'踏む力',q.Fp,0,400,'rgb(255,170,90)',`${q.Fp.toFixed(0)} N`);hudBar(c,W-322,H-64,312,'液圧',q.p,0,20,'rgb(255,110,90)',`${q.p.toFixed(1)} MPa`);hudBar(c,W-322,H-38,312,'キャリパーの力',q.Fc/1000,0,60,'rgb(255,170,90)',`${(q.Fc/1000).toFixed(1)} kN`)}};
+
+// ---------- 部品の説明 ----------
+const PARTS=[
+ [['透明な管','中央','水が左から右へ流れる。',''],['染料の粒','管の中','中心（青）から壁ぎわ（赤）まで高さを変えて流す。','乱流では混ざる。'],['オレンジの矢印','右端','断面の速度分布。','層流は放物線、乱流は平ら。'],['右下のグラフ','画面','速度分布。','']],
+ [['翼・円柱','中央','表面の色は圧力（赤：負圧）。',''],['流れの粒','まわり','色は速さ（赤：速い）。',''],['オレンジの矢印','物体の上下','揚力（上向き）またはダウンフォース。',''],['右下のグラフ','画面','表面の圧力の分布（上側：赤、下側：青）。','']],
+ [['ペダル','左','てこで踏む力を 4 倍にする。',''],['ブースター','ペダルの右','負圧などで力を 5 倍にする。',''],['マスターシリンダー','中央','細いピストンで液に圧力をかける。','液の色は圧力。'],['キャリパー','右','太いピストンでパッドを押す。',''],['ディスク','右','車輪と一緒に回る。','挟まれると遅くなる。']]];
+const MODELS=[pipeM,flowM,brkM];
+function partsHTML(k){return'<h3>部品・記号の説明</h3><div style="overflow-x:auto"><table><tr><th>名称</th><th>図での色・位置</th><th>役割</th><th>ポイント</th></tr>'+PARTS[k].map(r=>`<tr><td><b>${r[0]}</b></td><td>${r[1]}</td><td>${r[2]}</td><td>${r[3]}</td></tr>`).join('')+'</table></div>'}
+// ---------- アプリ ----------
+const models=MODELS;let playing=true;
+function updInfo(){$('info').innerHTML=cur.info()}
+function setModel(k){cur=models[k];Object.assign(cam,cur.cam);cur.build();cur.update(0,0);
+ $('ctl').innerHTML=cur.ctrl();cur.bind();$('desc').innerHTML=cur.desc;$('parts').innerHTML=partsHTML(k);updInfo();
+ document.querySelectorAll('#tabs button').forEach((b,i)=>b.classList.toggle('on',i===k))}
+$('tabs').innerHTML=models.map((m,k)=>`<button>${m.name}</button>`).join('');
+document.querySelectorAll('#tabs button').forEach((b,k)=>b.onclick=()=>setModel(k));
+$('play').onclick=e=>{playing=!playing;e.target.textContent=playing?'一時停止':'再生'};
+let last=performance.now(),acc=0;
+function loop(now){const dt=Math.min(0.05,(now-last)/1000);last=now;
+ if(playing)cur.update(dt,+$('spd').value);render();
+ if(cur.live&&(acc+=dt)>0.25){acc=0;updInfo()}requestAnimationFrame(loop)}
+setModel(Math.min(models.length-1,+location.hash.slice(1)||0));requestAnimationFrame(loop);
+</script>
+</body>
+</html>

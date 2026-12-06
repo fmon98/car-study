@@ -1,0 +1,400 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>流体力学学習ノート</title>
+<style>
+:root{--bg:#fbfaf7;--fg:#1f2328;--muted:#5b6470;--line:#d9d5cc;--acc:#1f5fa8;--acc2:#b8561d;--acc3:#2f7d4a;--acc4:#7a4fb0;--box:#f1eee7;--eq:#eef3fa;--grid:#e4e0d8;--band:rgba(184,86,29,.13)}
+@media (prefers-color-scheme:dark){:root{--bg:#17191c;--fg:#e6e6e3;--muted:#a3a9b1;--line:#3a3d42;--acc:#79aef0;--acc2:#f0a06b;--acc3:#6cc58a;--acc4:#b896e8;--box:#212328;--eq:#1d2633;--grid:#2c2f34;--band:rgba(240,160,107,.16)}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.8 "Yu Gothic UI","Meiryo",sans-serif}
+.wrap{max-width:920px;margin:0 auto;padding:24px 16px 80px}
+h1{font-size:1.9em;margin:.2em 0 .1em}
+h2{font-size:1.4em;margin:2.2em 0 .6em;padding-bottom:.2em;border-bottom:2px solid var(--acc)}
+h3{font-size:1.12em;margin:1.6em 0 .4em;color:var(--acc)}
+.lead{color:var(--muted)}
+nav{background:var(--box);border:1px solid var(--line);border-radius:8px;padding:12px 18px;margin:20px 0}
+nav ol{margin:0;padding-left:1.4em;columns:2}
+nav a,.lead a{color:var(--acc);text-decoration:none}
+.eq{background:var(--eq);border-left:4px solid var(--acc);padding:10px 16px;margin:12px 0;font-family:"Cambria Math","Cambria","Times New Roman",serif;font-size:1.12em;overflow-x:auto;white-space:nowrap}
+.eq .c{font-family:"Yu Gothic UI",sans-serif;font-size:.8em;color:var(--muted);margin-left:1.2em}
+.var{font-size:.92em;color:var(--muted);margin:-4px 0 12px 4px}
+.ex{background:var(--box);border:1px solid var(--line);border-left:4px solid var(--acc2);border-radius:6px;padding:10px 16px;margin:14px 0}
+.ex b.t{color:var(--acc2)}
+table{border-collapse:collapse;width:100%;margin:10px 0;font-size:.95em}
+th,td{border:1px solid var(--line);padding:6px 10px;text-align:left;vertical-align:top}
+th{background:var(--box)}
+.tbl{overflow-x:auto}
+figure{margin:16px 0;text-align:center}
+figure svg{max-width:100%;height:auto}
+figcaption{font-size:.9em;color:var(--muted)}
+svg text{fill:var(--fg);font-family:"Yu Gothic UI",sans-serif}
+.s{stroke:var(--fg);fill:none;stroke-width:2}
+.f1{fill:var(--acc);opacity:.25;stroke:var(--acc);stroke-width:2}
+.f2{fill:var(--acc2);opacity:.25;stroke:var(--acc2);stroke-width:2}
+.f3{fill:var(--acc3);opacity:.25;stroke:var(--acc3);stroke-width:2}
+.f4{fill:var(--acc4);opacity:.25;stroke:var(--acc4);stroke-width:2}
+.calc{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px;background:var(--box);padding:14px;border-radius:8px;border:1px solid var(--line)}
+.calc label{font-size:.9em;color:var(--muted);display:block}
+.calc input,.calc select{width:100%;padding:5px 8px;font-size:1em;border:1px solid var(--line);border-radius:4px;background:var(--bg);color:var(--fg)}
+.num td:nth-child(n+2){text-align:right;font-variant-numeric:tabular-nums}
+.note{font-size:.9em;color:var(--muted)}
+.chart{position:relative;background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:8px;margin:12px 0}
+.chart h4{margin:0 0 4px;font-size:.95em}
+.chart canvas{width:100%;display:block}
+.tip{position:absolute;pointer-events:none;background:var(--box);border:1px solid var(--line);border-radius:6px;padding:4px 8px;font-size:.82em;line-height:1.5;display:none;white-space:nowrap;box-shadow:0 2px 6px rgba(0,0,0,.15);z-index:2}
+.legend{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:.82em;color:var(--muted);margin-top:4px;align-items:center}
+.legend i{display:inline-block;width:20px;height:0;margin-right:4px;vertical-align:middle}
+.legend b.sw{display:inline-block;width:12px;height:12px;border-radius:2px;margin-right:4px;vertical-align:-1px}
+.kpi{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin:12px 0}
+.kpi div{background:var(--box);border:1px solid var(--line);border-radius:8px;padding:8px 12px}
+.kpi small{display:block;color:var(--muted);font-size:.82em}
+.kpi b{font-size:1.5em;font-variant-numeric:tabular-nums}
+.warn{color:#d0402c;font-weight:bold}
+.eq .c{display:block;margin:4px 0 0;white-space:normal}
+</style>
+
+</head>
+<body>
+<div class="wrap">
+<div style="font-size:.9em;margin:0 0 4px"><a href="../index.html" style="color:var(--acc);text-decoration:none">← トップ（目次）へ戻る</a></div>
+<h1>基礎編 A4：流体力学 学習ノート</h1>
+<p class="lead">クルマのまわりには空気が流れ、エンジンの中には吸気・冷却水・オイル・燃料が流れ、ブレーキは液体の圧力で動きます。流体（液体と気体）の動きを扱うのが<b>流体力学</b>です。このノートでは、流体の性質、静水圧とパスカルの原理（油圧ブレーキ）、連続の式、ベルヌーイの定理（ベンチュリ管・ピトー管）、レイノルズ数、管路の損失、境界層、抗力と揚力、ポンプの運転点までを、クルマの例と計算ツールで学びます。最後に、<b>冷却水の回路の流量と圧力損失を計算するツール</b>があります。<br>
+<b>▶ <a href="3d.html">3Dビューア</a></b>（管の中の層流と乱流、翼と円柱まわりの流れ、油圧ブレーキを立体的に動かして見られます）<br>
+前に読む：<b><a href="../basics-mechanics/note.html">A1 力学</a></b>　関連：<a href="../basics-thermo/note.html">A3 熱力学</a>・<a href="../aero-nvh/note.html">空力と NVH</a>・<a href="../brake-chassis/note.html">ブレーキとシャシー制御</a>・<a href="../thermal-management/note.html">熱マネジメント</a></p>
+
+<nav><b>目次</b>
+<ol>
+<li><a href="#s1">流体の性質：密度と粘度</a></li>
+<li><a href="#s2">静水圧とパスカルの原理：油圧ブレーキ</a></li>
+<li><a href="#s3">連続の式：吸気の流速</a></li>
+<li><a href="#s4">ベルヌーイの定理：ベンチュリ管とピトー管</a></li>
+<li><a href="#s5">レイノルズ数：層流と乱流</a></li>
+<li><a href="#s6">管路の圧力損失</a></li>
+<li><a href="#s7">境界層とはく離</a></li>
+<li><a href="#s8">抗力と揚力</a></li>
+<li><a href="#s9">ポンプと管路の運転点</a></li>
+<li><a href="#s10">計算ツール：冷却水の回路</a></li>
+</ol></nav>
+
+<!-- ================= 1 ================= -->
+<h2 id="s1">1. 流体の性質：密度と粘度</h2>
+<p>流体の性質で大事なのは、<b>密度 ρ</b>（1 m³ あたりの質量）と、<b>粘度 μ</b>（ねばり気。流れの中のずれに逆らう力の大きさ）です。μ を ρ で割った ν = μ / ρ を<b>動粘度</b>といいます。オイルは温度が下がると粘度が大きく上がるので、冷えたエンジンは回すのに力が要ります。</p>
+<div class="tbl"><table class="num"><tr><th>流体</th><th>密度 ρ [kg/m³]</th><th>粘度 μ [mPa·s]</th><th>動粘度 ν [mm²/s]</th></tr><tbody id="f1Tbl"></tbody></table></div>
+<p>空気は圧縮できる流体で、密度は気圧と気温で変わります（ρ = p / (R T)、A3 熱力学を参照）。速さ v の流れが持つ<b>動圧</b> q = ½ ρ v² は、空気の力の大きさの目安です。</p>
+<div class="calc">
+<div><label>気温 [°C]</label><input id="a1T" type="number" step="5" value="20"></div>
+<div><label>気圧 [kPa]（標高 0 m で 101.3）</label><input id="a1P" type="number" step="1" value="101.3"></div>
+<div><label>速度 [km/h]</label><input id="a1V" type="number" step="10" value="100"></div>
+</div>
+<div class="kpi" id="a1Kpi"></div>
+
+<!-- ================= 2 ================= -->
+<h2 id="s2">2. 静水圧とパスカルの原理：油圧ブレーキ</h2>
+<p>止まっている流体の圧力は、深さ h で p = p<sub>0</sub> + ρ g h だけ増えます（静水圧）。そして、閉じ込めた液体の一部に加えた圧力は、<b>液体のすべての場所に同じ大きさで伝わります</b>（<b>パスカルの原理</b>）。</p>
+<div class="eq">p = F<sub>1</sub> / A<sub>1</sub> = F<sub>2</sub> / A<sub>2</sub>　→　F<sub>2</sub> = F<sub>1</sub> × A<sub>2</sub> / A<sub>1</sub><span class="c">細いピストン（マスターシリンダー）を押すと、太いピストン（キャリパー）には面積の比だけ大きな力が出る。そのかわり、動く距離は面積の比だけ小さい（液体の体積は変わらない）</span></div>
+<div class="calc">
+<div><label>ペダルを踏む力 [N]</label><input id="b2F" type="number" step="50" value="200"></div>
+<div><label>ペダルのてこ比</label><input id="b2L" type="number" step="0.5" value="4"></div>
+<div><label>ブースター（倍力装置）の倍率</label><input id="b2B" type="number" step="0.5" value="5"></div>
+<div><label>マスターシリンダーの直径 [mm]</label><input id="b2M" type="number" step="0.5" value="22.2"></div>
+<div><label>キャリパーのピストンの直径 [mm]</label><input id="b2C" type="number" step="1" value="54"></div>
+<div><label>パッドの摩擦係数</label><input id="b2U" type="number" step="0.05" value="0.4"></div>
+</div>
+<div class="kpi" id="b2Kpi"></div>
+<p class="note">前輪 1 輪の片押しキャリパー（ピストン 1 個、パッドは両側から挟む）。有効半径 0.11 m、タイヤ半径 0.31 m。ブースターは、エンジンの負圧や電動モーターで踏む力を助ける装置です。</p>
+
+<!-- ================= 3 ================= -->
+<h2 id="s3">3. 連続の式：吸気の流速</h2>
+<p>流れの途中で流体が増えたり消えたりしないので、管のどの断面でも、1 秒間に通る質量は同じです（<b>連続の式</b>）。密度が変わらない流れでは、<b>断面積が小さいところほど速く流れます</b>。</p>
+<div class="eq">q<sub>m</sub> = ρ A v = 一定　→　A<sub>1</sub> v<sub>1</sub> = A<sub>2</sub> v<sub>2</sub>（密度が一定のとき）<span class="c">q<sub>m</sub>：質量流量 [kg/s]（1 秒間に流れる質量）</span></div>
+<div class="calc">
+<div><label>エンジンの排気量 [L]</label><input id="c3D" type="number" step="0.1" value="2.0"></div>
+<div><label>回転数 [rpm]</label><input id="c3N" type="number" step="500" value="6000"></div>
+<div><label>体積効率（シリンダーに入る空気の割合）</label><input id="c3E" type="number" step="0.05" value="0.9"></div>
+<div><label>スロットルの直径 [mm]</label><input id="c3T" type="number" step="5" value="60"></div>
+<div><label>吸気バルブの通路の直径 [mm]（1 気筒 2 本・4 気筒）</label><input id="c3V" type="number" step="1" value="30"></div>
+</div>
+<div class="kpi" id="c3Kpi"></div>
+<p class="note">4 ストロークエンジンは 2 回転で 1 回吸うので、吸う空気の体積は 排気量 × 回転数 / 2。バルブの通路は、吸気している 1 気筒ぶん（4 気筒なら全体の 1/4 の時間）で計算した平均の目安です。</p>
+
+<!-- ================= 4 ================= -->
+<h2 id="s4">4. ベルヌーイの定理：ベンチュリ管とピトー管</h2>
+<p>粘性を無視できる流れでは、1 本の流線の上でエネルギーが保存されます（<b>ベルヌーイの定理</b>）。<b>速いところほど圧力が低い</b>というのが大事な結果です。</p>
+<div class="eq">p + ½ ρ v² + ρ g z = 一定<span class="c">p：静圧（流れに沿って測る圧力）、½ ρ v²：動圧、両方の和を全圧（よどみ点の圧力）という</span></div>
+<p><b>ベンチュリ管</b>は、管を細くして流れを速め、圧力の下がり方から流量を測ります（キャブレターはこの負圧で燃料を吸い出していました）。<b>ピトー管</b>は、全圧と静圧の差（動圧）から速さを測ります（風洞やレース車両の速度計測）。</p>
+<div class="calc">
+<div><label>流量 [L/s]（空気）</label><input id="v4Q" type="number" step="10" value="90"></div>
+<div><label>太いところの直径 [mm]</label><input id="v4D" type="number" step="5" value="60"></div>
+<div><label>細いところの直径 [mm]</label><input id="v4d" type="number" step="5" value="40"></div>
+<div><label>ピトー管の差圧 [Pa]</label><input id="v4P" type="number" step="50" value="463"></div>
+</div>
+<div class="kpi" id="v4Kpi"></div>
+<div class="chart"><h4>ベンチュリ管の中の速さと圧力（管の位置ごと）</h4><canvas id="cV" height="220"></canvas><div class="tip"></div><div class="legend"><span><i style="border-top:3px solid var(--acc)"></i>速さ [m/s]</span><span><i style="border-top:3px solid var(--acc2)"></i>静圧の下がり [Pa ÷ 10]</span></div></div>
+
+<!-- ================= 5 ================= -->
+<h2 id="s5">5. レイノルズ数：層流と乱流</h2>
+<p>流れには、流体が層になって整然と流れる<b>層流</b>と、渦が入り乱れる<b>乱流</b>があります。どちらになるかは、慣性力と粘性力の比である<b>レイノルズ数</b>で決まります。</p>
+<div class="eq">Re = ρ v D / μ = v D / ν<span class="c">管の中の流れでは、Re &lt; 2,300 で層流、Re &gt; 4,000 くらいで乱流（その間は遷移域）。D は管の直径（流れの代表の長さ）</span></div>
+<div class="calc">
+<div><label>流体</label><select id="r5F"></select></div>
+<div><label>速さ [m/s]</label><input id="r5V" type="number" step="0.1" value="1.0"></div>
+<div><label>管の直径 [mm]</label><input id="r5D" type="number" step="1" value="10"></div>
+</div>
+<div class="kpi" id="r5Kpi"></div>
+<div class="tbl"><table class="num"><tr><th>例</th><th>流体</th><th>速さ</th><th>代表の長さ</th><th>レイノルズ数</th></tr><tbody id="r5Tbl"></tbody></table></div>
+
+<!-- ================= 6 ================= -->
+<h2 id="s6">6. 管路の圧力損失</h2>
+<p>粘性のある流体が管を流れると、壁との摩擦で圧力が下がります。この<b>圧力損失</b>を、直管の摩擦と、曲がり・弁・熱交換器などの局所損失に分けて計算します（<b>ダルシー・ワイスバッハの式</b>）。</p>
+<div class="eq">Δp = ( f L / D + Σ K ) × ½ ρ v²<span class="c">f：管摩擦係数。層流では f = 64 / Re。乱流ではコールブルックの式 1/√f = −2 log₁₀( (ε/D)/3.7 + 2.51/(Re √f) ) で、管の内面の粗さ ε にも関係する。K：局所損失係数（90° の曲がりで 0.3〜1 程度）</span></div>
+<div class="chart"><h4>管摩擦係数 f（ムーディ線図）</h4><canvas id="cMo" height="250"></canvas><div class="tip"></div><div class="legend"><span><i style="border-top:3px solid var(--muted)"></i>層流 64/Re</span><span><i style="border-top:3px solid var(--acc)"></i>なめらかな管</span><span><i style="border-top:3px solid var(--acc2)"></i>ε/D = 0.001</span><span><i style="border-top:3px solid var(--acc3)"></i>ε/D = 0.01</span></div></div>
+<div class="calc">
+<div><label>流体</label><select id="p6F"></select></div>
+<div><label>流量 [L/min]</label><input id="p6Q" type="number" step="5" value="60"></div>
+<div><label>管の直径 [mm]</label><input id="p6D" type="number" step="1" value="25"></div>
+<div><label>管の長さ [m]</label><input id="p6L" type="number" step="0.5" value="2"></div>
+<div><label>局所損失係数の合計 ΣK</label><input id="p6K" type="number" step="0.5" value="3"></div>
+</div>
+<div class="kpi" id="p6Kpi"></div>
+<p class="note">管の粗さは 0.0015 mm（樹脂やゴムのホース）としました。直径を細くすると、同じ流量でも流速が上がり、損失はおよそ直径の 5 乗に反比例して大きくなります。</p>
+
+<!-- ================= 7 ================= -->
+<h2 id="s7">7. 境界層とはく離</h2>
+<p>壁のすぐ近くでは、流体は壁にくっついて止まっています（すべりなし条件）。壁から離れるにつれて速くなり、まわりの流れの速さに戻るまでの薄い層を<b>境界層</b>といいます。境界層は、先頭からの距離とともに厚くなり、層流から乱流に変わります（平板では Re<sub>x</sub> = v x / ν ≈ 5×10⁵ が目安）。</p>
+<div class="eq">層流：δ ≈ 5 x / √Re<sub>x</sub>　　乱流：δ ≈ 0.37 x / Re<sub>x</sub><sup>0.2</sup><span class="c">δ：境界層の厚さ（流速がまわりの 99% になる位置）、x：先頭からの距離</span></div>
+<div class="calc">
+<div><label>車速 [km/h]</label><input id="l7V" type="number" step="10" value="100"></div>
+<div><label>ルーフの長さ [m]（先頭からの距離）</label><input id="l7X" type="number" step="0.5" value="4"></div>
+</div>
+<div class="kpi" id="l7Kpi"></div>
+<div class="chart"><h4>先頭からの距離と境界層の厚さ（平板の目安）</h4><canvas id="cBL" height="220"></canvas><div class="tip"></div><div class="legend"><span><i style="border-top:3px solid var(--acc3)"></i>層流</span><span><i style="border-top:3px solid var(--acc)"></i>乱流</span></div></div>
+<p>流れが下流に向かって圧力が上がる場所（車体の後ろの下り坂など）では、境界層の中の遅い流れが押し戻されて、壁から<b>はく離</b>します。はく離すると後ろに大きな渦（ウェイク）ができ、車体の後ろの圧力が下がって<b>圧力抵抗</b>が大きくなります。乱流の境界層は、外の速い流れと混ざってエネルギーをもらうので、<b>はく離しにくい</b>性質があります（ゴルフボールのくぼみや、ボルテックスジェネレーターはこれを使う）。</p>
+
+<!-- ================= 8 ================= -->
+<h2 id="s8">8. 抗力と揚力</h2>
+<p>流れの中の物体が受ける力のうち、流れの向きの成分を<b>抗力</b>、直角の成分を<b>揚力</b>といいます。どちらも動圧と面積に比例するので、係数を使って表します。</p>
+<div class="eq">D = ½ ρ v² C<sub>D</sub> A　　L = ½ ρ v² C<sub>L</sub> A　　抵抗に使うパワー P = D v ∝ v³<span class="c">C<sub>D</sub>：抗力係数（乗用車 0.25〜0.35）、A：前面投影面積。クルマでは、上向きの揚力は接地力を減らすので、下向きの力（ダウンフォース）にしたい</span></div>
+<div class="calc">
+<div><label>抗力係数 C<sub>D</sub></label><input id="d8C" type="number" step="0.01" value="0.28"></div>
+<div><label>前面投影面積 [m²]</label><input id="d8A" type="number" step="0.1" value="2.2"></div>
+<div><label>車両の質量 [kg]</label><input id="d8M" type="number" step="100" value="1500"></div>
+<div><label>転がり抵抗係数</label><input id="d8R" type="number" step="0.001" value="0.010"></div>
+<div><label>車速 [km/h]</label><input id="d8V" type="number" step="10" value="100"></div>
+</div>
+<div class="kpi" id="d8Kpi"></div>
+<div class="chart"><h4>車速と走行抵抗のパワー</h4><canvas id="cD8" height="230"></canvas><div class="tip"></div><div class="legend"><span><i style="border-top:3px solid var(--acc)"></i>空気抵抗</span><span><i style="border-top:3px solid var(--acc2)"></i>転がり抵抗</span><span><i style="border-top:3px dashed var(--muted)"></i>合計</span></div></div>
+
+<!-- ================= 9 ================= -->
+<h2 id="s9">9. ポンプと管路の運転点</h2>
+<p>ポンプは、流量が多いほど出せる圧力（<b>揚程</b> H：何 m の高さまで持ち上げられるかで表した圧力）が下がります（<b>ポンプの特性曲線</b>）。一方、管路は流量の 2 乗に比例して損失が増えます（<b>管路の抵抗曲線</b>）。2 本の曲線の交わる点が、実際に流れる量（<b>運転点</b>）です。</p>
+<div class="eq">ポンプの相似則：Q ∝ N、H ∝ N²、動力 ∝ N³<span class="c">N：回転数。エンジンで回すウォーターポンプは、アイドリングでは流量が少なく、高回転では多すぎる。電動ウォーターポンプは必要な量だけ流せる</span></div>
+<div class="calc">
+<div><label>ポンプの締め切り揚程 [m]（流量 0 のとき、基準回転数）</label><input id="u9H" type="number" step="1" value="12"></div>
+<div><label>ポンプの最大流量 [L/min]（基準回転数）</label><input id="u9Q" type="number" step="10" value="250"></div>
+<div><label>回転数 ÷ 基準回転数</label><input id="u9R" type="number" step="0.1" value="1.0"></div>
+<div><label>管路の抵抗：100 L/min で失う揚程 [m]</label><input id="u9K" type="number" step="0.5" value="3"></div>
+<div><label>ポンプの効率</label><input id="u9E" type="number" step="0.05" value="0.5"></div>
+</div>
+<div class="kpi" id="u9Kpi"></div>
+<div class="chart"><h4>ポンプの特性曲線と管路の抵抗曲線</h4><canvas id="cU" height="240"></canvas><div class="tip"></div><div class="legend"><span><i style="border-top:3px solid var(--acc)"></i>ポンプ（この回転数）</span><span><i style="border-top:3px dashed var(--muted)"></i>ポンプ（回転数 0.5・1.5 倍）</span><span><i style="border-top:3px solid var(--acc2)"></i>管路</span></div></div>
+
+<!-- ================= 10 ================= -->
+<h2 id="s10">10. 計算ツール：冷却水の回路</h2>
+<p>エンジンの冷却水の回路（ウォーターポンプ → エンジン → ホース → ラジエーター → ポンプ）の運転点を求めます。ホースの損失はダルシー・ワイスバッハの式とコールブルックの式で、エンジンとラジエーターは局所損失係数でまとめています。運んでいる熱は、ラジエーターの入口と出口の水温の差から Q = q<sub>m</sub> c ΔT で計算します。</p>
+<div class="calc">
+<div><label>エンジン回転数 [rpm]</label><input id="xN" type="number" step="500" value="3000"></div>
+<div><label>ポンプの締め切り揚程 [m]（3,000 rpm）</label><input id="xH" type="number" step="1" value="12"></div>
+<div><label>ポンプの最大流量 [L/min]（3,000 rpm）</label><input id="xQm" type="number" step="10" value="250"></div>
+<div><label>ホースの内径 [mm]</label><input id="xD" type="number" step="1" value="28"></div>
+<div><label>ホースの長さの合計 [m]</label><input id="xL" type="number" step="0.5" value="3"></div>
+<div><label>曲がりなどの ΣK</label><input id="xK" type="number" step="0.5" value="4"></div>
+<div><label>エンジン内の K（ホースの流速基準）</label><input id="xKe" type="number" step="1" value="8"></div>
+<div><label>ラジエーターの K（ホースの流速基準）</label><input id="xKr" type="number" step="1" value="10"></div>
+<div><label>ラジエーターの入口と出口の温度差 [K]</label><input id="xT" type="number" step="1" value="8"></div>
+</div>
+<div class="kpi" id="xKpi"></div>
+<div class="chart"><h4>ポンプと冷却回路の運転点</h4><canvas id="cX" height="240"></canvas><div class="tip"></div><div class="legend"><span><i style="border-top:3px solid var(--acc)"></i>ポンプ</span><span><i style="border-top:3px solid var(--acc2)"></i>回路の損失</span></div></div>
+<div id="xOut" class="tbl"></div>
+<p class="note">冷却水は LLC 50%（90 °C、ρ 1,030 kg/m³、μ 1.0 mPa·s、比熱 3,600 J/(kg·K)）。ポンプの特性は相似則で回転数に合わせています。実際の回路にはサーモスタットやヒーターへの分岐があります。</p>
+</div>
+
+<script>
+const $=id=>document.getElementById(id);
+const dark=matchMedia('(prefers-color-scheme: dark)');
+const css=n=>getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+const G=9.81;
+function prep(cv){const dpr=window.devicePixelRatio||1,w=cv.clientWidth,h=+cv.getAttribute('height');cv.width=w*dpr;cv.height=h*dpr;cv.style.height=h+'px';const c=cv.getContext('2d');c.setTransform(dpr,0,0,dpr,0,0);c.clearRect(0,0,w,h);c.font='12px "Yu Gothic UI",sans-serif';return {c,w,h};}
+const ticks=(lo,hi,n)=>{const st=Math.pow(10,Math.floor(Math.log10((hi-lo)/n)));const s=[1,2,2.5,5,10].map(m=>m*st).find(s=>(hi-lo)/s<=n)||st*10;const a=[];for(let x=Math.ceil(lo/s)*s;x<=hi+1e-9;x+=s)a.push(+x.toFixed(6));return a;};
+function frame(c,box,xr,yr,xl,yl,noGrid){
+  const {l,t,r,b}=box,X=x=>l+(x-xr[0])/(xr[1]-xr[0])*(r-l),Y=y=>b-(y-yr[0])/(yr[1]-yr[0])*(b-t);
+  c.strokeStyle=css('--grid');c.lineWidth=1;c.fillStyle=css('--muted');c.textAlign='right';c.textBaseline='middle';
+  ticks(yr[0],yr[1],5).forEach(y=>{if(!noGrid){c.beginPath();c.moveTo(l,Y(y));c.lineTo(r,Y(y));c.stroke();}c.fillText(y,l-5,Y(y));});
+  c.textAlign='center';c.textBaseline='top';ticks(xr[0],xr[1],7).forEach(x=>c.fillText(x,X(x),b+5));
+  c.strokeStyle=css('--muted');c.beginPath();c.moveTo(l,b);c.lineTo(r,b);c.stroke();
+  c.fillText(xl,(l+r)/2,b+20);c.save();c.translate(12,(t+b)/2);c.rotate(-Math.PI/2);c.fillText(yl,0,-6);c.restore();
+  return {X,Y};
+}
+function tip(cv,html,x,y){const t=cv.parentNode.querySelector('.tip');if(!html){t.style.display='none';return;}t.innerHTML=html;t.style.display='block';const pw=cv.parentNode.clientWidth;t.style.left=Math.max(4,Math.min(x+14,pw-t.offsetWidth-4))+'px';t.style.top=(y+10)+'px';}
+function line(c,pts,X,Y,col,w,dash){c.strokeStyle=col;c.lineWidth=w;c.lineJoin='round';c.setLineDash(dash||[]);c.beginPath();pts.forEach(([x,y],k)=>k?c.lineTo(X(x),Y(y)):c.moveTo(X(x),Y(y)));c.stroke();c.setLineDash([]);}
+function dot(c,x,y,col){c.fillStyle=col;c.strokeStyle=css('--bg');c.lineWidth=2;c.beginPath();c.arc(x,y,5,0,7);c.fill();c.stroke();}
+const num=id=>parseFloat($(id).value);
+function hover(cv,box,pick,draw){const c=cv.getContext('2d'),snap=c.getImageData(0,0,cv.width,cv.height);
+  cv.onmousemove=e=>{const rc=cv.getBoundingClientRect(),mx=e.clientX-rc.left,my=e.clientY-rc.top;if(mx<box.l||mx>box.r){c.putImageData(snap,0,0);tip(cv);return;}
+    c.putImageData(snap,0,0);const h=draw(c,pick(mx,my),mx,my);tip(cv,h,mx,my);};
+  cv.onmouseleave=()=>{c.putImageData(snap,0,0);tip(cv);};}
+const rpm=w=>w*60/(2*Math.PI);
+const ok=x=>Number.isFinite(x),TAU=2*Math.PI;
+// ---- 多項式・複素数・伝達関数 ----
+const pm=(a,b)=>{const r=new Array(a.length+b.length-1).fill(0);a.forEach((x,i)=>b.forEach((y,j)=>r[i+j]+=x*y));return r};
+const cmul=(a,b)=>[a[0]*b[0]-a[1]*b[1],a[0]*b[1]+a[1]*b[0]],cdiv=(a,b)=>{const d=b[0]*b[0]+b[1]*b[1];return[(a[0]*b[0]+a[1]*b[1])/d,(a[1]*b[0]-a[0]*b[1])/d]};
+function roots(c){let a=c.slice();while(a.length&&Math.abs(a[0])<1e-14)a.shift();const n=a.length-1;if(n<1)return[];a=a.map(x=>x/a[0]);let z=[];for(let i=0;i<n;i++){const ang=TAU*i/n+0.4,r=1+Math.max(...a.map(Math.abs));z.push([r*0.5*Math.cos(ang),r*0.5*Math.sin(ang)])}
+ for(let it=0;it<800;it++){let mx=0;for(let i=0;i<n;i++){let p=[1,0];for(let k=1;k<=n;k++){p=cmul(p,z[i]);p[0]+=a[k]}let q=[1,0];for(let j=0;j<n;j++)if(j!==i)q=cmul(q,[z[i][0]-z[j][0],z[i][1]-z[j][1]]);const d=cdiv(p,q);z[i]=[z[i][0]-d[0],z[i][1]-d[1]];mx=Math.max(mx,Math.hypot(d[0],d[1]))}if(mx<1e-12)break}
+ return z.map(([x,y])=>[Math.abs(x)<1e-9?0:x,Math.abs(y)<1e-7?0:y])}
+// 可制御正準形で数値積分。u(t) 関数、むだ時間 L、インパルスは初期状態で
+function tfSim(num,den,uf,T,opt){opt=opt||{};let a=den.slice();while(a.length&&Math.abs(a[0])<1e-14)a.shift();const n=a.length-1,a0=a[0];a=a.map(x=>x/a0);let b=num.map(x=>x/a0);while(b.length<n+1)b.unshift(0);if(b.length>n+1)return null;
+ const D=b[0],C=[];for(let i=1;i<=n;i++)C.push(b[n-i+1]-a[n-i+1]*D);const L=opt.L||0,N=opt.N||4000,dt=T/N,sub=Math.max(1,Math.ceil(dt*Math.max(1,...roots(den).map(p=>Math.hypot(p[0],p[1])))/0.05)),h=dt/sub;
+ const f=(x,u)=>{const d=new Array(n);for(let i=0;i<n-1;i++)d[i]=x[i+1];let s=u;for(let i=0;i<n;i++)s-=a[n-i]*x[i];d[n-1]=s;return d};
+ let x=new Array(n).fill(0);const ud=t=>t<L?0:uf(t-L);if(opt.imp){if(n===0)return null;if(L===0)x[n-1]=1}let impDone=!opt.imp||L===0;const out=[];
+ for(let k=0;k<=N;k++){const t=k*dt;if(!impDone&&t>=L){x[n-1]+=1;impDone=true}const u=opt.imp?0:ud(t);let y=D*u;for(let i=0;i<n;i++)y+=C[i]*x[i];out.push([t,y,opt.imp?(Math.abs(t-L)<dt/2?1:0):u]);if(!ok(y)||Math.abs(y)>1e9)break;
+  for(let s=0;s<sub;s++){const tt=t+s*h,u1=opt.imp?0:ud(tt),u2=opt.imp?0:ud(tt+h/2),u3=opt.imp?0:ud(tt+h);const k1=f(x,u1),x2=x.map((v,i)=>v+k1[i]*h/2),k2=f(x2,u2),x3=x.map((v,i)=>v+k2[i]*h/2),k3=f(x3,u2),x4=x.map((v,i)=>v+k3[i]*h),k4=f(x4,u3);x=x.map((v,i)=>v+h/6*(k1[i]+2*k2[i]+2*k3[i]+k4[i]))}}
+ return out}
+function stepInfo(d,fv){let mx=-1e9,tp=0,ts=0,t10=null,t90=null;d.forEach(([t,y])=>{if(y>mx){mx=y;tp=t}if(t10===null&&y>=0.1*fv)t10=t;if(t90===null&&y>=0.9*fv)t90=t;if(Math.abs(y-fv)>0.02*Math.abs(fv))ts=t});return{os:fv?Math.max(0,(mx-fv)/Math.abs(fv)*100):0,tp,ts,tr:t90!==null&&t10!==null?t90-t10:NaN,settled:ts<d[d.length-1][0]*0.97,mn:Math.min(...d.map(p=>p[1]))}}
+function plotT(id,series,T,xl,yl,yr,extra){const cv=$(id),{c,w,h}=prep(cv),box={l:46,t:12,r:w-12,b:h-38};let lo=Infinity,hi=-Infinity;series.forEach(s=>s.d.forEach(p=>{if(ok(p[1])){lo=Math.min(lo,p[1]);hi=Math.max(hi,p[1])}}));
+ if(yr){lo=yr[0];hi=yr[1]}else{const m=(hi-lo)*0.08||0.5;lo-=m;hi+=m}const {X,Y}=frame(c,box,[0,T],[lo,hi],xl,yl);c.save();c.beginPath();c.rect(box.l,box.t,box.r-box.l,box.b-box.t);c.clip();if(extra)extra(c,X,Y);
+ series.forEach(s=>line(c,s.d.map(p=>[p[0],Math.max(lo-1e3,Math.min(hi+1e3,p[1]))]),X,Y,s.col,s.w||2.5,s.dash));c.restore();
+ hover(cv,box,mx=>Math.max(0,Math.min(T,(mx-box.l)/(box.r-box.l)*T)),(cc,t)=>{let html=`<b>${t.toFixed(2)} s</b>`;series.forEach(s=>{if(!s.name)return;const i=Math.min(s.d.length-1,Math.max(0,Math.round(t/T*(s.d.length-1))));const p=s.d[i];if(!p)return;if(p[1]>=lo&&p[1]<=hi)dot(cc,X(p[0]),Y(p[1]),s.col);html+=`<br>${s.name} ${p[1].toFixed(3)}`});return html});return{X,Y,box,c}}
+const C=n=>css(n);
+// s 平面の描画
+function splane(id,poles,zeros,opt){opt=opt||{};const cv=$(id),{c,w,h}=prep(cv),box={l:46,t:12,r:w-12,b:h-30};const all=poles.concat(zeros||[]),R=opt.R||Math.max(2,...all.map(p=>Math.max(Math.abs(p[0]),Math.abs(p[1]))))*1.25;
+ const xr=[-R*1.7,R*0.45],yr=[-R,R];const X=x=>box.l+(x-xr[0])/(xr[1]-xr[0])*(box.r-box.l),Y=y=>box.b-(y-yr[0])/(yr[1]-yr[0])*(box.b-box.t);
+ if(opt.region)opt.region(c,X,Y,xr,yr,box);
+ c.fillStyle=css('--acc2');c.globalAlpha=0.07;c.fillRect(X(0),box.t,box.r-X(0),box.b-box.t);c.globalAlpha=1;
+ c.strokeStyle=css('--grid');c.lineWidth=1;c.fillStyle=css('--muted');c.textAlign='center';c.textBaseline='top';ticks(xr[0],xr[1],8).forEach(x=>{c.beginPath();c.moveTo(X(x),box.t);c.lineTo(X(x),box.b);c.stroke();c.fillText(x,X(x),box.b+3)});
+ c.textAlign='right';c.textBaseline='middle';ticks(yr[0],yr[1],6).forEach(y=>{c.beginPath();c.moveTo(box.l,Y(y));c.lineTo(box.r,Y(y));c.stroke();c.fillText(y,box.l-4,Y(y))});
+ c.strokeStyle=css('--fg');c.lineWidth=1.4;c.beginPath();c.moveTo(box.l,Y(0));c.lineTo(box.r,Y(0));c.moveTo(X(0),box.t);c.lineTo(X(0),box.b);c.stroke();
+ c.fillStyle=css('--muted');c.textAlign='right';c.textBaseline='top';c.fillText('虚部 jω',X(0)-4,box.t+2);c.textAlign='right';c.fillText('実部 σ',box.r-2,Y(0)+3);c.fillStyle=css('--acc2');c.fillText('不安定（右半分）',box.r-2,box.t+2);c.fillStyle=css('--acc3');c.textAlign='left';c.fillText('安定（左半分）',box.l+4,box.t+2);
+ c.lineWidth=2.5;poles.forEach(([x,y])=>{const px=X(x),py=Y(y),s=6;c.strokeStyle=x>1e-9?css('--acc2'):css('--acc');c.beginPath();c.moveTo(px-s,py-s);c.lineTo(px+s,py+s);c.moveTo(px+s,py-s);c.lineTo(px-s,py+s);c.stroke()});
+ (zeros||[]).forEach(([x,y])=>{c.strokeStyle=css('--acc4');c.beginPath();c.arc(X(x),Y(y),6,0,7);c.stroke()});
+ hover(cv,box,(mx,my)=>[xr[0]+(mx-box.l)/(box.r-box.l)*(xr[1]-xr[0]),yr[0]+(box.b-my)/(box.b-box.t)*(yr[1]-yr[0])],(cc,p)=>`σ = ${p[0].toFixed(2)}、ω = ${p[1].toFixed(2)}`);return{X,Y}}
+// ---- 共通（A7 と同じ） ----
+const warnK=(id,m)=>$(id).innerHTML=`<div><small>入力</small><b class="warn">${m}</b></div>`;
+const kp=(l,v,s,cls)=>`<div><small>${l}</small><b class="${cls||''}">${v}</b>${s?`<small>${s}</small>`:''}</div>`;
+const DEG=Math.PI/180,KMH=3.6;
+const f1=x=>x.toFixed(1),f2=x=>x.toFixed(2),f3=x=>x.toFixed(3);
+const cross=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]],dot3=(a,b)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2],nrm3=a=>Math.hypot(a[0],a[1],a[2]);
+const mm3=(A,B)=>A.map(r=>B[0].map((_,j)=>r[0]*B[0][j]+r[1]*B[1][j]+r[2]*B[2][j]));
+const RX=a=>{const c=Math.cos(a),s=Math.sin(a);return[[1,0,0],[0,c,-s],[0,s,c]]},RY=a=>{const c=Math.cos(a),s=Math.sin(a);return[[c,0,s],[0,1,0],[-s,0,c]]},RZ=a=>{const c=Math.cos(a),s=Math.sin(a);return[[c,-s,0],[s,c,0],[0,0,1]]};
+function interp(d,x){if(!d.length||x<d[0][0]||x>d[d.length-1][0])return null;let lo=0,hi=d.length-1;while(hi-lo>1){const m=(lo+hi)>>1;if(d[m][0]<=x)lo=m;else hi=m}const a=d[lo],b=d[hi];if(b[0]===a[0])return a[1];return a[1]+(b[1]-a[1])*(x-a[0])/(b[0]-a[0])}
+// 汎用の折れ線グラフ（横軸は任意の量）
+function plotG(id,series,xr,yr,xl,yl,o){o=o||{};const cv=$(id),{c,w,h}=prep(cv),box={l:50,t:12,r:w-12,b:h-38};
+ if(!yr){let lo=Infinity,hi=-Infinity;series.forEach(s=>s.d.forEach(p=>{if(ok(p[1])){lo=Math.min(lo,p[1]);hi=Math.max(hi,p[1])}}));const m=(hi-lo)*0.08||0.5;yr=[lo-m,hi+m]}
+ const {X,Y}=frame(c,box,xr,yr,xl,yl);c.save();c.beginPath();c.rect(box.l,box.t,box.r-box.l,box.b-box.t);c.clip();if(o.extra)o.extra(c,X,Y);
+ series.forEach(s=>line(c,s.d.map(p=>[p[0],Math.max(yr[0]-1e3,Math.min(yr[1]+1e3,p[1]))]),X,Y,s.col,s.w||2.5,s.dash));if(o.after)o.after(c,X,Y);c.restore();
+ hover(cv,box,mx=>xr[0]+(mx-box.l)/(box.r-box.l)*(xr[1]-xr[0]),(cc,x)=>{let html=`<b>${x.toFixed(o.xd===undefined?2:o.xd)}${o.xu||''}</b>`;series.forEach(s=>{if(!s.name)return;const v=interp(s.d,x);if(v===null||!ok(v))return;if(v>=yr[0]&&v<=yr[1])dot(cc,X(x),Y(v),s.col);html+=`<br>${s.name} ${v.toFixed(o.yd===undefined?2:o.yd)}${o.yu||''}`});return html});return{X,Y}}
+const vline=(x,col,dash)=>(c,X,Y)=>{c.strokeStyle=col;c.lineWidth=1.2;c.setLineDash(dash||[3,3]);c.beginPath();c.moveTo(X(x),0);c.lineTo(X(x),2000);c.stroke();c.setLineDash([])};
+const hline=(y,col,dash)=>(c,X,Y)=>{c.strokeStyle=col;c.lineWidth=1.2;c.setLineDash(dash||[4,4]);c.beginPath();c.moveTo(0,Y(y));c.lineTo(4000,Y(y));c.stroke();c.setLineDash([])};
+const both=(...fs)=>(c,X,Y)=>fs.forEach(f=>f&&f(c,X,Y));
+function rk4(f,x,h){const k1=f(x),k2=f(x.map((v,i)=>v+h/2*k1[i])),k3=f(x.map((v,i)=>v+h/2*k2[i])),k4=f(x.map((v,i)=>v+h*k3[i]));return x.map((v,i)=>v+h/6*(k1[i]+2*k2[i]+2*k3[i]+k4[i]))}
+const vecS=(v,u)=>`(${v.map(x=>(Math.abs(x)<5e-10?0:x).toFixed(2)).join(', ')})${u?' '+u:''}`;
+
+// ---- A4 流体力学 ----
+// 流体の性質：密度 ρ [kg/m³]、粘度 μ [Pa·s]
+const FLUIDS={air:{n:'空気（20 °C）',rho:1.20,mu:1.81e-5},water:{n:'水（20 °C）',rho:998,mu:1.00e-3},cool:{n:'冷却水（LLC 50%、90 °C）',rho:1030,mu:1.0e-3},oil:{n:'エンジンオイル（5W-30、100 °C）',rho:840,mu:8.4e-3},oilc:{n:'エンジンオイル（5W-30、20 °C）',rho:870,mu:0.17},brake:{n:'ブレーキ液（DOT4、20 °C）',rho:1050,mu:5.5e-3}};
+const GR=9.81;
+// 管摩擦係数（ダルシー）。層流は 64/Re、乱流はコールブルックの式を反復で解く
+function fricF(Re,eD){if(Re<=0)return NaN;if(Re<2300)return 64/Re;let f=0.02;for(let i=0;i<60;i++){const r=-2*Math.log10(eD/3.7+2.51/(Re*Math.sqrt(f)));f=1/(r*r)}return f}
+// 管路の圧力損失 [Pa]：直管 + 局所損失
+function pipeLoss(fl,Q,D,L,eps,K){const A=Math.PI*D*D/4,v=Q/A,Re=fl.rho*v*D/fl.mu,f=fricF(Re,eps/D),q=0.5*fl.rho*v*v;return{v,Re,f,dpf:f*L/D*q,dpk:K*q,dp:(f*L/D+K)*q,q}}
+// ポンプの特性（揚程 H = H0 (1 − (Q/Qmax)²)）を回転数比 r で相似則に合わせる：Q ∝ r、H ∝ r²
+const pumpH=(Q,H0,Qm,r)=>r*r*H0*(1-(Q/(r*Qm))**2);
+// 二分法
+function bisect(g,a,b){let ga=g(a);for(let i=0;i<80;i++){const m=(a+b)/2,gm=g(m);if((gm>0)===(ga>0)){a=m;ga=gm}else b=m}return(a+b)/2}
+// 境界層の厚さ（平板）。層流：5x/√Re、乱流：0.37x/Re^0.2
+const blLam=(x,Re)=>5*x/Math.sqrt(Re),blTur=(x,Re)=>0.37*x/Math.pow(Re,0.2);
+// ジューコフスキー翼（円を写像した翼）。複素数は [実部, 虚部]
+const cx={a:(p,q)=>[p[0]+q[0],p[1]+q[1]],s:(p,q)=>[p[0]-q[0],p[1]-q[1]],m:(p,q)=>[p[0]*q[0]-p[1]*q[1],p[0]*q[1]+p[1]*q[0]],d:(p,q)=>{const r=q[0]*q[0]+q[1]*q[1];return[(p[0]*q[0]+p[1]*q[1])/r,(p[1]*q[0]-p[0]*q[1])/r]},e:t=>[Math.cos(t),Math.sin(t)],k:(p,k)=>[p[0]*k,p[1]*k],ab:p=>Math.hypot(p[0],p[1]),sq:p=>{const r=Math.hypot(p[0],p[1]),t=Math.atan2(p[1],p[0])/2;return[Math.sqrt(r)*Math.cos(t),Math.sqrt(r)*Math.sin(t)]}};
+// mode 'wing'：中心 mu、半径 R の円を z = ζ + c²/ζ で写す。'cyl'：円柱（写像なし）、G は循環
+function flowSet(mode,alpha,camber,spin){if(mode==='cyl'){const R=1,G=spin*4*Math.PI*R;return{mode,mu:[0,0],R,c:0,alpha,G,U:1}}
+ const c=1,mu=[-0.09,camber],R=cx.ab(cx.s([c,0],mu)),beta=Math.asin(mu[1]/R),G=4*Math.PI*R*Math.sin(alpha+beta);return{mode,mu,R,c,alpha,beta,G,U:1}}
+function toZ(F,ze){if(!F.c)return ze;return cx.a(ze,cx.d([F.c*F.c,0],ze))}
+function toZeta(F,z){if(!F.c)return z;const r=cx.sq(cx.s(cx.m(z,z),[4*F.c*F.c,0])),a=cx.k(cx.a(z,r),0.5),b=cx.k(cx.s(z,r),0.5);return cx.ab(cx.s(a,F.mu))>=cx.ab(cx.s(b,F.mu))?a:b}
+// z 平面の速度 [u, v]（流れの速さ U = 1）
+function vel(F,z){const ze=toZeta(F,z),zp=cx.s(ze,F.mu);if(cx.ab(zp)<F.R*0.999)return[0,0];const ea=cx.e(-F.alpha),eb=cx.e(F.alpha);
+ let dw=cx.s(ea,cx.d(cx.k(eb,F.R*F.R),cx.m(zp,zp)));dw=cx.a(dw,cx.d([0,F.G/(2*Math.PI)],zp));
+ if(F.c){const dz=cx.s([1,0],cx.d([F.c*F.c,0],cx.m(ze,ze)));if(cx.ab(dz)<1e-3)return[0,0];dw=cx.d(dw,dz)}return[dw[0],-dw[1]]}
+// 表面の点と、その点の圧力係数 Cp = 1 − (V/U)²（ζ 平面で計算して写像の伸びで割る）
+function surface(F,N){const out=[];for(let i=0;i<N;i++){const th=TAU*i/N,ze=cx.a(F.mu,cx.k(cx.e(th),F.R)),z=toZ(F,ze),zp=cx.s(ze,F.mu);
+ let dw=cx.s(cx.e(-F.alpha),cx.d(cx.k(cx.e(F.alpha),F.R*F.R),cx.m(zp,zp)));dw=cx.a(dw,cx.d([0,F.G/(2*Math.PI)],zp));let V=cx.ab(dw);if(F.c){const dz=cx.ab(cx.s([1,0],cx.d([F.c*F.c,0],cx.m(ze,ze))));V=dz<0.02?NaN:V/dz}out.push({z,cp:1-V*V,th})}return out}
+// ---- A4 ----
+const f0=x=>x.toFixed(0),eN=x=>{if(!ok(x)||x===0)return String(x);const e=Math.floor(Math.log10(Math.abs(x))),m=x/10**e;return e>=-2&&e<=4?x.toLocaleString('ja-JP',{maximumFractionDigits:e<1?3:0}):`${m.toFixed(2)}×10<sup>${e}</sup>`};
+const CPC=3600,ROUGH=1.5e-6,dotAt=(x,y,col)=>(c,X,Y)=>{c.fillStyle=col;c.beginPath();c.arc(X(x),Y(y),5,0,TAU);c.fill()};
+$('f1Tbl').innerHTML=Object.values(FLUIDS).map(f=>`<tr><td style="text-align:left">${f.n}</td><td>${f.rho}</td><td>${f.mu*1000<1?(f.mu*1000).toFixed(4):(f.mu*1000).toFixed(1)}</td><td>${(f.mu/f.rho*1e6).toFixed(f.mu/f.rho*1e6<10?2:0)}</td></tr>`).join('');
+['r5F','p6F'].forEach((id,i)=>$(id).innerHTML=Object.entries(FLUIDS).map(([k,f])=>`<option value="${k}"${k===(i?'cool':'cool')?' selected':''}>${f.n}</option>`).join(''));
+// ---- 1 ----
+function a1Run(){const T=num('a1T')+273.15,p=num('a1P')*1000,v=num('a1V')/KMH;if(![T,p,v].every(ok)||T<=0||p<=0||v<0)return warnK('a1Kpi','入力の範囲を確かめてください');
+ const rho=p/(287*T),q=0.5*rho*v*v;
+ $('a1Kpi').innerHTML=kp('空気の密度',`${f3(rho)} kg/m³`,`= p / (R T)`)+kp('動圧',`${f0(q)} Pa`,`= ½ ρ v²（${f2(q/1000)} kPa）`)+kp('1 m² が受ける力',`${f0(q)} N`,`約 ${f1(q/GR)} kg の重さ`)+kp('標高 2,000 m（約 79.5 kPa・7 °C）',`${f3(79.5e3/(287*280.15))} kg/m³`,'密度が下がると空気抵抗もエンジンの出力も下がる')}
+// ---- 2 ----
+function b2Run(){const F=num('b2F'),L=num('b2L'),B=num('b2B'),dm=num('b2M')/1000,dc=num('b2C')/1000,mu=num('b2U');if(![F,L,B,dm,dc,mu].every(ok)||F<0||L<=0||B<=0||dm<=0||dc<=0||mu<=0)return warnK('b2Kpi','入力の範囲を確かめてください');
+ const Am=Math.PI*dm*dm/4,Ac=Math.PI*dc*dc/4,Fm=F*L*B,p=Fm/Am,Fc=p*Ac,Fb=2*mu*Fc*0.11/0.31;
+ $('b2Kpi').innerHTML=kp('マスターシリンダーを押す力',`${f0(Fm)} N`,`= ${F} × ${L} × ${B}`)+kp('液圧',`${f1(p/1e6)} MPa`,`= F / A（A = ${f0(Am*1e6)} mm²）`)+kp('キャリパーのピストンの力',`${f1(Fc/1000)} kN`,`面積の比 ${f1(Ac/Am)} 倍`)+kp('この輪の制動力',`${f2(Fb/1000)} kN`,`= 2 μ F<sub>c</sub> × 0.11 / 0.31`)+kp('ピストンの動き',`1 / ${f1(Ac/Am)}`,'マスター側が 1 mm 動くとき（体積は同じ）')}
+// ---- 3 ----
+function c3Run(){const Vd=num('c3D')/1000,N=num('c3N'),ev=num('c3E'),dt=num('c3T')/1000,dv=num('c3V')/1000;if(![Vd,N,ev,dt,dv].every(ok)||Vd<=0||N<=0||ev<=0||dt<=0||dv<=0)return warnK('c3Kpi','入力の範囲を確かめてください');
+ const Q=Vd*N/120*ev,vt=Q/(Math.PI*dt*dt/4),vv=Q/(Math.PI*dv*dv/4*2);   // 吸気中の 1 気筒にエンジン全体の流量が集まる（4 気筒で 1/4 の時間ずつ）
+ $('c3Kpi').innerHTML=kp('吸う空気の量',`${f1(Q*1000)} L/s`,`質量 ${f1(Q*1.2*1000)} g/s`)+kp('スロットルの流速',`${f1(vt)} m/s`,`${f0(vt*3.6)} km/h`)+kp('吸気バルブの通路の流速',`${f1(vv)} m/s`,'1 気筒 2 本ぶんの平均',vv>100?'warn':'')+kp('スロットルを半分の面積にすると',`${f1(vt*2)} m/s`,'A v = 一定')}
+// ---- 4 ----
+function v4Run(){const Q=num('v4Q')/1000,D=num('v4D')/1000,d=num('v4d')/1000,dp=num('v4P'),rho=1.2;if(![Q,D,d,dp].every(ok)||Q<=0||D<=0||d<=0||d>D||dp<0)return warnK('v4Kpi','細いところ ≤ 太いところ にしてください');
+ const A1=Math.PI*D*D/4,A2=Math.PI*d*d/4,v1=Q/A1,v2=Q/A2,drop=0.5*rho*(v2*v2-v1*v1),vp=Math.sqrt(2*dp/rho);
+ $('v4Kpi').innerHTML=kp('太いところの速さ',`${f1(v1)} m/s`,'')+kp('細いところの速さ',`${f1(v2)} m/s`,`面積の比 ${f2(A1/A2)} 倍`)+kp('静圧の下がり',`${f0(drop)} Pa`,'= ½ ρ (v₂² − v₁²)')+kp('ピトー管の速さ',`${f1(vp)} m/s`,`${f0(vp*3.6)} km/h（v = √(2Δp/ρ)）`);
+ const pv=[],pp=[];for(let i=0;i<=100;i++){const x=i/100,dd=D-(D-d)*Math.exp(-(((x-0.5)/0.14)**2)),v=Q/(Math.PI*dd*dd/4);pv.push([x*100,v]);pp.push([x*100,0.5*rho*(v*v-v1*v1)/10])}
+ plotG('cV',[{d:pv,col:C('--acc'),name:'速さ'},{d:pp,col:C('--acc2'),name:'圧力の下がり ÷ 10'}],[0,100],[0,Math.max(v2,drop/10)*1.1],'管の位置 [%]（真ん中がいちばん細い）','',{xd:0,xu:' %',yd:1})}
+// ---- 5 ----
+const R5EX=[['ラジエーターのチューブ（扁平、水力直径 3 mm）','cool',0.5,0.003],['冷却水のホース（28 mm）','cool',2,0.028],['オイルの通路（冷えたとき、5 mm）','oilc',1,0.005],['オイルの通路（暖まったとき、5 mm）','oil',1,0.005],['ブレーキ液の配管（踏んだ瞬間、3 mm）','brake',0.5,0.003],['クルマのまわりの空気（全長 4.5 m、100 km/h）','air',27.8,4.5]];
+function r5Run(){const fl=FLUIDS[$('r5F').value],v=num('r5V'),D=num('r5D')/1000;if(![v,D].every(ok)||v<=0||D<=0)return warnK('r5Kpi','入力の範囲を確かめてください');
+ const Re=fl.rho*v*D/fl.mu,st=Re<2300?'層流':Re<4000?'遷移域':'乱流';
+ $('r5Kpi').innerHTML=kp('レイノルズ数',eN(Re),fl.n)+kp('流れの種類',st,Re<2300?'Re < 2,300':Re<4000?'2,300〜4,000':'Re > 4,000',Re>=2300&&Re<4000?'warn':'')+kp('層流のままでいられる速さ',`${f3(2300*fl.mu/(fl.rho*D))} m/s 以下`,'Re = 2,300 になる速さ');
+ $('r5Tbl').innerHTML=R5EX.map(([n,k,v,L])=>{const f=FLUIDS[k],Re=f.rho*v*L/f.mu;return`<tr><td style="text-align:left">${n}</td><td style="text-align:left">${f.n}</td><td>${v} m/s</td><td>${L*1000} mm</td><td>${eN(Re)}（${Re<2300?'層流':Re<4000?'遷移域':'乱流'}）</td></tr>`}).join('')}
+// ---- 6 ----
+function p6Run(){const fl=FLUIDS[$('p6F').value],Q=num('p6Q')/60000,D=num('p6D')/1000,L=num('p6L'),K=num('p6K');if(![Q,D,L,K].every(ok)||Q<=0||D<=0||L<0||K<0)return warnK('p6Kpi','入力の範囲を確かめてください');
+ const r=pipeLoss(fl,Q,D,L,ROUGH,K),r2=pipeLoss(fl,Q,D*0.8,L,ROUGH,K),bl=0.316/Math.pow(r.Re,0.25);
+ $('p6Kpi').innerHTML=kp('流速・レイノルズ数',`${f2(r.v)} m/s`,`Re = ${eN(r.Re)}（${r.Re<2300?'層流':'乱流'}）`)+kp('管摩擦係数 f',r.f.toFixed(4),r.Re>=4000&&r.Re<1e5?`ブラジウスの式 0.316/Re<sup>0.25</sup> = ${bl.toFixed(4)}`:r.Re<2300?'= 64 / Re':'コールブルックの式')+kp('圧力損失',`${f1(r.dp/1000)} kPa`,`直管 ${f1(r.dpf/1000)} + 局所 ${f1(r.dpk/1000)} kPa`)+kp('直径を 2 割細くすると',`${f1(r2.dp/1000)} kPa`,`${f1(r2.dp/r.dp)} 倍`)+kp('流すのに要る動力',`${f1(r.dp*Q)} W`,'= Δp × Q');
+ const S=[[0,'--acc'],[0.001,'--acc2'],[0.01,'--acc3']].map(([e,c])=>{const d=[];for(let i=0;i<=120;i++){const lg=3.4+i*(4.6/120);d.push([lg,fricF(10**lg,e)])}return{d,col:C(c),name:e?`ε/D ${e}`:'なめらか'}}),lam=[];for(let i=0;i<=40;i++){const lg=2.6+i*(1.0/40);lam.push([lg,64/10**lg])}
+ const lgR=Math.log10(r.Re);plotG('cMo',[{d:lam,col:C('--muted'),name:'層流'},...S],[2.6,8],[0,0.1],'レイノルズ数 log₁₀ Re（3 = 1,000、5 = 100,000、7 = 10,000,000）','管摩擦係数 f',{xd:2,yd:4,after:(lgR>=2.6&&lgR<=8)?dotAt(lgR,r.f,'#d0402c'):null,extra:both(vline(Math.log10(2300),C('--muted')),vline(Math.log10(4000),C('--muted')))})}
+// ---- 7 ----
+function l7Run(){const v=num('l7V')/KMH,X=num('l7X'),nu=FLUIDS.air.mu/FLUIDS.air.rho;if(![v,X].every(ok)||v<=0||X<=0)return warnK('l7Kpi','入力の範囲を確かめてください');
+ const xt=5e5*nu/v,Re=v*X/nu,d=Re<5e5?blLam(X,Re):blTur(X,Re);
+ $('l7Kpi').innerHTML=kp('層流から乱流に変わる位置',`${f0(xt*1000)} mm`,'Re<sub>x</sub> = 5×10⁵（先頭から）')+kp('後端のレイノルズ数',eN(Re),'')+kp('後端の境界層の厚さ',`${f0(d*1000)} mm`,Re<5e5?'層流':'乱流')+kp('同じ位置で層流のままなら',`${f1(blLam(X,Re)*1000)} mm`,'乱流は厚くなる');
+ const dl=[],dt=[];for(let i=1;i<=100;i++){const x=X*i/100,R=v*x/nu;if(x<=xt*1.5)dl.push([x,blLam(x,R)*1000]);if(x>=xt*0.7)dt.push([x,blTur(x,R)*1000])}
+ plotG('cBL',[{d:dl,col:C('--acc3'),name:'層流'},{d:dt,col:C('--acc'),name:'乱流'}],[0,X],[0,Math.max(...dt.map(p=>p[1]),1)*1.1],'先頭からの距離 [m]','境界層の厚さ [mm]',{xd:2,xu:' m',yu:' mm',yd:1,extra:vline(xt,C('--muted'))})}
+// ---- 8 ----
+function d8Run(){const Cd=num('d8C'),A=num('d8A'),m=num('d8M'),cr=num('d8R'),v=num('d8V')/KMH,rho=1.2;if(![Cd,A,m,cr,v].every(ok)||Cd<=0||A<=0||m<=0||cr<0||v<0)return warnK('d8Kpi','入力の範囲を確かめてください');
+ const D=0.5*rho*v*v*Cd*A,Rr=cr*m*GR,vx=Math.sqrt(Rr/(0.5*rho*Cd*A));
+ $('d8Kpi').innerHTML=kp('空気抵抗',`${f0(D)} N`,`パワー ${f1(D*v/1000)} kW`)+kp('転がり抵抗',`${f0(Rr)} N`,`パワー ${f1(Rr*v/1000)} kW`)+kp('空気抵抗が転がり抵抗を超える速さ',`${f0(vx*3.6)} km/h`,'')+kp('C<sub>D</sub> を 0.01 下げると',`${f2(0.5*rho*v*v*0.01*A*v/1000)} kW`,'この速さで減るパワー')+kp('速さを 2 倍にすると',`空気抵抗のパワー 8 倍`,'P ∝ v³');
+ const a=[],r=[],t=[];for(let i=0;i<=60;i++){const V=i*200/60/KMH;a.push([V*KMH,0.5*rho*V**3*Cd*A/1000]);r.push([V*KMH,Rr*V/1000]);t.push([V*KMH,(0.5*rho*V**3*Cd*A+Rr*V)/1000])}
+ plotG('cD8',[{d:a,col:C('--acc'),name:'空気'},{d:r,col:C('--acc2'),name:'転がり'},{d:t,col:C('--muted'),dash:[6,4],w:2,name:'合計'}],[0,200],null,'車速 [km/h]','パワー [kW]',{xd:0,xu:' km/h',yu:' kW',yd:1,extra:vline(v*KMH,C('--muted'))})}
+// ---- 9 ----
+function u9Run(){const H0=num('u9H'),Qm=num('u9Q'),r=num('u9R'),k=num('u9K')/100**2,eta=num('u9E');if(![H0,Qm,r,k,eta].every(ok)||H0<=0||Qm<=0||r<=0||k<=0||eta<=0||eta>1)return warnK('u9Kpi','入力の範囲を確かめてください');
+ const Q=bisect(q=>pumpH(q,H0,Qm,r)-k*q*q,0,r*Qm),H=k*Q*Q,rho=1030,P=rho*GR*(Q/60000)*H/eta;
+ $('u9Kpi').innerHTML=kp('運転点の流量',`${f0(Q)} L/min`,`${f2(Q/60*rho/1000)} kg/s`)+kp('運転点の揚程',`${f1(H)} m`,`圧力 ${f0(rho*GR*H/1000)} kPa`)+kp('ポンプの動力',`${f0(P)} W`,`効率 ${eta}`)+kp('回転数 2 倍のとき',`${f0(Q*2)} L/min・${f0(P*8)} W`,'抵抗が Q² に比例する管路では Q ∝ N、動力 ∝ N³');
+ const mk=rr=>{const d=[];for(let i=0;i<=60;i++){const q=rr*Qm*i/60;d.push([q,pumpH(q,H0,Qm,rr)])}return d},sys=[];for(let i=0;i<=60;i++){const q=Qm*1.6*i/60;sys.push([q,k*q*q])}
+ plotG('cU',[{d:mk(r),col:C('--acc'),name:'ポンプ'},{d:mk(0.5),col:C('--muted'),dash:[6,4],w:1.5},{d:mk(1.5),col:C('--muted'),dash:[6,4],w:1.5},{d:sys,col:C('--acc2'),name:'管路'}],[0,Qm*1.6],[0,H0*Math.max(1,r*r,2.25)*1.05],'流量 [L/min]','揚程 [m]',{xd:0,xu:' L/min',yu:' m',yd:1,after:dotAt(Q,H,'#d0402c')})}
+// ---- 10 ----
+function xRun(){const N=num('xN'),H0=num('xH'),Qm=num('xQm'),D=num('xD')/1000,L=num('xL'),K=num('xK'),Ke=num('xKe'),Kr=num('xKr'),dT=num('xT');if(![N,H0,Qm,D,L,K,Ke,Kr,dT].every(ok)||N<=0||H0<=0||Qm<=0||D<=0||L<0||K<0||Ke<0||Kr<0||dT<=0)return warnK('xKpi','入力の範囲を確かめてください');
+ const fl=FLUIDS.cool,r=N/3000,sysH=q=>q<=0?0:pipeLoss(fl,q/60000,D,L,ROUGH,K+Ke+Kr).dp/(fl.rho*GR);
+ const Q=bisect(q=>pumpH(q,H0,Qm,r)-sysH(q),1e-6,r*Qm),res=pipeLoss(fl,Q/60000,D,L,ROUGH,0),q=res.q,md=Q/60000*fl.rho,Ht=sysH(Q),P=fl.rho*GR*Q/60000*Ht;
+ $('xKpi').innerHTML=kp('流量',`${f0(Q)} L/min`,`${f2(md)} kg/s`)+kp('ホースの流速',`${f2(res.v)} m/s`,`Re = ${eN(res.Re)}（${res.Re<2300?'層流':'乱流'}）`)+kp('回路全体の圧力損失',`${f0(Ht*fl.rho*GR/1000)} kPa`,`揚程 ${f1(Ht)} m`)+kp('運べる熱',`${f0(md*CPC*dT/1000)} kW`,`ΔT = ${dT} K`)+kp('水を回す動力',`${f0(P)} W`,'ポンプの効率を含まない');
+ const parts=[['ホース（直管）',res.dpf],['曲がりなど',K*q],['エンジンの中',Ke*q],['ラジエーター',Kr*q]],tot=parts.reduce((a,b)=>a+b[1],0);
+ $('xOut').innerHTML='<table class="num"><tr><th>場所</th><th>圧力損失 [kPa]</th><th>割合</th></tr>'+parts.map(([n,v])=>`<tr><td style="text-align:left">${n}</td><td>${f1(v/1000)}</td><td>${f0(v/tot*100)} %</td></tr>`).join('')+'</table>';
+ const pp=[],ss=[];for(let i=0;i<=60;i++){const qq=r*Qm*i/60;pp.push([qq,pumpH(qq,H0,Qm,r)]);ss.push([qq,sysH(qq)])}
+ plotG('cX',[{d:pp,col:C('--acc'),name:'ポンプ'},{d:ss,col:C('--acc2'),name:'回路'}],[0,r*Qm],[0,H0*r*r*1.1],'流量 [L/min]','揚程 [m]',{xd:0,xu:' L/min',yu:' m',yd:1,after:dotAt(Q,Ht,'#d0402c')})}
+
+let tmr=null;const later=f=>{clearTimeout(tmr);tmr=setTimeout(f,150)};
+function all(){a1Run();b2Run();c3Run();v4Run();r5Run();p6Run();l7Run();d8Run();u9Run();xRun();}
+document.querySelectorAll('input,select').forEach(e=>e.addEventListener('input',()=>later(all)));
+addEventListener('resize',()=>later(all));dark.addEventListener('change',all);
+all();
+</script>
+</body>
+</html>

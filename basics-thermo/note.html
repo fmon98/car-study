@@ -95,7 +95,7 @@ svg text{fill:var(--fg);font-family:"Yu Gothic UI",sans-serif}
 <!-- ================= 2 ================= -->
 <h2 id="s2">2. 内部エネルギーとエンタルピー</h2>
 <p>気体の分子が持つ運動のエネルギーの合計が<b>内部エネルギー U</b> で、理想気体では温度だけで決まります（u = c<sub>v</sub> T）。エンジンの吸気や排気、ターボの圧縮機のように、<b>流れながら</b>状態が変わる場合は、押し込むための仕事 p v を足した<b>エンタルピー</b> h = u + p v = c<sub>p</sub> T を使うと便利です。</p>
-<div class="eq">c<sub>p</sub> − c<sub>v</sub> = R　　κ = c<sub>p</sub> / c<sub>v</sub>（空気：c<sub>p</sub> = 1005、c<sub>v</sub> = 718 J/(kg·K)、R = 287 J/(kg·K)、κ = 1.4）<span class="c">流れの中の機械がする仕事：P = ṁ ( h<sub>出口</sub> − h<sub>入口</sub> ) = ṁ c<sub>p</sub> ΔT</span></div>
+<div class="eq">c<sub>p</sub> − c<sub>v</sub> = R　　κ = c<sub>p</sub> / c<sub>v</sub>（空気：c<sub>p</sub> = 1005、c<sub>v</sub> = 718 J/(kg·K)、R = 287 J/(kg·K)、κ = 1.4）<span class="c">q<sub>m</sub>：質量流量 [kg/s]。流れの中の機械がする仕事：P = q<sub>m</sub> ( h<sub>出口</sub> − h<sub>入口</sub> ) = q<sub>m</sub> c<sub>p</sub> ΔT</span></div>
 <p>ターボチャージャーの圧縮機は空気を圧縮して密度を上げますが、<b>空気の温度も上がります</b>。理想的な断熱圧縮での出口温度に、圧縮機の効率 η を考えると次のようになります。</p>
 <div class="eq">T<sub>2</sub> = T<sub>1</sub> [ 1 + ( π<sup>(κ−1)/κ</sup> − 1 ) / η ]<span class="c">π：圧力比（出口 ÷ 入口）。温度が上がると密度が下がるので、インタークーラーで冷やす</span></div>
 <div class="calc">
@@ -328,7 +328,7 @@ function q1Run(){const m=num('q1M'),V=num('q1V')/KMH,md=num('q1D'),fr=num('q1F')
 // ---- 2 ----
 function c2Run(){const T1=num('c2T')+K0,pi=num('c2P'),eta=num('c2E'),md=num('c2M')/1000;if(![T1,pi,eta,md].every(ok)||pi<1||eta<=0||eta>1||md<=0)return warnK('c2Kpi','圧力比 ≥ 1、0 < η ≤ 1 にしてください');
  const k=AIR.k,Ts=T1*Math.pow(pi,(k-1)/k),T2=T1+(Ts-T1)/eta,P=md*AIR.cp*(T2-T1),rho=pi*T1/T2;
- $('c2Kpi').innerHTML=kp('出口の温度',`${f0(T2-K0)} °C`,`理想（断熱）なら ${f0(Ts-K0)} °C`)+kp('圧縮機の動力',`${f2(P/1000)} kW`,`= ṁ c<sub>p</sub> ΔT（排気タービンが出す）`)+kp('密度の増え方',`${f2(rho)} 倍`,`冷やさないとき（圧力は ${pi} 倍）`)+kp('吸気温度まで冷やすと',`${f2(pi)} 倍`,'インタークーラーの効果')}
+ $('c2Kpi').innerHTML=kp('出口の温度',`${f0(T2-K0)} °C`,`理想（断熱）なら ${f0(Ts-K0)} °C`)+kp('圧縮機の動力',`${f2(P/1000)} kW`,`= q<sub>m</sub> c<sub>p</sub> ΔT（排気タービンが出す）`)+kp('密度の増え方',`${f2(rho)} 倍`,`冷やさないとき（圧力は ${pi} 倍）`)+kp('吸気温度まで冷やすと',`${f2(pi)} 倍`,'インタークーラーの効果')}
 // ---- 3・4 ----
 function p3Run(){const e=num('p3E'),T1=num('p3T')+K0,p1=num('p3P')*1000;if(![e,T1,p1].every(ok)||e<=1||T1<=0||p1<=0)return;
  const v1=AIR.R*T1/p1,v2=v1/e,rows=[[1,'等温'],[1.3,'ポリトロープ（n = 1.3）'],[1.4,'断熱（n = κ = 1.4）']].map(([n,nm])=>{const r=poly(p1,T1,v1,v2,n);return{n,nm,...r}});
