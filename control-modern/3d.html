@@ -1,0 +1,330 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>現代制御3Dビューア</title>
+<style>
+:root{--bg:#fbfaf7;--fg:#1f2328;--muted:#5b6470;--line:#d9d5cc;--acc:#1f5fa8;--acc2:#b8561d;--box:#f1eee7;--eq:#eef3fa;--cv:#e9edf2}
+@media (prefers-color-scheme:dark){:root{--bg:#17191c;--fg:#e6e6e3;--muted:#a3a9b1;--line:#3a3d42;--acc:#79aef0;--acc2:#f0a06b;--box:#212328;--eq:#1d2633;--cv:#101418}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:15px/1.7 "Yu Gothic UI","Meiryo",sans-serif}
+.wrap{max-width:1100px;margin:0 auto;padding:16px 16px 60px}
+h1{font-size:1.6em;margin:.2em 0}
+a{color:var(--acc)}
+.tabs{display:flex;flex-wrap:wrap;gap:6px;margin:12px 0}
+.tabs button,.ctl button{font:inherit;padding:6px 14px;border:1px solid var(--line);border-radius:6px;background:var(--box);color:var(--fg);cursor:pointer}
+.tabs button.on,.ctl button.on{background:var(--acc);color:#fff;border-color:var(--acc)}
+#cv{width:100%;height:62vh;min-height:360px;display:block;border-radius:10px;background:var(--cv);touch-action:none;cursor:grab}
+.bar{display:flex;flex-wrap:wrap;gap:14px;align-items:center;margin:10px 0;font-size:.92em;color:var(--muted)}
+.ctl{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;margin:8px 0}
+.ctl input[type=range]{width:200px}
+.row{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;width:100%}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+@media (max-width:800px){.grid{grid-template-columns:1fr}}
+.panel{background:var(--box);border:1px solid var(--line);border-radius:8px;padding:10px 16px}
+.panel h3{margin:.3em 0;color:var(--acc);font-size:1.05em}
+.eq{background:var(--eq);border-left:4px solid var(--acc);padding:6px 12px;margin:8px 0;font-family:"Cambria Math","Cambria","Times New Roman",serif;font-size:1.06em;overflow-x:auto;white-space:nowrap}
+table{border-collapse:collapse;width:100%;font-size:.92em}
+th,td{border:1px solid var(--line);padding:4px 8px;text-align:left}
+.warn{color:#d0402c;font-weight:bold}
+.lg span{display:inline-block;width:12px;height:12px;border-radius:2px;margin:0 4px 0 10px;vertical-align:-1px}
+</style>
+</head>
+<body>
+<div class="wrap">
+<div style="font-size:.9em;margin:0 0 4px"><a href="../index.html" style="color:var(--acc);text-decoration:none">← トップ（目次）へ戻る</a></div>
+<h1>制御工学 B7：現代制御 3Dビューア</h1>
+<div class="bar">ドラッグで回転／ホイールで拡大縮小（外部ライブラリなし・オフラインで動作）　<a href="note.html">← 学習ノートへ</a>　<a href="../control-pid/3d.html">← B6 PID 制御 3Dビューアへ</a></div>
+<div class="tabs" id="tabs"></div>
+<canvas id="cv"></canvas>
+<div class="bar">
+<button id="play" style="font:inherit;padding:4px 12px">一時停止</button>
+<label>動きの速さ <input id="spd" type="range" min="0.1" max="2" step="0.1" value="1"></label>
+<span class="lg">色：<span style="background:rgb(255,200,60)"></span>おもり・目標<span style="background:rgb(66,128,214)"></span>制御される物・本当の値<span style="background:rgb(232,128,48)"></span>制御の力・推定値<span style="background:rgb(220,60,50)"></span>倒れそう</span>
+</div>
+<div class="ctl" id="ctl"></div>
+<div class="grid">
+<div class="panel" id="desc"></div>
+<div class="panel" id="info"></div>
+</div>
+<div class="panel" id="parts" style="margin-top:16px"></div>
+</div>
+<script>
+// ---------- 数学 ----------
+const PI=Math.PI,cos=Math.cos,sin=Math.sin;
+const I3=[[1,0,0],[0,1,0],[0,0,1]];
+function mm(A,B){const C=[[0,0,0],[0,0,0],[0,0,0]];for(let i=0;i<3;i++)for(let j=0;j<3;j++)for(let k=0;k<3;k++)C[i][j]+=A[i][k]*B[k][j];return C}
+function mv(A,v){return[A[0][0]*v[0]+A[0][1]*v[1]+A[0][2]*v[2],A[1][0]*v[0]+A[1][1]*v[1]+A[1][2]*v[2],A[2][0]*v[0]+A[2][1]*v[1]+A[2][2]*v[2]]}
+function Rx(a){const c=cos(a),s=sin(a);return[[1,0,0],[0,c,-s],[0,s,c]]}
+function Ry(a){const c=cos(a),s=sin(a);return[[c,0,s],[0,1,0],[-s,0,c]]}
+const Q1=[[0,1,0],[0,0,1],[1,0,0]];
+const O=[0,0,0],G=9.81,DEG=PI/180,KM=3.6,S=10;   // 1 m = 10 単位
+const add=(a,b)=>[a[0]+b[0],a[1]+b[1],a[2]+b[2]],sub=(a,b)=>[a[0]-b[0],a[1]-b[1],a[2]-b[2]],scl=(a,k)=>[a[0]*k,a[1]*k,a[2]*k],nrm=a=>Math.hypot(a[0],a[1],a[2]);
+// ---------- 色 ----------
+const ORANGE=[232,128,48],BLUE=[66,128,214],STEEL=[160,168,182],DARK=[85,88,96],GOLD=[250,212,70],GREEN=[70,190,110],TIRE=[50,50,56],PURPLE=[150,110,200],REDC=[220,60,50],CYAN=[60,190,200];
+const ASPH=[92,96,104],GRASS=[112,140,98],LINEW=[236,236,236],WHITE=[236,237,241],GRAYC=[150,156,166];
+const lerpC=(a,b,t)=>{t=Math.max(0,Math.min(1,t));return a.map((x,i)=>x+(b[i]-x)*t)};
+// ---------- 形状生成 ----------
+function lathe(prof,n,c,stripes){const F=[];for(let i=0;i<n;i++){const a0=2*PI*i/n,a1=2*PI*(i+1)/n,d=(stripes&&Math.floor(i*stripes/n)%2)?0.72:1;
+ for(let j=0;j<prof.length-1;j++){const[r0,z0]=prof[j],[r1,z1]=prof[j+1];
+  F.push({v:[[r0*cos(a0),r0*sin(a0),z0],[r0*cos(a1),r0*sin(a1),z0],[r1*cos(a1),r1*sin(a1),z1],[r1*cos(a0),r1*sin(a0),z1]],c,d})}}return F}
+const cyl=(r,z0,z1,n,c,st)=>lathe([[0,z0],[r,z0],[r,z1],[0,z1]],n,c,st);
+function tr(F,t){return F.map(f=>({...f,v:f.v.map(p=>[p[0]+t[0],p[1]+t[1],p[2]+t[2]])}))}
+function xf(F,R,T){return F.map(f=>({...f,v:f.v.map(p=>{const q=mv(R,p);return[q[0]+T[0],q[1]+T[1],q[2]+T[2]]})}))}
+const sc=(F,k)=>F.map(f=>({...f,v:f.v.map(p=>[p[0]*k,p[1]*k,p[2]*k])}));
+function box(x0,x1,y0,y1,z0,z1,c){const p=(i,j,k)=>[[x0,x1][i],[y0,y1][j],[z0,z1][k]];
+ return[[p(0,0,0),p(1,0,0),p(1,1,0),p(0,1,0)],[p(0,0,1),p(1,0,1),p(1,1,1),p(0,1,1)],[p(0,0,0),p(1,0,0),p(1,0,1),p(0,0,1)],[p(0,1,0),p(1,1,0),p(1,1,1),p(0,1,1)],[p(0,0,0),p(0,1,0),p(0,1,1),p(0,0,1)],[p(1,0,0),p(1,1,0),p(1,1,1),p(1,0,1)]].map(v=>({v,c}))}
+function orientY(u){const ax=[u[2],0,-u[0]],s=Math.hypot(...ax),c=u[1];if(s<1e-6)return c<0?Rx(PI):I3;
+ const k=ax.map(x=>x/s),a=Math.atan2(s,c),C=cos(a),S_=sin(a),V=1-C;
+ return[[C+k[0]*k[0]*V,k[0]*k[1]*V-k[2]*S_,k[0]*k[2]*V+k[1]*S_],[k[1]*k[0]*V+k[2]*S_,C+k[1]*k[1]*V,k[1]*k[2]*V-k[0]*S_],[k[2]*k[0]*V-k[1]*S_,k[2]*k[1]*V+k[0]*S_,C+k[2]*k[2]*V]]}
+function rod(P,Q,r,c,n){const d=sub(Q,P),len=nrm(d);if(len<0.05)return[];return xf(xf(cyl(r,0,len,n||8,c),Q1,O),orientY(scl(d,1/len)),P)}
+function arrow(P,d,w){const len=nrm(d);if(len<0.5)return[];const hd=Math.min(len*0.45,w*3.2),M=orientY(scl(d,1/len));
+ return xf(xf(cyl(w/2,0,len-hd,8),Q1,O).concat(xf(lathe([[0,len-hd],[w*1.6,len-hd],[0,len]],10),Q1,O)),M,P)}
+function polyRods(pts,r,c,n){let F=[];for(let i=0;i<pts.length-1;i++)F=F.concat(rod(pts[i],pts[i+1],r,c,n||6));return F}
+// 路面の四角形（メートルで指定）・扇形・扇形の帯
+const quad=(x0,x1,z0,z1,c,y)=>{y=y||0;return{v:[[x0*S,y,z0*S],[x1*S,y,z0*S],[x1*S,y,z1*S],[x0*S,y,z1*S]],c}};
+function fanM(x,z,a,h,r,y){const n=Math.max(3,Math.ceil(h/4)),F=[];for(let i=0;i<n;i++){const a0=(a-h+2*h*i/n)*DEG,a1=(a-h+2*h*(i+1)/n)*DEG;
+ F.push({v:[[x*S,y,z*S],[(x+r*cos(a0))*S,y,(z+r*sin(a0))*S],[(x+r*cos(a1))*S,y,(z+r*sin(a1))*S]]})}return F}
+function ringM(x,z,a,h,r0,r1,y){const n=Math.max(3,Math.ceil(h/4)),F=[],P=(r,b)=>[(x+r*cos(b))*S,y,(z+r*sin(b))*S];
+ for(let i=0;i<n;i++){const a0=(a-h+2*h*i/n)*DEG,a1=(a-h+2*h*(i+1)/n)*DEG;F.push({v:[P(r0,a0),P(r0,a1),P(r1,a1),P(r1,a0)]})}return F}
+const smooth=(t,a,b)=>{const u=Math.max(0,Math.min(1,(t-a)/(b-a)));return u*u*(3-2*u)};
+
+// ---------- 描画エンジン（ペインタ法：トランスミッション3D構造と共通） ----------
+const cv=document.getElementById('cv'),ctx=cv.getContext('2d');
+const cam={yaw:0.5,pitch:0.4,dist:100};let RC=I3,W=0,H=0,FL=1,cur=null;
+const LT=(()=>{const v=[-0.4,0.6,0.7],n=Math.hypot(...v);return v.map(x=>x/n)})();
+function project(p){const q=mv(RC,[p[0]-cur.target[0],p[1]-cur.target[1],p[2]-cur.target[2]]);const d=cam.dist-q[2];return d<5?null:[W/2+FL*q[0]/d,H/2-FL*q[1]/d]}
+function render(){
+ const dpr=window.devicePixelRatio||1,cw=cv.clientWidth,ch=cv.clientHeight;
+ if(cv.width!==Math.round(cw*dpr)||cv.height!==Math.round(ch*dpr)){cv.width=Math.round(cw*dpr);cv.height=Math.round(ch*dpr)}
+ ctx.setTransform(dpr,0,0,dpr,0,0);W=cw;H=ch;FL=Math.min(W,H)*1.25;ctx.clearRect(0,0,W,H);
+ RC=mm(Rx(cam.pitch),Ry(cam.yaw));const tg=cur.target,list=[];
+ for(const pt of cur.parts){if(pt.hide)continue;
+  let R=I3,T=O,faces=pt.mesh;if(pt.dyn)faces=pt.dyn();else if(pt.M){const M=pt.M();R=M.R;T=M.T}
+  const RR=mm(RC,R),TT=mv(RC,[T[0]-tg[0],T[1]-tg[1],T[2]-tg[2]]),al=pt.alpha||1;
+  for(const f of faces){const n=f.v.length,q=new Array(n);let z=0,bad=false;
+   for(let i=0;i<n;i++){const p=f.v[i],a=mv(RR,p);a[0]+=TT[0];a[1]+=TT[1];a[2]=cam.dist-(a[2]+TT[2]);if(a[2]<5){bad=true;break}q[i]=a;z+=a[2]}
+   if(bad)continue;
+   let nx=0,ny=0,nz=0;for(let i=0;i<n;i++){const a=q[i],b=q[(i+1)%n];nx+=(a[1]-b[1])*(-a[2]-b[2]);ny+=(-a[2]+b[2])*(a[0]+b[0]);nz+=(a[0]-b[0])*(a[1]+b[1])}
+   const ln=Math.hypot(nx,ny,nz);if(ln<1e-9)continue;
+   const k=(0.3+0.7*Math.abs((nx*LT[0]+ny*LT[1]+nz*LT[2])/ln))*(f.d||1),c=f.c||pt.col;
+   list.push({p:q.map(a=>[W/2+FL*a[0]/a[2],H/2-FL*a[1]/a[2]]),z:z/n,s:`rgb(${c[0]*k|0},${c[1]*k|0},${c[2]*k|0})`,al,L:pt.bg||0})}}
+ list.sort((a,b)=>a.L!==b.L?b.L-a.L:b.z-a.z);ctx.lineJoin='round';ctx.lineWidth=0.6;
+ for(const f of list){ctx.beginPath();ctx.moveTo(f.p[0][0],f.p[0][1]);for(let i=1;i<f.p.length;i++)ctx.lineTo(f.p[i][0],f.p[i][1]);ctx.closePath();
+  ctx.globalAlpha=f.al;ctx.fillStyle=f.s;ctx.fill();if(f.al===1){ctx.strokeStyle=f.s;ctx.stroke()}}
+ ctx.globalAlpha=1;ctx.font='13px "Yu Gothic UI",sans-serif';
+ for(const lb of (cur.labels?cur.labels():[])){const s=project(lb.p);if(!s)continue;const w=ctx.measureText(lb.t).width+10;
+  ctx.fillStyle=lb.warn?'rgba(200,50,40,.85)':'rgba(20,24,30,.72)';ctx.fillRect(s[0]-w/2,s[1]-11,w,20);ctx.fillStyle='#fff';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(lb.t,s[0],s[1])}
+ if(cur.hud)cur.hud(ctx,W,H);
+}
+let drag=null;cv.addEventListener('pointerdown',e=>{drag=[e.clientX,e.clientY];cv.setPointerCapture(e.pointerId);cv.style.cursor='grabbing'});
+cv.addEventListener('pointermove',e=>{if(!drag)return;cam.yaw+=(e.clientX-drag[0])*0.008;cam.pitch=Math.max(-1.5,Math.min(1.5,cam.pitch+(e.clientY-drag[1])*0.008));drag=[e.clientX,e.clientY]});
+cv.addEventListener('pointerup',()=>{drag=null;cv.style.cursor='grab'});
+cv.addEventListener('wheel',e=>{e.preventDefault();cam.dist=Math.max(30,Math.min(9000,cam.dist*(e.deltaY>0?1.1:1/1.1)))},{passive:false});
+const f1=x=>x.toFixed(1),f2=x=>x.toFixed(2),f3=x=>x.toFixed(3),f0=x=>x.toFixed(0),$=id=>document.getElementById(id);
+function hudBox(c,x,y,w,h){c.fillStyle='rgba(20,24,30,.8)';c.fillRect(x,y,w,h);c.font='12px "Yu Gothic UI",sans-serif';c.textBaseline='middle'}
+function hudBar(c,x,y,w,label,val,min,max,col,txt){c.fillStyle='rgba(255,255,255,.8)';c.textAlign='left';c.fillText(label,x,y);
+ const bx=x+96,bw=w-170,z=bx+bw*(Math.max(0,-min))/(max-min);c.fillStyle='rgba(255,255,255,.15)';c.fillRect(bx,y-6,bw,12);c.fillStyle=col;const vx=bx+bw*(Math.max(min,Math.min(max,val))-min)/(max-min);c.fillRect(Math.min(z,vx),y-6,Math.abs(vx-z),12);
+ c.fillStyle='#fff';c.textAlign='right';c.fillText(txt,x+w-6,y)}
+// 折れ線（hist の各点から値を取り出して描く）
+function hudLine(c,data,X,Y,f,col,dash){c.strokeStyle=col;c.lineWidth=1.8;c.setLineDash(dash?[4,3]:[]);c.beginPath();let on=false;
+ data.forEach(d=>{const v=f(d);if(v==null||isNaN(v)){on=false;return}const xx=X(d.t),yy=Y(v);if(xx==null){on=false;return}on?c.lineTo(xx,yy):c.moveTo(xx,yy);on=true});c.stroke();c.setLineDash([])}
+const btns=(key,list,curv)=>list.map(([v,n])=>`<button data-${key}="${v}" class="${String(v)===String(curv)?'on':''}">${n}</button>`).join('');
+
+
+// ---------- 共通 ----------
+function Rz(a){const c=cos(a),s=sin(a);return[[c,-s,0],[s,c,0],[0,0,1]]}
+const ticks=(lo,hi,n)=>{const st=Math.pow(10,Math.floor(Math.log10((hi-lo)/n)));const s=[1,2,2.5,5,10].map(m=>m*st).find(s=>(hi-lo)/s<=n)||st*10;const a=[];for(let x=Math.ceil(lo/s)*s;x<=hi+1e-9;x+=s)a.push(+x.toFixed(6));return a;};
+function hudGraph(c,x,y,w,h,title,data,t0,t1,lo,hi,series,refs){hudBox(c,x,y,w,h);c.fillStyle='rgba(255,255,255,.85)';c.textAlign='left';c.fillText(title,x+8,y+11);
+ const X=t=>x+34+(t-t0)/(t1-t0)*(w-44),Y=v=>y+h-14-(v-lo)/(hi-lo)*(h-32);c.strokeStyle='rgba(255,255,255,.2)';c.lineWidth=1;
+ ticks(lo,hi,3).forEach(v=>{c.beginPath();c.moveTo(x+34,Y(v));c.lineTo(x+w-10,Y(v));c.stroke();c.fillStyle='rgba(255,255,255,.6)';c.textAlign='right';c.fillText(v,x+31,Y(v))});
+ (refs||[]).forEach(([v,col])=>{c.strokeStyle=col;c.setLineDash([4,3]);c.beginPath();c.moveTo(x+34,Y(v));c.lineTo(x+w-10,Y(v));c.stroke();c.setLineDash([])});
+ series.forEach(([f,col,dash])=>hudLine(c,data,t=>t>=t0&&t<=t1?X(t):null,v=>Y(Math.max(lo,Math.min(hi,v))),f,col,dash))}
+const col=(F,c)=>F.map(q=>({...q,c})),TAU=2*PI,YEL=[255,200,60];
+const rgb=c=>`rgb(${c.map(v=>v|0).join(',')})`;
+const pm=(a,b)=>{const r=new Array(a.length+b.length-1).fill(0);a.forEach((x,i)=>b.forEach((y,j)=>r[i+j]+=x*y));return r};
+const cmul=(a,b)=>[a[0]*b[0]-a[1]*b[1],a[0]*b[1]+a[1]*b[0]],cdiv=(a,b)=>{const d=b[0]*b[0]+b[1]*b[1];return[(a[0]*b[0]+a[1]*b[1])/d,(a[1]*b[0]-a[0]*b[1])/d]};
+function roots(c){let a=c.slice();while(a.length&&Math.abs(a[0])<1e-14)a.shift();const n=a.length-1;if(n<1)return[];a=a.map(x=>x/a[0]);let z=[];for(let i=0;i<n;i++){const ang=TAU*i/n+0.4,r=1+Math.max(...a.map(Math.abs));z.push([r*0.5*Math.cos(ang),r*0.5*Math.sin(ang)])}
+ for(let it=0;it<800;it++){let mx=0;for(let i=0;i<n;i++){let p=[1,0];for(let k=1;k<=n;k++){p=cmul(p,z[i]);p[0]+=a[k]}let q=[1,0];for(let j=0;j<n;j++)if(j!==i)q=cmul(q,[z[i][0]-z[j][0],z[i][1]-z[j][1]]);const d=cdiv(p,q);z[i]=[z[i][0]-d[0],z[i][1]-d[1]];mx=Math.max(mx,Math.hypot(d[0],d[1]))}if(mx<1e-12)break}
+ return z.map(([x,y])=>[Math.abs(x)<1e-9?0:x,Math.abs(y)<1e-7?0:y])}
+// ---- 行列（現代制御） ----
+const Mz=(r,c)=>Array.from({length:r},()=>new Array(c).fill(0));
+const Mi=n=>{const I=Mz(n,n);for(let i=0;i<n;i++)I[i][i]=1;return I};
+const Mm=(A,B)=>A.map(r=>B[0].map((_,j)=>r.reduce((s,a,k)=>s+a*B[k][j],0)));
+const Mt=A=>A[0].map((_,j)=>A.map(r=>r[j]));
+const Ma=(A,B,k)=>A.map((r,i)=>r.map((a,j)=>a+(k===undefined?1:k)*B[i][j]));
+const Ms=(A,k)=>A.map(r=>r.map(a=>a*k));
+const Mv=(A,v)=>A.map(r=>r.reduce((s,a,k)=>s+a*v[k],0));
+function Minv(A){const n=A.length,I=Mi(n),M=A.map((r,i)=>[...r,...I[i]]);for(let c=0;c<n;c++){let p=c;for(let r=c+1;r<n;r++)if(Math.abs(M[r][c])>Math.abs(M[p][c]))p=r;if(Math.abs(M[p][c])<1e-12)return null;[M[c],M[p]]=[M[p],M[c]];const d=M[c][c];M[c]=M[c].map(x=>x/d);for(let r=0;r<n;r++)if(r!==c){const f=M[r][c];M[r]=M[r].map((x,j)=>x-f*M[c][j])}}return M.map(r=>r.slice(n))}
+function Mrank(A){const M=A.map(r=>r.slice()),R=M.length,C=M[0].length,sc=Math.max(1e-300,...M.flat().map(Math.abs));let rk=0;for(let c=0;c<C&&rk<R;c++){let p=rk;for(let r=rk+1;r<R;r++)if(Math.abs(M[r][c])>Math.abs(M[p][c]))p=r;if(Math.abs(M[p][c])<1e-9*sc)continue;[M[rk],M[p]]=[M[p],M[rk]];for(let r=rk+1;r<R;r++){const f=M[r][c]/M[rk][c];M[r]=M[r].map((x,j)=>x-f*M[rk][j])}rk++}return rk}
+function Mdet(A){const M=A.map(r=>r.slice()),n=M.length;let d=1;for(let c=0;c<n;c++){let p=c;for(let r=c+1;r<n;r++)if(Math.abs(M[r][c])>Math.abs(M[p][c]))p=r;if(Math.abs(M[p][c])<1e-14)return 0;if(p!==c){[M[c],M[p]]=[M[p],M[c]];d=-d}d*=M[c][c];for(let r=c+1;r<n;r++){const f=M[r][c]/M[c][c];M[r]=M[r].map((x,j)=>x-f*M[c][j])}}return d}
+// 特性多項式（ファデーエフ・ルベリエ法）：[1, c1, …, cn]
+function charPoly(A){const n=A.length;let M=Mz(n,n);const c=[1];for(let k=1;k<=n;k++){M=Ma(Mm(A,M),Ms(Mi(n),c[k-1]));const AM=Mm(A,M);let tr=0;for(let i=0;i<n;i++)tr+=AM[i][i];c.push(-tr/k)}return c}
+const eig=A=>roots(charPoly(A));
+function polyFromRoots(ps){let p=[[1,0]];ps.forEach(r=>{const q=new Array(p.length+1).fill(0).map(()=>[0,0]);p.forEach((c,i)=>{q[i][0]+=c[0];q[i][1]+=c[1];const m=cmul(c,r);q[i+1][0]-=m[0];q[i+1][1]-=m[1]});p=q});return p.map(c=>c[0])}
+function polyM(A,cf){const n=A.length;let R=Mz(n,n);cf.forEach(c=>{R=Ma(Mm(R,A),Ms(Mi(n),c))});return R}
+function ctrb(A,B){const n=A.length,cols=[];let v=B.map(r=>r[0]);for(let i=0;i<n;i++){cols.push(v);v=Mv(A,v)}return Mt(cols)}
+function obsv(A,C){return Mt(ctrb(Mt(A),Mt(C)))}
+// アッカーマンの式：K = [0 … 0 1] Wc⁻¹ φ(A)
+function acker(A,B,ps){const n=A.length,Wi=Minv(ctrb(A,B));if(!Wi)return null;return Mm([Wi[n-1]],polyM(A,polyFromRoots(ps)))[0]}
+// LQR：リッカチ微分方程式を収束するまで積分（R はスカラー）
+var lqr=function(A,B,Q,R){const n=A.length,At=Mt(A);const f=P=>{const PB=Mm(P,B);return Ma(Ma(Ma(Mm(At,P),Mm(P,A)),Q),Mm(PB,Mt(PB)),-1/R)};
+ const nm=Math.max(1,...A.flat().map(Math.abs))+Math.sqrt(Math.max(...Q.flat().map(Math.abs))/R)*Math.max(...B.flat().map(Math.abs));let h=0.05/nm,P=Mz(n,n),grow=true;
+ for(let it=0;it<400000;it++){const k1=f(P),k2=f(Ma(P,k1,h/2)),k3=f(Ma(P,k2,h/2)),k4=f(Ma(P,k3,h));const dP=Ma(Ma(k1,k2,2),Ma(k3,k4,0.5),2);const Pn=Ma(P,dP,h/6);
+  if(!Pn.flat().every(Number.isFinite)){h/=2;P=Mz(n,n);it=0;grow=false;continue}const ch=Math.max(...dP.flat().map(Math.abs))*h/6,sc=Math.max(1e-12,...Pn.flat().map(Math.abs));P=Pn;if(ch<1e-11*sc&&it>50)break;if(grow&&it%2000===1999)h*=1.5}
+ return{K:Ms(Mt(Mm(P,B)),1/R)[0],P}}
+// 状態空間のシミュレーション：x' = Ax + Bu、u = fu(t, x)
+function ssSim(A,B,x0,fu,T,N,sub){const n=A.length,dt=T/N,h=dt/(sub||4),f=(x,u)=>Mv(A,x).map((v,i)=>v+B[i][0]*u);let x=x0.slice();const out=[];
+ for(let k=0;k<=N;k++){const t=k*dt,u=fu(t,x);out.push({t,x:x.slice(),u});if(!x.every(v=>Number.isFinite(v)&&Math.abs(v)<1e6))break;
+  for(let s=0;s<(sub||4);s++){const uu=fu(t+s*h,x),k1=f(x,uu),k2=f(x.map((v,i)=>v+k1[i]*h/2),uu),k3=f(x.map((v,i)=>v+k2[i]*h/2),uu),k4=f(x.map((v,i)=>v+k3[i]*h),uu);x=x.map((v,i)=>v+h/6*(k1[i]+2*k2[i]+2*k3[i]+k4[i]))}}return out}
+// 決まった乱数（毎回同じ雑音）
+function rng(seed){let s=seed>>>0||1;return()=>{s^=s<<13;s>>>=0;s^=s>>17;s^=s<<5;s>>>=0;return s/4294967296}}
+function gauss(r){return()=>{let u=0,v=0;while(!u)u=r();v=r();return Math.sqrt(-2*Math.log(u))*Math.cos(2*Math.PI*v)}}
+const matHTML=(A,name)=>`<span style="display:inline-flex;align-items:center;gap:6px;margin-right:14px">${name?`<b>${name}</b> =`:''}<table style="width:auto;margin:0;border-left:2px solid var(--fg);border-right:2px solid var(--fg)">${A.map(r=>`<tr>${r.map(x=>`<td style="border:none;padding:1px 8px;text-align:right;font-variant-numeric:tabular-nums">${+(+x).toPrecision(4)}</td>`).join('')}</tr>`).join('')}</table></span>`;
+// 横軸・縦軸とも値の散布図（相平面など）
+function plotXY(id,series,xr,yr,xl,yl,opt){opt=opt||{};const cv=$(id),{c,w,h}=prep(cv),box={l:50,t:12,r:w-12,b:h-38};
+ if(!xr||!yr){let x0=Infinity,x1=-Infinity,y0=Infinity,y1=-Infinity;series.forEach(s=>s.d.forEach(([x,y])=>{if(ok(x)&&ok(y)){x0=Math.min(x0,x);x1=Math.max(x1,x);y0=Math.min(y0,y);y1=Math.max(y1,y)}}));const mx=(x1-x0)*0.08||0.5,my=(y1-y0)*0.08||0.5;xr=xr||[x0-mx,x1+mx];yr=yr||[y0-my,y1+my]}
+ const {X,Y}=frame(c,box,xr,yr,xl,yl);c.save();c.beginPath();c.rect(box.l,box.t,box.r-box.l,box.b-box.t);c.clip();
+ c.strokeStyle=css('--muted');c.lineWidth=1;c.beginPath();c.moveTo(box.l,Y(0));c.lineTo(box.r,Y(0));c.moveTo(X(0),box.t);c.lineTo(X(0),box.b);c.stroke();if(opt.extra)opt.extra(c,X,Y);
+ series.forEach(s=>{line(c,s.d,X,Y,s.col,s.w||2,s.dash);if(s.start&&s.d.length){c.fillStyle=s.col;c.beginPath();c.arc(X(s.d[0][0]),Y(s.d[0][1]),3.5,0,7);c.fill()}});c.restore();
+ hover(cv,box,(mx,my)=>[xr[0]+(mx-box.l)/(box.r-box.l)*(xr[1]-xr[0]),yr[0]+(box.b-my)/(box.b-box.t)*(yr[1]-yr[0])],(cc,p)=>`${xl.split('[')[0]} ${p[0].toFixed(3)}<br>${yl.split('[')[0]} ${p[1].toFixed(3)}`);return{X,Y}}
+// LQR（クラインマンのニュートン法）：安定化する K から始め、リアプノフ方程式を解いて K を更新
+function lyap(Ac,W){const n=Ac.length,N=n*n,M=Mz(N,N);for(let i=0;i<n;i++)for(let j=0;j<n;j++){const r=i*n+j;for(let k=0;k<n;k++){M[r][k*n+j]+=Ac[k][i];M[r][i*n+k]+=Ac[k][j]}}const Mi_=Minv(M);if(!Mi_)return null;const v=Mv(Mi_,W.flat().map(x=>-x));const P=Mz(n,n);for(let i=0;i<n;i++)for(let j=0;j<n;j++)P[i][j]=(v[i*n+j]+v[j*n+i])/2;return P}
+const lqrRK=lqr;
+lqr=function(A,B,Q,R){const n=A.length,ps=eig(A).map(p=>[-Math.max(Math.abs(p[0]),0.5),p[1]]);let K=acker(A,B,ps);if(!K)return lqrRK(A,B,Q,R);let P=null;
+ for(let it=0;it<60;it++){const Ac=Ma(A,Mm(B,[K]),-1),W=Ma(Q,Ms(Mm(Mt([K]),[K]),R)),Pn=lyap(Ac,W);if(!Pn)return lqrRK(A,B,Q,R);const Kn=Ms(Mt(Mm(Pn,B)),1/R)[0],d=Math.max(...Kn.map((k,i)=>Math.abs(k-K[i])))/Math.max(1e-12,...Kn.map(Math.abs));P=Pn;K=Kn;if(d<1e-12)break}
+ return eig(Ma(A,Mm(B,[K]),-1)).every(p=>p[0]<0)?{K,P}:lqrRK(A,B,Q,R)};
+
+const DEGR=180/PI,fK=K=>'['+K.map(k=>(+k.toPrecision(3)).toString()).join(', ')+']',fC=p=>Math.abs(p[1])<1e-6?p[0].toFixed(2):`${p[0].toFixed(2)}${p[1]>0?'+':'−'}j${Math.abs(p[1]).toFixed(2)}`;
+
+// ================= モデル1：倒立振子 =================
+const CP=(()=>{const M=1,m=0.2,l=0.5,g=9.81;return{M,m,l,g,A:[[0,1,0,0],[0,0,-m*g/M,0],[0,0,0,1],[0,0,(M+m)*g/(M*l),0]],B:[[0],[1/M],[0],[-1/(M*l)]]}})();
+const PSET=[['ゆっくり（極配置）','pp',[[-1.2,0.4],[-1.2,-0.4],[-2,0.8],[-2,-0.8]]],['標準（極配置）','pp',[[-2,1],[-2,-1],[-4,2],[-4,-2]]],['速い（極配置）','pp',[[-4,2],[-4,-2],[-7,3],[-7,-3]]],['LQR','lqr',[10,1,100,1]]];
+const ipM={name:'① 倒立振子を状態フィードバックで立てる',live:true,st:{k:1},cam:{yaw:0.25,pitch:0.2,dist:190},target:[0,22,0],S:40,UMAX:30,
+ gains(){const s=this.st;if(s.kk===s.k)return s.K;const p=PSET[s.k];s.K=p[1]==='pp'?acker(CP.A,CP.B,p[2]):lqr(CP.A,CP.B,p[2].map((x,i)=>p[2].map((_,j)=>i===j?x:0)),0.1).K;s.cl=eig(Ma(CP.A,Mm(CP.B,[s.K]),-1));s.kk=s.k;return s.K},
+ reset(){Object.assign(this.st,{t:0,x:[0,0,0.2,0],u:0,hist:[],hk:0,fall:-99,um:0})},
+ step(dt){const s=this.st,{M,m,l,g}=CP,K=this.gains();let u=-K.reduce((a,k,i)=>a+k*s.x[i],0);u=Math.max(-this.UMAX,Math.min(this.UMAX,u));s.u=u;s.um=Math.max(s.um,Math.abs(u));
+  const f=x=>{const sn=Math.sin(x[2]),cs=Math.cos(x[2]),xa=(u-m*g*sn*cs+m*l*x[3]*x[3]*sn)/(M+m-m*cs*cs),pa=(g*sn-xa*cs)/l;return[x[1],xa,x[3],pa]};
+  const k1=f(s.x),k2=f(s.x.map((v,i)=>v+k1[i]*dt/2)),k3=f(s.x.map((v,i)=>v+k2[i]*dt/2)),k4=f(s.x.map((v,i)=>v+k3[i]*dt));s.x=s.x.map((v,i)=>v+dt/6*(k1[i]+2*k2[i]+2*k3[i]+k4[i]));s.t+=dt;
+  if(Math.abs(s.x[2])>1.2||Math.abs(s.x[0])>2.2){s.fall=s.t;s.x=[0,0,0.2,0]}
+  if(!s.hk||s.t>=s.hk){s.hist.push({t:s.t,p:s.x[2]*DEGR,x:s.x[0]*10});s.hk=s.t+0.02;if(s.hist.length>500)s.hist.shift()}},
+ build(){const me=this,P=[],S=me.S;
+  P.push({mesh:box(-110,110,-6,-4,-30,30,[150,150,158]),col:WHITE,bg:1});
+  P.push({mesh:box(-100,100,-4,-1,-9,-7,STEEL).concat(box(-100,100,-4,-1,7,9,STEEL),box(-90,-88,-4,8,-12,12,REDC),box(88,90,-4,8,-12,12,REDC)),col:STEEL});
+  P.push({dyn:()=>{const s=me.st,x=s.x[0]*S,F=box(x-12,x+12,1,9,-10,10,BLUE);[-7,7].forEach(dx=>[-8,8].forEach(z=>F.push(...xf(cyl(2.6,-1.2,1.2,12,TIRE),Rz(-s.x[0]*S/2.6),[x+dx,0.4,z]))));return F},col:BLUE});
+  P.push({dyn:()=>{const s=me.st,x=s.x[0]*S,L=CP.l*S*2,tip=[x+L*Math.sin(s.x[2]),9+L*Math.cos(s.x[2]),0],warn=Math.abs(s.x[2])>0.5;return col(rod([x,9,0],tip,1,STEEL),STEEL).concat(box(tip[0]-3.5,tip[0]+3.5,tip[1]-3.5,tip[1]+3.5,-3.5,3.5,warn?REDC:GOLD))},col:GOLD});
+  P.push({dyn:()=>{const s=me.st,x=s.x[0]*S;return Math.abs(s.u)<0.3?[]:col(arrow([x+(s.u>0?13:-13),5,0],[s.u*1.2,0,0],2),ORANGE)},col:ORANGE});
+  this.parts=P;this.reset()},
+ update(dt,w){let r=dt*w;while(r>1e-6){const h=Math.min(0.001,r);this.step(h);r-=h}},
+ ctrl(){const s=this.st;return`<div class="row"><span>制御器：</span>${btns('ik',PSET.map((p,i)=>[i,p[0]]),s.k)}<button id="ip">振子を押す</button><button id="ir">最初から</button></div>`},
+ bind(){const s=this.st,re=()=>{$('ctl').innerHTML=this.ctrl();this.bind();updInfo()};document.querySelectorAll('[data-ik]').forEach(b=>b.onclick=()=>{s.k=+b.dataset.ik;this.reset();re()});$('ip').onclick=()=>{s.x[3]+=1.2};$('ir').onclick=()=>{this.reset();re()}},
+ desc:`<h3>見どころ</h3>台車の上に立てた振子（<b>倒立振子</b>）は、放っておくと倒れる<b>不安定な系</b>です（開ループの極 ±4.85 の片方が右半分）。台車の位置 x・速度 v・振子の角度 φ・角速度 φ' の<b>4 つの状態すべて</b>に重みを掛けて力を決める<b>状態フィードバック u = −Kx</b> で立たせます。
+ 最初は振子が 0.2 rad（約 11°）傾いています。台車は、倒れる向きへいったん素早く動いて振子を起こし、そのあとレールの中央に戻ります。<b>極を速くする</b>ほど早く立ち直りますが、必要な力が大きくなります。「振子を押す」で外乱を加えても立て直すことを確かめましょう（力は ±30 N で頭打ち）。
+ PID のように 1 つの量だけを見るのでは、振子と台車の両方を同時に制御するのは難しく、状態フィードバックが活躍する例です。`,
+ info(){const s=this.st,K=this.gains();return`<h3>${PSET[s.k][0]}</h3><table><tr><td>ゲイン K（x, v, φ, φ'）</td><td>${fK(K)}</td></tr><tr><td>閉ループの極</td><td>${s.cl.map(fC).join('、')}</td></tr><tr><td>今の力 u</td><td>${s.u.toFixed(1)} N（これまでの最大 ${s.um.toFixed(1)} N）</td></tr><tr><td>振子の角度</td><td class="${Math.abs(s.x[2])>0.5?'warn':''}">${(s.x[2]*DEGR).toFixed(1)}°</td></tr><tr><td>台車の位置</td><td>${s.x[0].toFixed(2)} m</td></tr></table><div class="eq" style="font-size:.9em;white-space:normal">台車 1 kg、振子の先の質量 0.2 kg、長さ 0.5 m。シミュレーションは非線形の運動方程式、制御器の設計は線形化したモデルで行う</div>`},
+ labels(){const s=this.st;return s.t-s.fall<1.5?[{p:[0,60,0],t:'倒れたので最初に戻した',warn:true}]:[{p:[s.x[0]*this.S,-2,14],t:'台車'}]},
+ hud(c,W,H){const s=this.st,w=Math.min(360,W-20),h=130,x=W-w-10,y=H-h-10,t1=Math.max(8,s.t);hudGraph(c,x,y,w,h,'振子の角度 [°]（黄）、台車の位置 [×10 cm]（青）',s.hist,t1-8,t1,-15,15,[[d=>d.p,'rgba(255,200,60,.95)'],[d=>d.x,'rgb(120,190,255)']],[[0,'rgba(255,255,255,.3)']])}};
+
+// ================= モデル2：アクティブサスペンション（LQR） =================
+const QS={ms:300,mu:40,ks:20000,cs:300,kt:180000,csP:1500},
+ AS=(()=>{const p=QS;return{A:[[0,1,0,-1],[-p.ks/p.ms,-p.cs/p.ms,0,p.cs/p.ms],[0,0,0,1],[p.ks/p.mu,p.cs/p.mu,-p.kt/p.mu,-p.cs/p.mu]],B:[[0],[1/p.ms],[0],[-1/p.mu]]}})();
+const WSET=[['乗り心地重視',[2e3,2e4,1e3,0]],['バランス',[2e4,5e3,3e5,0]],['接地重視',[5e4,1e3,3e6,0]]];
+const asM={name:'② LQR のアクティブサスペンション',live:true,st:{k:1,v:40},cam:{yaw:0.45,pitch:0.32,dist:240},target:[0,18,0],HS:20,VE:150,RW:7,
+ gains(){const s=this.st;if(s.kk===s.k)return s.K;s.K=lqr(AS.A,AS.B,WSET[s.k][1].map((x,i,a)=>a.map((_,j)=>i===j?x:0)),1e-6).K;s.kk=s.k;return s.K},
+ zr(x){const d=((x%15)+15)%15;return(d<1.5?0.04*(1-Math.cos(TAU*d/1.5))/2:0)+0.008*Math.sin(TAU*x/3.3)},
+ reset(){Object.assign(this.st,{t:0,xd:0,a:[0,0,0,0],p:[0,0,0,0],za:[0,0],zp:[0,0],hist:[],hk:0,ua:0,acc:{a:[0,0,0,0],p:[0,0,0,0],n:0}})},
+ step(dt){const s=this.st,p=QS,V=s.v/3.6,K=this.gains(),x0=s.xd;s.xd+=V*dt;const r0=this.zr(x0),r1=this.zr(s.xd),w=(r1-r0)/dt;
+  const fa=(x,u,cs)=>{const fs=p.ks*x[0]+cs*(x[1]-x[3]);return[x[1]-x[3],(-fs+u)/p.ms,x[3]-w,(fs-p.kt*x[2]-u)/p.mu]};
+  let u=-K.reduce((a,k,i)=>a+k*s.a[i],0);u=Math.max(-3000,Math.min(3000,u));s.ua=u;
+  const da=fa(s.a,u,p.cs),dp=fa(s.p,0,p.csP);s.a=s.a.map((v,i)=>v+da[i]*dt);s.p=s.p.map((v,i)=>v+dp[i]*dt);s.t+=dt;
+  // 車体とタイヤの絶対位置（積分）
+  s.za=[s.za[0]+s.a[1]*dt,0];s.zp=[s.zp[0]+s.p[1]*dt,0];
+  if(s.t>1){const A=s.acc;A.a[0]+=da[1]**2;A.a[1]+=s.a[2]**2;A.a[2]+=s.a[0]**2;A.a[3]=Math.max(A.a[3],Math.abs(u));A.p[0]+=dp[1]**2;A.p[1]+=s.p[2]**2;A.p[2]+=s.p[0]**2;A.n++}
+  if(!s.hk||s.t>=s.hk){s.hist.push({t:s.t,a:da[1],p:dp[1]});s.hk=s.t+0.01;if(s.hist.length>500)s.hist.shift()}},
+ build(){const me=this,P=[],HS=me.HS,VE=me.VE;
+  P.push({mesh:box(-130,130,-10,-8,-70,70,[112,140,98]),col:GRASS,bg:3});
+  [-28,28].forEach(zc=>P.push({dyn:()=>{const s=me.st,F=[],n=80;for(let i=0;i<n;i++){const x0=-120+240*i/n,x1=-120+240*(i+1)/n,w0=s.xd+x0/HS,w1=s.xd+x1/HS,y0=me.zr(w0)*VE,y1=me.zr(w1)*VE,c=Math.floor(w0*2)%2?[96,100,108]:[84,88,96];
+   F.push({v:[[x0,y0,zc-12],[x1,y1,zc-12],[x1,y1,zc+12],[x0,y0,zc+12]],c});F.push({v:[[x0,y0,zc+12],[x1,y1,zc+12],[x1,-8,zc+12],[x0,-8,zc+12]],c:[70,72,78]})}return F},col:ASPH,bg:2}));
+  const car=(key,zc,colr,act)=>({dyn:()=>{const s=me.st,x=s[key],r=me.zr(s.xd),zu=x[2]+r,zs=x[0]+zu,wy=me.RW+zu*VE,by=me.RW+22+zs*VE;
+   let F=xf(cyl(me.RW,-4,4,16,TIRE,6),Rz(-s.xd*HS/me.RW),[0,wy,zc]);F=F.concat(helix(wy+2,by,-6,zc,3,6,GREEN),col(rod([6,wy+2,zc],[6,by-6,zc],1.6,DARK),DARK),col(rod([6,by,zc],[6,by-8,zc],0.8,STEEL),STEEL),box(-24,24,by,by+12,zc-11,zc+11,colr));
+   if(act&&Math.abs(s.ua)>30)F=F.concat(col(arrow([12,(wy+by)/2,zc],[0,s.ua/100,0],2.2),ORANGE),col(arrow([12,(wy+by)/2,zc],[0,-s.ua/100,0],2.2),ORANGE));return F},col:BLUE});
+  P.push(car('p',-28,[150,156,166],false));P.push(car('a',28,[66,128,214],true));
+  this.parts=P;this.reset()},
+ update(dt,w){let r=dt*w;while(r>1e-6){const h=Math.min(0.0004,r);this.step(h);r-=h}},
+ ctrl(){const s=this.st;return`<div class="row"><span>LQR の重み：</span>${btns('ak',WSET.map((q,i)=>[i,q[0]]),s.k)}<span>速度：</span>${btns('av',[[20,'20 km/h'],[40,'40 km/h'],[80,'80 km/h']],s.v)}<button id="ar">最初から</button></div>`},
+ bind(){const s=this.st,re=()=>{$('ctl').innerHTML=this.ctrl();this.bind();updInfo()};document.querySelectorAll('[data-ak]').forEach(b=>b.onclick=()=>{s.k=+b.dataset.ak;this.reset();re()});document.querySelectorAll('[data-av]').forEach(b=>b.onclick=()=>{s.v=+b.dataset.av;this.reset();re()});$('ar').onclick=()=>{this.reset();re()}},
+ desc:`<h3>見どころ</h3>同じ道（15 m ごとに高さ 4 cm のこぶ）を、<b>奥の灰色の車はふつうのサスペンション</b>（パッシブ）、<b>手前の青い車はアクティブサスペンション</b>で走ります。アクティブの車は、ばねとダンパーの間の<b>アクチュエーター</b>（オレンジの矢印）が、4 つの状態（サスペンションの縮み・車体の上下速度・タイヤのたわみ・タイヤの上下速度）から LQR で決めた力を出します。
+ <b>乗り心地重視</b>（車体の速度の重みが大きい）では、車体はほとんど揺れずに進みますが、タイヤのたわみ（接地力の変動）は大きめです。<b>接地重視</b>（タイヤのたわみの重みが大きい）では、タイヤが路面を押さえ続け、車体の揺れは少し残ります。<b>重みの付け方だけで性格の違う制御器</b>ができるのが LQR の特長です。右の表で、パッシブとの差を数字で比べましょう。`,
+ info(){const s=this.st,A=s.acc,n=Math.max(1,A.n),r=(a,i)=>Math.sqrt(a[i]/n),pc=(i)=>A.n?((r(A.a,i)/r(A.p,i)-1)*100):0,K=this.gains();
+  return`<h3>${WSET[s.k][0]}・${s.v} km/h</h3><table><tr><th></th><th>パッシブ</th><th>アクティブ</th><th>差</th></tr><tr><td>車体の上下加速度（RMS）</td><td>${r(A.p,0).toFixed(2)} m/s²</td><td>${r(A.a,0).toFixed(2)} m/s²</td><td class="${pc(0)>0?'warn':''}">${pc(0).toFixed(0)}%</td></tr><tr><td>タイヤのたわみ（RMS）</td><td>${(r(A.p,1)*1000).toFixed(2)} mm</td><td>${(r(A.a,1)*1000).toFixed(2)} mm</td><td class="${pc(1)>0?'warn':''}">${pc(1).toFixed(0)}%</td></tr><tr><td>サスペンションの縮み（RMS）</td><td>${(r(A.p,2)*1000).toFixed(1)} mm</td><td>${(r(A.a,2)*1000).toFixed(1)} mm</td><td>${pc(2).toFixed(0)}%</td></tr><tr><td>アクチュエーターの力（最大）</td><td>—</td><td>${A.a[3].toFixed(0)} N</td><td></td></tr></table>
+  <div class="eq" style="font-size:.9em;white-space:normal">Q = diag(${WSET[s.k][1].join(', ')})、R = 10<sup>−6</sup> → K = ${fK(K)}</div>`},
+ labels(){return[{p:[30,48,-28],t:'パッシブ'},{p:[30,48,28],t:'アクティブ（LQR）'}]},
+ hud(c,W,H){const s=this.st,w=Math.min(360,W-20),h=130,x=W-w-10,y=H-h-10,t1=Math.max(4,s.t);hudGraph(c,x,y,w,h,'車体の上下加速度 [m/s²]（灰：パッシブ、青：アクティブ）',s.hist,t1-4,t1,-6,6,[[d=>d.p,'rgb(190,190,200)'],[d=>d.a,'rgb(120,190,255)']],[[0,'rgba(255,255,255,.3)']])}};
+function helix(y0,y1,x,z,r,turns,c){const pts=[],n=turns*12;for(let i=0;i<=n;i++){const a=TAU*i/12;pts.push([x+r*cos(a),y0+(y1-y0)*i/n,z+r*sin(a)])}return col(polyRods(pts,0.45,c,5),c)}
+
+// ================= モデル3：オブザーバで横滑り角を推定 =================
+const VP={m:1500,Iz:2500,a:1.2,b:1.5,Cf:80000,Cr:100000,V:80/3.6};
+function bike(mu){const p=VP,Cf=p.Cf*mu,Cr=p.Cr*mu,V=p.V;return{A:[[-(Cf+Cr)/(p.m*V),(-p.a*Cf+p.b*Cr)/(p.m*V*V)-1],[(-p.a*Cf+p.b*Cr)/p.Iz,-(p.a*p.a*Cf+p.b*p.b*Cr)/(p.Iz*V)]],B:[[Cf/(p.m*V)],[p.a*Cf/p.Iz]]}}
+const OSET=[['なし（モデルだけ）',0],['オブザーバ',1],['外乱オブザーバ（横風も推定）',2]];
+const AUG=()=>{const n=bike(1),p=VP;return{A:[[n.A[0][0],n.A[0][1],1/(p.m*p.V)],[n.A[1][0],n.A[1][1],0.4/p.Iz],[0,0,0]],B:[[n.B[0][0]],[n.B[1][0]],[0]]}};
+const obM={name:'③ オブザーバで横滑り角を推定',live:true,st:{k:1,wind:false},cam:{yaw:-0.9,pitch:0.65,dist:140},target:[0,0,0],SC:4,
+ L(){const s=this.st;if(s.lk===s.k)return s.Lg;const n=bike(1),P0=eig(n.A).map(p=>[p[0]*2.5,p[1]*2.5]);
+  if(s.k===0){s.Lg=[0,0,0];s.po=eig(n.A)}else if(s.k===1){const l=acker(Mt(n.A),[[0],[1]],P0);s.Lg=[l[0],l[1],0];s.po=P0}else{const G=AUG();s.po=P0.concat([[-12,0]]);s.Lg=acker(Mt(G.A),[[0],[1],[0]],s.po)}s.lk=s.k;return s.Lg},
+ reset(){Object.assign(this.st,{t:0,x:[0,0],xh:[2/DEGR,0,0],psi:0,X:0,Y:0,tr:[],hist:[],hk:0,dl:0,e2:0,n:0,Fw:0,g:gauss(rng(5))})},
+ step(dt){const s=this.st,tp=bike(1),G=AUG(),L=this.L(),dl=1.5/DEGR*Math.sin(TAU*s.t/2.5),ph=s.t%6,Fw=s.wind&&ph>2&&ph<4.5?3000:0;s.dl=dl;s.Fw=Fw;
+  const dx=Mv(tp.A,s.x).map((v,i)=>v+tp.B[i][0]*dl);dx[0]+=Fw/(VP.m*VP.V);dx[1]+=Fw*0.4/VP.Iz;const y=s.x[1]+0.3/DEGR*s.g(),dh=Mv(G.A,s.xh).map((v,i)=>v+G.B[i][0]*dl),e=y-s.xh[1];
+  s.x=s.x.map((v,i)=>v+dx[i]*dt);s.xh=s.xh.map((v,i)=>v+(dh[i]+L[i]*e)*dt);s.psi+=s.x[1]*dt;const V=VP.V;s.X+=V*cos(s.psi+s.x[0])*dt;s.Y+=V*sin(s.psi+s.x[0])*dt;s.t+=dt;
+  if(s.t>3){s.e2+=(s.x[0]-s.xh[0])**2;s.n++}
+  if(!s.hk||s.t>=s.hk){s.hist.push({t:s.t,b:s.x[0]*DEGR,bh:s.xh[0]*DEGR,w:Fw/1000});s.tr.push([s.X,s.Y]);s.hk=s.t+0.03;if(s.hist.length>500)s.hist.shift();if(s.tr.length>150)s.tr.shift()}
+  this.target=[s.X*this.SC,0,s.Y*this.SC]},
+ build(){const me=this,P=[],K=me.SC;
+  P.push({dyn:()=>{const s=me.st,F=[],cx=Math.floor(s.X*K/80),cz=Math.floor(s.Y*K/80);for(let i=-3;i<=3;i++)for(let j=-3;j<=3;j++){const x=(cx+i)*80,z=(cz+j)*80;F.push({v:[[x,0,z],[x+80,0,z],[x+80,0,z+80],[x,0,z+80]],c:(cx+i+cz+j)%2?[96,100,108]:[86,90,98]})}return F},col:ASPH,bg:2});
+  P.push({dyn:()=>{const s=me.st,F=[];s.tr.forEach((q,i)=>{if(i%2)return;F.push(...box(q[0]*K-0.8,q[0]*K+0.8,0.1,0.5,q[1]*K-0.8,q[1]*K+0.8,[230,230,236]))});return F},col:WHITE,bg:1});
+  P.push({dyn:()=>{const s=me.st,p=VP,F=box(-p.b*K-4,p.a*K+4,2,8,-3.6,3.6,BLUE).concat(box(-3,5,8,11,-3.2,3.2,[150,190,235]));[[p.a*K,s.dl*6],[-p.b*K,0]].forEach(([x,st])=>[-3.8,3.8].forEach(z=>F.push(...xf(cyl(1.6,-0.6,0.6,10,TIRE),Ry(-st),[x,1.6,z]))));return xf(F,Ry(-s.psi),[s.X*K,0,s.Y*K])},col:BLUE});
+  P.push({dyn:()=>{const s=me.st,o=[s.X*K,13,s.Y*K],d=a=>[Math.cos(a)*34,0,Math.sin(a)*34];let F=col(arrow(o,d(s.psi),1.2),[235,235,240]).concat(col(arrow(o,d(s.psi+s.x[0]*5),1.8),[90,170,255]),col(arrow(o,d(s.psi+s.xh[0]*5),1.8),ORANGE));
+   if(s.Fw){const n=[-Math.sin(s.psi)*30,0,Math.cos(s.psi)*30];F=F.concat(col(arrow([o[0]-n[0],8,o[2]-n[2]],[n[0]*0.6,0,n[2]*0.6],2.5),CYAN))}return F},col:WHITE});
+  this.parts=P;this.reset()},
+ update(dt,w){let r=dt*w;while(r>1e-6){const h=Math.min(0.002,r);this.step(h);r-=h}},
+ ctrl(){const s=this.st;return`<div class="row"><span>推定の方法：</span>${btns('ok',OSET.map((q,i)=>[i,q[0]]),s.k)}<button id="ow" class="${s.wind?'on':''}">横風（6 秒ごとに 2.5 秒間）</button><button id="or">最初から</button></div>`},
+ bind(){const s=this.st,re=()=>{$('ctl').innerHTML=this.ctrl();this.bind();updInfo()};document.querySelectorAll('[data-ok]').forEach(b=>b.onclick=()=>{s.k=+b.dataset.ok;this.reset();re()});$('ow').onclick=()=>{s.wind=!s.wind;this.reset();re()};$('or').onclick=()=>{this.reset();re()}},
+ desc:`<h3>見どころ</h3>80 km/h でスラローム（ハンドルを左右に切り続ける）する車の<b>横滑り角 β</b>（車の向きと、実際に進む向きの差）を推定します。β は ESC（横滑り防止装置）に欠かせない量ですが、直接は測れません。そこで、測れる<b>ヨーレート</b>（ジャイロ、雑音あり）とハンドル角から、2 輪モデルを使って推定します。
+ 矢印は、<b>白：車の向き</b>、<b>青：本当に進む向き</b>、<b>オレンジ：推定した進む向き</b>です（β は 5 倍に強調）。推定は 2° ずれた値から始めます。<b>横風なし</b>では、どの方法でもすぐに本当の値に近づきます。
+ <b>「横風」</b>（水色の矢印、3000 N）を入れると、モデルにない力が働きます。<b>モデルだけ</b>では横風の分だけずれ、<b>ふつうのオブザーバ</b>はヨーレートのずれを β のせいだと考えて補正するため、<b>かえって大きくずれます</b>。<b>外乱オブザーバ</b>は横風の力も状態に加えて推定するので、正しい β に戻ります。オブザーバは<b>モデルに含めたものしか正しく推定できない</b>ことが分かります。`,
+ info(){const s=this.st,L=this.L();return`<h3>${OSET[s.k][0]}${s.wind?'・横風あり':''}</h3><table><tr><td>オブザーバのゲイン L（β, r, 横風）</td><td>${fK(L)}</td></tr><tr><td>推定誤差が減る速さ（極）</td><td>${s.po.map(fC).join('、')}</td></tr><tr><td>今の β：本当／推定</td><td>${(s.x[0]*DEGR).toFixed(2)}° ／ ${(s.xh[0]*DEGR).toFixed(2)}°</td></tr><tr><td>横風：本当／推定</td><td>${s.Fw.toFixed(0)} N ／ ${s.k===2?s.xh[2].toFixed(0)+' N':'推定しない'}</td></tr><tr><td>推定誤差（3 s 以降の RMS）</td><td class="${s.n&&Math.sqrt(s.e2/s.n)*DEGR>0.1?'warn':''}">${s.n?(Math.sqrt(s.e2/s.n)*DEGR).toFixed(3)+'°':'—'}</td></tr></table><div class="eq" style="font-size:.9em;white-space:normal">状態 x = [β, r]（外乱オブザーバは [β, r, 横風]）、測定 y = r（雑音 0.3°/s）、入力 δ（前輪の切れ角 ±1.5°、周期 2.5 s）。x̂' = Ax̂ ＋ Bδ ＋ L(y − r̂)</div>`},
+ labels(){const s=this.st;return s.Fw?[{p:[s.X*this.SC,22,s.Y*this.SC],t:'横風'}]:[]},
+ hud(c,W,H){const s=this.st,w=Math.min(360,W-20),h=130,x=W-w-10,y=H-h-10,t1=Math.max(8,s.t);hudGraph(c,x,y,w,h,'横滑り角 β [°]（青：本当、オレンジ：推定）',s.hist,t1-8,t1,-2.5,2.5,[[d=>d.b,'rgb(120,190,255)'],[d=>d.bh,'rgb(240,150,70)']],[[0,'rgba(255,255,255,.3)']])}};
+
+// ---------- 部品の説明 ----------
+const PARTS=[
+ [['台車','青','力 u で左右に動く（1 kg）。','力は ±30 N で頭打ち。'],
+  ['振子','灰色の棒と黄色のおもり','長さ 0.5 m、先に 0.2 kg。','大きく傾くと赤くなる。'],
+  ['オレンジの矢印','台車の横','制御の力 u = −Kx の向きと大きさ。',''],
+  ['赤い板','レールの両端','台車が動ける範囲の目印。','']],
+ [['灰色の車（奥）','パッシブ','ふつうのばね・ダンパー（1.5 kN·s/m）。','比べるための基準。'],
+  ['青い車（手前）','アクティブ','ばね・弱いダンパー・アクチュエーター。','力は ±3000 N まで。'],
+  ['オレンジの矢印','手前の車','アクチュエーターが車体とタイヤを押し広げる（縮める）力。',''],
+  ['こぶ','道','15 m ごとに高さ 4 cm、長さ 1.5 m。','上下の動きは 7.5 倍に強調。']],
+ [['車','青','2 輪モデルで動く。80 km/h。','前輪の切れ角は 6 倍に強調。'],['水色の矢印','車の横','横風（3000 N）。モデルには含まれていない外乱。',''],
+  ['白い矢印','車の上','車の向き（ヨー角）。',''],
+  ['青い矢印','車の上','本当に進む向き。白との角度が β（5 倍に強調）。',''],
+  ['オレンジの矢印','車の上','推定した進む向き。','青に重なれば推定が正しい。']]];
+const MODELS=[ipM,asM,obM];
+function partsHTML(k){return'<h3>部品・記号の説明</h3><div style="overflow-x:auto"><table><tr><th>名称</th><th>図での色・位置</th><th>役割</th><th>ポイント</th></tr>'+PARTS[k].map(r=>`<tr><td><b>${r[0]}</b></td><td>${r[1]}</td><td>${r[2]}</td><td>${r[3]}</td></tr>`).join('')+'</table></div>'}
+// ---------- アプリ ----------
+const models=MODELS;let playing=true;
+function updInfo(){$('info').innerHTML=cur.info()}
+function setModel(k){cur=models[k];Object.assign(cam,cur.cam);cur.build();cur.update(0,0);
+ $('ctl').innerHTML=cur.ctrl();cur.bind();$('desc').innerHTML=cur.desc;$('parts').innerHTML=partsHTML(k);updInfo();
+ document.querySelectorAll('#tabs button').forEach((b,i)=>b.classList.toggle('on',i===k))}
+$('tabs').innerHTML=models.map((m,k)=>`<button>${m.name}</button>`).join('');
+document.querySelectorAll('#tabs button').forEach((b,k)=>b.onclick=()=>setModel(k));
+$('play').onclick=e=>{playing=!playing;e.target.textContent=playing?'一時停止':'再生'};
+let last=performance.now(),acc=0;
+function loop(now){const dt=Math.min(0.05,(now-last)/1000);last=now;
+ if(playing)cur.update(dt,+$('spd').value);render();
+ if(cur.live&&(acc+=dt)>0.25){acc=0;updInfo()}requestAnimationFrame(loop)}
+setModel(Math.min(models.length-1,+location.hash.slice(1)||0));requestAnimationFrame(loop);
+</script>
+</body>
+</html>

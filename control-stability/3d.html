@@ -1,0 +1,260 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>安定性3Dビューア</title>
+<style>
+:root{--bg:#fbfaf7;--fg:#1f2328;--muted:#5b6470;--line:#d9d5cc;--acc:#1f5fa8;--acc2:#b8561d;--box:#f1eee7;--eq:#eef3fa;--cv:#e9edf2}
+@media (prefers-color-scheme:dark){:root{--bg:#17191c;--fg:#e6e6e3;--muted:#a3a9b1;--line:#3a3d42;--acc:#79aef0;--acc2:#f0a06b;--box:#212328;--eq:#1d2633;--cv:#101418}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:15px/1.7 "Yu Gothic UI","Meiryo",sans-serif}
+.wrap{max-width:1100px;margin:0 auto;padding:16px 16px 60px}
+h1{font-size:1.6em;margin:.2em 0}
+a{color:var(--acc)}
+.tabs{display:flex;flex-wrap:wrap;gap:6px;margin:12px 0}
+.tabs button,.ctl button{font:inherit;padding:6px 14px;border:1px solid var(--line);border-radius:6px;background:var(--box);color:var(--fg);cursor:pointer}
+.tabs button.on,.ctl button.on{background:var(--acc);color:#fff;border-color:var(--acc)}
+#cv{width:100%;height:62vh;min-height:360px;display:block;border-radius:10px;background:var(--cv);touch-action:none;cursor:grab}
+.bar{display:flex;flex-wrap:wrap;gap:14px;align-items:center;margin:10px 0;font-size:.92em;color:var(--muted)}
+.ctl{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;margin:8px 0}
+.ctl input[type=range]{width:200px}
+.row{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;width:100%}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+@media (max-width:800px){.grid{grid-template-columns:1fr}}
+.panel{background:var(--box);border:1px solid var(--line);border-radius:8px;padding:10px 16px}
+.panel h3{margin:.3em 0;color:var(--acc);font-size:1.05em}
+.eq{background:var(--eq);border-left:4px solid var(--acc);padding:6px 12px;margin:8px 0;font-family:"Cambria Math","Cambria","Times New Roman",serif;font-size:1.06em;overflow-x:auto;white-space:nowrap}
+table{border-collapse:collapse;width:100%;font-size:.92em}
+th,td{border:1px solid var(--line);padding:4px 8px;text-align:left}
+.warn{color:#d0402c;font-weight:bold}
+.lg span{display:inline-block;width:12px;height:12px;border-radius:2px;margin:0 4px 0 10px;vertical-align:-1px}
+</style>
+</head>
+<body>
+<div class="wrap">
+<div style="font-size:.9em;margin:0 0 4px"><a href="../index.html" style="color:var(--acc);text-decoration:none">← トップ（目次）へ戻る</a></div>
+<h1>制御工学 B5：安定性 3Dビューア</h1>
+<div class="bar">ドラッグで回転／ホイールで拡大縮小（外部ライブラリなし・オフラインで動作）　<a href="note.html">← 学習ノートへ</a>　<a href="../control-frequency-response/3d.html">← B4 周波数応答 3Dビューアへ</a>　<a href="../control-pid/3d.html">→ B6 PID 制御 3Dビューアへ</a></div>
+<div class="tabs" id="tabs"></div>
+<canvas id="cv"></canvas>
+<div class="bar">
+<button id="play" style="font:inherit;padding:4px 12px">一時停止</button>
+<label>動きの速さ <input id="spd" type="range" min="0.1" max="2" step="0.1" value="1"></label>
+<span class="lg">色：<span style="background:rgb(255,200,60)"></span>目標<span style="background:rgb(66,128,214)"></span>制御される物・安定な極<span style="background:rgb(220,60,50)"></span>不安定・はみ出し<span style="background:rgb(150,110,200)"></span>根軌跡</span>
+</div>
+<div class="ctl" id="ctl"></div>
+<div class="grid">
+<div class="panel" id="desc"></div>
+<div class="panel" id="info"></div>
+</div>
+<div class="panel" id="parts" style="margin-top:16px"></div>
+</div>
+<script>
+// ---------- 数学 ----------
+const PI=Math.PI,cos=Math.cos,sin=Math.sin;
+const I3=[[1,0,0],[0,1,0],[0,0,1]];
+function mm(A,B){const C=[[0,0,0],[0,0,0],[0,0,0]];for(let i=0;i<3;i++)for(let j=0;j<3;j++)for(let k=0;k<3;k++)C[i][j]+=A[i][k]*B[k][j];return C}
+function mv(A,v){return[A[0][0]*v[0]+A[0][1]*v[1]+A[0][2]*v[2],A[1][0]*v[0]+A[1][1]*v[1]+A[1][2]*v[2],A[2][0]*v[0]+A[2][1]*v[1]+A[2][2]*v[2]]}
+function Rx(a){const c=cos(a),s=sin(a);return[[1,0,0],[0,c,-s],[0,s,c]]}
+function Ry(a){const c=cos(a),s=sin(a);return[[c,0,s],[0,1,0],[-s,0,c]]}
+const Q1=[[0,1,0],[0,0,1],[1,0,0]];
+const O=[0,0,0],G=9.81,DEG=PI/180,KM=3.6,S=10;   // 1 m = 10 単位
+const add=(a,b)=>[a[0]+b[0],a[1]+b[1],a[2]+b[2]],sub=(a,b)=>[a[0]-b[0],a[1]-b[1],a[2]-b[2]],scl=(a,k)=>[a[0]*k,a[1]*k,a[2]*k],nrm=a=>Math.hypot(a[0],a[1],a[2]);
+// ---------- 色 ----------
+const ORANGE=[232,128,48],BLUE=[66,128,214],STEEL=[160,168,182],DARK=[85,88,96],GOLD=[250,212,70],GREEN=[70,190,110],TIRE=[50,50,56],PURPLE=[150,110,200],REDC=[220,60,50],CYAN=[60,190,200];
+const ASPH=[92,96,104],GRASS=[112,140,98],LINEW=[236,236,236],WHITE=[236,237,241],GRAYC=[150,156,166];
+const lerpC=(a,b,t)=>{t=Math.max(0,Math.min(1,t));return a.map((x,i)=>x+(b[i]-x)*t)};
+// ---------- 形状生成 ----------
+function lathe(prof,n,c,stripes){const F=[];for(let i=0;i<n;i++){const a0=2*PI*i/n,a1=2*PI*(i+1)/n,d=(stripes&&Math.floor(i*stripes/n)%2)?0.72:1;
+ for(let j=0;j<prof.length-1;j++){const[r0,z0]=prof[j],[r1,z1]=prof[j+1];
+  F.push({v:[[r0*cos(a0),r0*sin(a0),z0],[r0*cos(a1),r0*sin(a1),z0],[r1*cos(a1),r1*sin(a1),z1],[r1*cos(a0),r1*sin(a0),z1]],c,d})}}return F}
+const cyl=(r,z0,z1,n,c,st)=>lathe([[0,z0],[r,z0],[r,z1],[0,z1]],n,c,st);
+function tr(F,t){return F.map(f=>({...f,v:f.v.map(p=>[p[0]+t[0],p[1]+t[1],p[2]+t[2]])}))}
+function xf(F,R,T){return F.map(f=>({...f,v:f.v.map(p=>{const q=mv(R,p);return[q[0]+T[0],q[1]+T[1],q[2]+T[2]]})}))}
+const sc=(F,k)=>F.map(f=>({...f,v:f.v.map(p=>[p[0]*k,p[1]*k,p[2]*k])}));
+function box(x0,x1,y0,y1,z0,z1,c){const p=(i,j,k)=>[[x0,x1][i],[y0,y1][j],[z0,z1][k]];
+ return[[p(0,0,0),p(1,0,0),p(1,1,0),p(0,1,0)],[p(0,0,1),p(1,0,1),p(1,1,1),p(0,1,1)],[p(0,0,0),p(1,0,0),p(1,0,1),p(0,0,1)],[p(0,1,0),p(1,1,0),p(1,1,1),p(0,1,1)],[p(0,0,0),p(0,1,0),p(0,1,1),p(0,0,1)],[p(1,0,0),p(1,1,0),p(1,1,1),p(1,0,1)]].map(v=>({v,c}))}
+function orientY(u){const ax=[u[2],0,-u[0]],s=Math.hypot(...ax),c=u[1];if(s<1e-6)return c<0?Rx(PI):I3;
+ const k=ax.map(x=>x/s),a=Math.atan2(s,c),C=cos(a),S_=sin(a),V=1-C;
+ return[[C+k[0]*k[0]*V,k[0]*k[1]*V-k[2]*S_,k[0]*k[2]*V+k[1]*S_],[k[1]*k[0]*V+k[2]*S_,C+k[1]*k[1]*V,k[1]*k[2]*V-k[0]*S_],[k[2]*k[0]*V-k[1]*S_,k[2]*k[1]*V+k[0]*S_,C+k[2]*k[2]*V]]}
+function rod(P,Q,r,c,n){const d=sub(Q,P),len=nrm(d);if(len<0.05)return[];return xf(xf(cyl(r,0,len,n||8,c),Q1,O),orientY(scl(d,1/len)),P)}
+function arrow(P,d,w){const len=nrm(d);if(len<0.5)return[];const hd=Math.min(len*0.45,w*3.2),M=orientY(scl(d,1/len));
+ return xf(xf(cyl(w/2,0,len-hd,8),Q1,O).concat(xf(lathe([[0,len-hd],[w*1.6,len-hd],[0,len]],10),Q1,O)),M,P)}
+function polyRods(pts,r,c,n){let F=[];for(let i=0;i<pts.length-1;i++)F=F.concat(rod(pts[i],pts[i+1],r,c,n||6));return F}
+// 路面の四角形（メートルで指定）・扇形・扇形の帯
+const quad=(x0,x1,z0,z1,c,y)=>{y=y||0;return{v:[[x0*S,y,z0*S],[x1*S,y,z0*S],[x1*S,y,z1*S],[x0*S,y,z1*S]],c}};
+function fanM(x,z,a,h,r,y){const n=Math.max(3,Math.ceil(h/4)),F=[];for(let i=0;i<n;i++){const a0=(a-h+2*h*i/n)*DEG,a1=(a-h+2*h*(i+1)/n)*DEG;
+ F.push({v:[[x*S,y,z*S],[(x+r*cos(a0))*S,y,(z+r*sin(a0))*S],[(x+r*cos(a1))*S,y,(z+r*sin(a1))*S]]})}return F}
+function ringM(x,z,a,h,r0,r1,y){const n=Math.max(3,Math.ceil(h/4)),F=[],P=(r,b)=>[(x+r*cos(b))*S,y,(z+r*sin(b))*S];
+ for(let i=0;i<n;i++){const a0=(a-h+2*h*i/n)*DEG,a1=(a-h+2*h*(i+1)/n)*DEG;F.push({v:[P(r0,a0),P(r0,a1),P(r1,a1),P(r1,a0)]})}return F}
+const smooth=(t,a,b)=>{const u=Math.max(0,Math.min(1,(t-a)/(b-a)));return u*u*(3-2*u)};
+
+// ---------- 描画エンジン（ペインタ法：トランスミッション3D構造と共通） ----------
+const cv=document.getElementById('cv'),ctx=cv.getContext('2d');
+const cam={yaw:0.5,pitch:0.4,dist:100};let RC=I3,W=0,H=0,FL=1,cur=null;
+const LT=(()=>{const v=[-0.4,0.6,0.7],n=Math.hypot(...v);return v.map(x=>x/n)})();
+function project(p){const q=mv(RC,[p[0]-cur.target[0],p[1]-cur.target[1],p[2]-cur.target[2]]);const d=cam.dist-q[2];return d<5?null:[W/2+FL*q[0]/d,H/2-FL*q[1]/d]}
+function render(){
+ const dpr=window.devicePixelRatio||1,cw=cv.clientWidth,ch=cv.clientHeight;
+ if(cv.width!==Math.round(cw*dpr)||cv.height!==Math.round(ch*dpr)){cv.width=Math.round(cw*dpr);cv.height=Math.round(ch*dpr)}
+ ctx.setTransform(dpr,0,0,dpr,0,0);W=cw;H=ch;FL=Math.min(W,H)*1.25;ctx.clearRect(0,0,W,H);
+ RC=mm(Rx(cam.pitch),Ry(cam.yaw));const tg=cur.target,list=[];
+ for(const pt of cur.parts){if(pt.hide)continue;
+  let R=I3,T=O,faces=pt.mesh;if(pt.dyn)faces=pt.dyn();else if(pt.M){const M=pt.M();R=M.R;T=M.T}
+  const RR=mm(RC,R),TT=mv(RC,[T[0]-tg[0],T[1]-tg[1],T[2]-tg[2]]),al=pt.alpha||1;
+  for(const f of faces){const n=f.v.length,q=new Array(n);let z=0,bad=false;
+   for(let i=0;i<n;i++){const p=f.v[i],a=mv(RR,p);a[0]+=TT[0];a[1]+=TT[1];a[2]=cam.dist-(a[2]+TT[2]);if(a[2]<5){bad=true;break}q[i]=a;z+=a[2]}
+   if(bad)continue;
+   let nx=0,ny=0,nz=0;for(let i=0;i<n;i++){const a=q[i],b=q[(i+1)%n];nx+=(a[1]-b[1])*(-a[2]-b[2]);ny+=(-a[2]+b[2])*(a[0]+b[0]);nz+=(a[0]-b[0])*(a[1]+b[1])}
+   const ln=Math.hypot(nx,ny,nz);if(ln<1e-9)continue;
+   const k=(0.3+0.7*Math.abs((nx*LT[0]+ny*LT[1]+nz*LT[2])/ln))*(f.d||1),c=f.c||pt.col;
+   list.push({p:q.map(a=>[W/2+FL*a[0]/a[2],H/2-FL*a[1]/a[2]]),z:z/n,s:`rgb(${c[0]*k|0},${c[1]*k|0},${c[2]*k|0})`,al,L:pt.bg||0})}}
+ list.sort((a,b)=>a.L!==b.L?b.L-a.L:b.z-a.z);ctx.lineJoin='round';ctx.lineWidth=0.6;
+ for(const f of list){ctx.beginPath();ctx.moveTo(f.p[0][0],f.p[0][1]);for(let i=1;i<f.p.length;i++)ctx.lineTo(f.p[i][0],f.p[i][1]);ctx.closePath();
+  ctx.globalAlpha=f.al;ctx.fillStyle=f.s;ctx.fill();if(f.al===1){ctx.strokeStyle=f.s;ctx.stroke()}}
+ ctx.globalAlpha=1;ctx.font='13px "Yu Gothic UI",sans-serif';
+ for(const lb of (cur.labels?cur.labels():[])){const s=project(lb.p);if(!s)continue;const w=ctx.measureText(lb.t).width+10;
+  ctx.fillStyle=lb.warn?'rgba(200,50,40,.85)':'rgba(20,24,30,.72)';ctx.fillRect(s[0]-w/2,s[1]-11,w,20);ctx.fillStyle='#fff';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(lb.t,s[0],s[1])}
+ if(cur.hud)cur.hud(ctx,W,H);
+}
+let drag=null;cv.addEventListener('pointerdown',e=>{drag=[e.clientX,e.clientY];cv.setPointerCapture(e.pointerId);cv.style.cursor='grabbing'});
+cv.addEventListener('pointermove',e=>{if(!drag)return;cam.yaw+=(e.clientX-drag[0])*0.008;cam.pitch=Math.max(-1.5,Math.min(1.5,cam.pitch+(e.clientY-drag[1])*0.008));drag=[e.clientX,e.clientY]});
+cv.addEventListener('pointerup',()=>{drag=null;cv.style.cursor='grab'});
+cv.addEventListener('wheel',e=>{e.preventDefault();cam.dist=Math.max(30,Math.min(9000,cam.dist*(e.deltaY>0?1.1:1/1.1)))},{passive:false});
+const f1=x=>x.toFixed(1),f2=x=>x.toFixed(2),f3=x=>x.toFixed(3),f0=x=>x.toFixed(0),$=id=>document.getElementById(id);
+function hudBox(c,x,y,w,h){c.fillStyle='rgba(20,24,30,.8)';c.fillRect(x,y,w,h);c.font='12px "Yu Gothic UI",sans-serif';c.textBaseline='middle'}
+function hudBar(c,x,y,w,label,val,min,max,col,txt){c.fillStyle='rgba(255,255,255,.8)';c.textAlign='left';c.fillText(label,x,y);
+ const bx=x+96,bw=w-170,z=bx+bw*(Math.max(0,-min))/(max-min);c.fillStyle='rgba(255,255,255,.15)';c.fillRect(bx,y-6,bw,12);c.fillStyle=col;const vx=bx+bw*(Math.max(min,Math.min(max,val))-min)/(max-min);c.fillRect(Math.min(z,vx),y-6,Math.abs(vx-z),12);
+ c.fillStyle='#fff';c.textAlign='right';c.fillText(txt,x+w-6,y)}
+// 折れ線（hist の各点から値を取り出して描く）
+function hudLine(c,data,X,Y,f,col,dash){c.strokeStyle=col;c.lineWidth=1.8;c.setLineDash(dash?[4,3]:[]);c.beginPath();let on=false;
+ data.forEach(d=>{const v=f(d);if(v==null||isNaN(v)){on=false;return}const xx=X(d.t),yy=Y(v);if(xx==null){on=false;return}on?c.lineTo(xx,yy):c.moveTo(xx,yy);on=true});c.stroke();c.setLineDash([])}
+const btns=(key,list,curv)=>list.map(([v,n])=>`<button data-${key}="${v}" class="${String(v)===String(curv)?'on':''}">${n}</button>`).join('');
+
+
+// ---------- 共通 ----------
+function Rz(a){const c=cos(a),s=sin(a);return[[c,-s,0],[s,c,0],[0,0,1]]}
+const ticks=(lo,hi,n)=>{const st=Math.pow(10,Math.floor(Math.log10((hi-lo)/n)));const s=[1,2,2.5,5,10].map(m=>m*st).find(s=>(hi-lo)/s<=n)||st*10;const a=[];for(let x=Math.ceil(lo/s)*s;x<=hi+1e-9;x+=s)a.push(+x.toFixed(6));return a;};
+function hudGraph(c,x,y,w,h,title,data,t0,t1,lo,hi,series,refs){hudBox(c,x,y,w,h);c.fillStyle='rgba(255,255,255,.85)';c.textAlign='left';c.fillText(title,x+8,y+11);
+ const X=t=>x+34+(t-t0)/(t1-t0)*(w-44),Y=v=>y+h-14-(v-lo)/(hi-lo)*(h-32);c.strokeStyle='rgba(255,255,255,.2)';c.lineWidth=1;
+ ticks(lo,hi,3).forEach(v=>{c.beginPath();c.moveTo(x+34,Y(v));c.lineTo(x+w-10,Y(v));c.stroke();c.fillStyle='rgba(255,255,255,.6)';c.textAlign='right';c.fillText(v,x+31,Y(v))});
+ (refs||[]).forEach(([v,col])=>{c.strokeStyle=col;c.setLineDash([4,3]);c.beginPath();c.moveTo(x+34,Y(v));c.lineTo(x+w-10,Y(v));c.stroke();c.setLineDash([])});
+ series.forEach(([f,col,dash])=>hudLine(c,data,t=>t>=t0&&t<=t1?X(t):null,v=>Y(Math.max(lo,Math.min(hi,v))),f,col,dash))}
+const col=(F,c)=>F.map(q=>({...q,c})),TAU=2*PI,YEL=[255,200,60];
+const rgb=c=>`rgb(${c.map(v=>v|0).join(',')})`;
+const DEGR=180/Math.PI;
+
+// 閉ループ K/((Ts+1)³ + K) の極（解析解）
+const cbrt=Math.cbrt,polesK=(K,T)=>[0,1,2].map(k=>{const a=PI*(2*k+1)/3,r=cbrt(K);return[(-1+r*cos(a))/T,r*sin(a)/T]});
+const fmtC=p=>Math.abs(p[1])<1e-6?p[0].toFixed(2):`${p[0].toFixed(2)} ${p[1]>0?'+':'−'} j${Math.abs(p[1]).toFixed(2)}`;
+
+// ================= モデル1：ゲインを上げると振動し始める台車 =================
+const ctM={name:'① ゲインを上げると不安定（台車の位置制御）',live:true,st:{K:4},cam:{yaw:0.3,pitch:0.42,dist:200},target:[0,0,0],T:0.3,S:30,
+ reset(){Object.assign(this.st,{t:0,r:0,x:[0,0,0],hist:[],hk:0,ts:0,out:-99})},
+ step(dt){const s=this.st,T=this.T;if(s.t-s.ts>=7){s.r=s.r?0:1;s.ts=s.t}const u=s.K*(s.r-s.x[2]);
+  s.x[0]+=(u-s.x[0])/T*dt;s.x[1]+=(s.x[0]-s.x[1])/T*dt;s.x[2]+=(s.x[1]-s.x[2])/T*dt;s.t+=dt;
+  if(Math.abs(s.x[2])>2.6){s.out=s.t;s.x=[0,0,0];s.r=0;s.ts=s.t}
+  if(!s.hk||s.t>=s.hk){s.hist.push({t:s.t,r:s.r,y:s.x[2]});s.hk=s.t+0.03;if(s.hist.length>600)s.hist.shift()}},
+ build(){const me=this,P=[],S=me.S;
+  P.push({mesh:box(-100,100,-8,-6,-30,30,[150,150,158]),col:WHITE,bg:1});
+  P.push({mesh:box(-90,90,-6,-3,-9,-7,STEEL).concat(box(-90,90,-6,-3,7,9,STEEL)),col:STEEL});
+  for(let i=-2;i<=2;i++)P.push({mesh:box(i*S-0.4,i*S+0.4,-5.9,-5.8,-14,14,[90,90,96]),col:DARK});
+  P.push({dyn:()=>{const x=me.st.r*S;return box(x-0.6,x+0.6,-3,22,-0.6,0.6,DARK).concat(box(x,x+8,16,22,-0.3,0.3,YEL))},col:GOLD});
+  P.push({dyn:()=>{const s=me.st,x=s.x[2]*S,warn=s.t-s.out<1.5||Math.abs(s.x[2]-s.r)>1.3;const F=box(x-12,x+12,1,9,-10,10,warn?REDC:BLUE);
+   [-7,7].forEach(dx=>[-8,8].forEach(z=>F.push(...xf(cyl(2.6,-1.2,1.2,12,TIRE),Rz(-s.x[2]*S/2.6),[x+dx,0.2,z]))));return F},col:BLUE});
+  P.push({dyn:()=>{const s=me.st,x=s.x[2]*S,u=Math.max(-3,Math.min(3,s.K*(s.r-s.x[2])));return Math.abs(u)<0.05?[]:col(arrow([x+(u>0?12:-12),5,0],[u*8,0,0],2),ORANGE)},col:ORANGE});
+  this.parts=P;this.reset()},
+ update(dt,w){let r=dt*w;while(r>1e-6){const h=Math.min(0.002,r);this.step(h);r-=h}},
+ ctrl(){const s=this.st;return`<div class="row"><span>ゲイン K：</span>${btns('ck',[[1,'1'],[2,'2'],[4,'4'],[6,'6'],[8,'8（限界）'],[10,'10']],s.K)}<button id="cr">最初から</button><span style="color:var(--muted)">目標（黄色の旗）は 7 秒ごとに 0 ↔ 1 m</span></div>`},
+ bind(){const s=this.st,re=()=>{$('ctl').innerHTML=this.ctrl();this.bind();updInfo()};document.querySelectorAll('[data-ck]').forEach(b=>b.onclick=()=>{s.K=+b.dataset.ck;this.reset();re()});$('cr').onclick=()=>{this.reset();re()}},
+ desc:`<h3>見どころ</h3>台車の位置を、目標（<b>黄色の旗</b>）に合わせる P 制御です。操作（オレンジの矢印）は偏差 × K ですが、モーター・台車・センサーに<b>3 つの 1 次遅れ</b>（時定数 0.3 s）があるので、台車は遅れて動きます。
+ K が小さいと、ゆっくり近づきますが目標の手前で止まります（定常偏差）。K を上げると速くなりますが、行き過ぎて<b>振動</b>し始めます。<b>K = 8</b> で振動が続く<b>安定限界</b>、<b>K = 10</b> では振動がどんどん大きくなります（<b>不安定</b>。大きくなりすぎると最初に戻します）。
+ 遅れのせいで、台車が目標を通り過ぎても、操作はまだ同じ向きに押し続けている様子を矢印で確かめましょう。`,
+ info(){const s=this.st,P=polesK(s.K,this.T),mx=Math.max(...P.map(p=>p[0])),st=mx<-1e-6?0:mx<1e-6?1:2;return`<h3>K = ${s.K}</h3><table><tr><td>開ループ</td><td>L = K / (0.3s＋1)³</td></tr><tr><td>位相が −180° の周波数</td><td>√3/0.3 = 5.77 rad/s（0.92 Hz）</td></tr><tr><td>そこでの |L| = K/8</td><td class="${s.K>=8?'warn':''}">${(s.K/8).toFixed(3)}</td></tr><tr><td>ゲイン余裕</td><td class="${s.K>=8?'warn':''}">${(20*Math.log10(8/s.K)).toFixed(1)} dB</td></tr><tr><td>閉ループの極</td><td>${P.map(fmtC).join('、')}</td></tr><tr><td>判定</td><td class="${st?'warn':''}"><b>${['安定','安定限界','不安定'][st]}</b></td></tr><tr><td>定常偏差</td><td>1/(1＋K) = ${(1/(1+s.K)).toFixed(3)} m</td></tr></table>`},
+ labels(){const s=this.st;return[{p:[s.r*this.S+4,25,0],t:'目標'},{p:[s.x[2]*this.S,13,0],t:'台車',warn:this.st.t-this.st.out<1.5}].concat(this.st.t-this.st.out<1.5?[{p:[0,32,0],t:'発散したので最初に戻した',warn:true}]:[])},
+ hud(c,W,H){const s=this.st,w=Math.min(360,W-20),h=130,x=W-w-10,y=H-h-10,t1=Math.max(14,s.t);hudGraph(c,x,y,w,h,'位置 [m]（黄：目標、青：台車）',s.hist,t1-14,t1,-1,2.5,[[d=>d.r,'rgba(255,200,60,.95)'],[d=>d.y,'rgb(120,190,255)']])}};
+
+// ================= モデル2：通信の遅れでふらつく車線維持 =================
+const lkM={name:'② 遅れでふらつく車線維持',live:true,st:{L:0.1},cam:{yaw:PI/2-0.35,pitch:0.5,dist:170},target:[25,0,0],V:20,KP:0.05,KD:0.8,TR:0.2,SC:4,
+ reset(){Object.assign(this.st,{t:0,y:0.8,psi:0,r:0,buf:[],hist:[],hk:0,tr:[],x:0,out:-99,t0:0})},
+ step(dt){const s=this.st,V=this.V;s.buf.push([s.y,s.psi]);const lag=Math.round(s.L/dt),m=s.buf.length>lag?s.buf[s.buf.length-1-lag]:[s.y,s.psi];if(s.buf.length>lag+5)s.buf.splice(0,s.buf.length-lag-5);
+  const rc=Math.max(-0.5,Math.min(0.5,-this.KP*m[0]-this.KD*m[1]/1));s.r+=(rc-s.r)/this.TR*dt;s.psi+=s.r*dt;s.y+=V*Math.sin(s.psi)*dt;s.x+=V*dt;s.t+=dt;
+  if(Math.abs(s.y)>3.2){s.out=s.t;s.y=0.8;s.psi=0;s.r=0;s.buf=[]}if(s.t-s.t0>14){s.t0=s.t;s.y=0.8;s.psi=0;s.r=0;s.buf=[]}
+  if(!s.hk||s.t>=s.hk){s.hist.push({t:s.t,y:s.y});s.tr.push([s.x,s.y]);s.hk=s.t+0.03;if(s.hist.length>500)s.hist.shift();if(s.tr.length>120)s.tr.shift()}},
+ pm(L){const f=w=>Math.hypot(1,0.8*w)/(w*w*Math.hypot(1,0.2*w));let a=0.1,b=10;for(let i=0;i<60;i++){const m=(a+b)/2;f(m)>1?a=m:b=m}const wc=(a+b)/2;return{wc,pm:(Math.atan(0.8*wc)-Math.atan(0.2*wc))*DEGR-wc*L*DEGR,lmax:(Math.atan(0.8*wc)-Math.atan(0.2*wc))/wc}},
+ build(){const me=this,P=[],K=me.SC;
+  for(let x=-200;x<400;x+=100)P.push({mesh:box(x,x+100,-2,-1,-60,60,[112,140,98]),col:GRASS,bg:3});
+  for(let x=-200;x<400;x+=50){P.push({mesh:box(x,x+50,-1,0,-16,16,[90,92,98]),col:ASPH,bg:2});P.push({mesh:box(x,x+50,0,0.15,-7.4,-6.6,LINEW).concat(box(x,x+50,0,0.15,6.6,7.4,LINEW)),col:WHITE,bg:1})}
+  P.push({dyn:()=>{const s=me.st,F=[],off=(s.x*K)%48;for(let x=-216;x<400;x+=48)F.push(...box(x-off,x-off+12,0,0.15,-0.4,0.4,LINEW));return F},col:WHITE,bg:1});
+  P.push({dyn:()=>{const s=me.st,F=[];s.tr.forEach((q,i)=>{if(i%2)return;const x=(q[0]-s.x)*K;F.push(...box(x-0.8,x+0.8,0.2,0.6,q[1]*K-0.8,q[1]*K+0.8,Math.abs(q[1])>0.85?REDC:[120,190,255]))});return F},col:WHITE});
+  P.push({dyn:()=>{const s=me.st,F=box(-9,9,2,7,-3.6,3.6,Math.abs(s.y)>0.85?REDC:BLUE).concat(box(-4,4,7,10,-3.2,3.2,[150,190,235]));[[6,-3.8],[6,3.8],[-6,-3.8],[-6,3.8]].forEach(([x,z])=>F.push(...xf(cyl(1.6,-0.6,0.6,10,TIRE),I3,[x,1.6,z])));return xf(F,Ry(-s.psi),[0,0,s.y*K])},col:BLUE});
+  this.parts=P;this.reset()},
+ update(dt,w){let r=dt*w;while(r>1e-6){const h=Math.min(0.002,r);this.step(h);r-=h}},
+ ctrl(){const s=this.st;return`<div class="row"><span>遅れ（センサー → 判断 → 操舵）：</span>${btns('ll',[[0,'0 s'],[0.1,'0.1 s'],[0.25,'0.25 s'],[0.4,'0.4 s'],[0.6,'0.6 s']],s.L)}<button id="lr">最初から</button><span style="color:var(--muted)">72 km/h・車線の中央から 0.8 m ずれた所から戻る</span></div>`},
+ bind(){const s=this.st,re=()=>{$('ctl').innerHTML=this.ctrl();this.bind();updInfo()};document.querySelectorAll('[data-ll]').forEach(b=>b.onclick=()=>{s.L=+b.dataset.ll;this.reset();re()});$('lr').onclick=()=>{this.reset();re()}},
+ desc:`<h3>見どころ</h3>車線維持支援（LKA）が、車線の中央から 0.8 m ずれた車を中央へ戻します。カメラで車線とのずれ（横位置と向き）を測り、ステアリングで<b>ヨーレート</b>（車が回る速さ）を指令しますが、<b>測ってから操舵が効くまでに遅れ</b>があります（画像処理・通信・計算）。
+ 遅れ 0〜0.1 s ではなめらかに中央へ戻ります。0.25 s では少し行き過ぎてふらつき、<b>0.4 s では大きく蛇行</b>し、<b>0.6 s（遅れ余裕 約 0.45 s を超える）ではふらつきが大きくなり続けて</b>車線をはみ出します（赤）。
+ 同じ制御器でも、<b>遅れだけで不安定になる</b>ことが分かります。遅れが避けられないときは、ゲインを下げて ω<sub>c</sub> を小さくするか、遅れを見込んだ予測を入れます。`,
+ info(){const s=this.st,m=this.pm(s.L),m0=this.pm(0);return`<h3>遅れ L = ${s.L} s</h3><table><tr><td>開ループ</td><td>L(s) = (1 ＋ 0.8s) e<sup>−Ls</sup> / (s²(0.2s＋1))</td></tr><tr><td>ゲイン交差周波数 ω<sub>c</sub></td><td>${m.wc.toFixed(2)} rad/s（遅れがあっても同じ）</td></tr><tr><td>位相余裕（遅れなし）</td><td>${m0.pm.toFixed(1)}°</td></tr><tr><td>位相余裕（遅れあり）</td><td class="${m.pm<15?'warn':''}">${m.pm.toFixed(1)}°（ω<sub>c</sub>L = ${(m.wc*s.L*DEGR).toFixed(1)}° 減る）</td></tr><tr><td>遅れ余裕</td><td>${m0.lmax.toFixed(2)} s</td></tr><tr><td>判定</td><td class="${m.pm<=0?'warn':''}"><b>${m.pm>0?'安定':'不安定'}</b></td></tr></table>`},
+ labels(){const s=this.st;return(s.t-s.out<1.5?[{p:[0,16,s.y*4],t:'車線を外れた',warn:true}]:[]).concat([{p:[75,2,-9],t:'車線の端'},{p:[30,2,0],t:'中央'}])},
+ hud(c,W,H){const s=this.st,w=Math.min(360,W-20),h=130,x=W-w-10,y=H-h-10,t1=Math.max(14,s.t);hudGraph(c,x,y,w,h,'中央からのずれ [m]（点線：はみ出しの目安）',s.hist,t1-14,t1,-2,2,[[d=>d.y,'rgb(120,190,255)']],[[0.85,'rgba(240,90,80,.8)'],[-0.85,'rgba(240,90,80,.8)'],[0,'rgba(255,255,255,.3)']])}};
+
+// ================= モデル3：K を高さにとった根軌跡 =================
+const rlM={name:'③ 根軌跡を立体で見る',live:true,st:{lk:0.6,auto:true},cam:{yaw:0.6,pitch:0.38,dist:220},target:[-10,25,0],SX:15,HY:15,
+ reset(){this.st.t=0;this.st.key=null},
+ hY(lk){return(lk+2)*this.HY},
+ resp(){const s=this.st,K=Math.pow(10,s.lk);if(s.key===s.lk)return s.res;const d=[];let x=[0,0,0];const dt=0.01;for(let i=0;i<=1500;i++){const t=i*dt;if(i%5===0)d.push({t,y:x[2]});const u=K*(1-x[2]);x=[x[0]+(u-x[0])*dt,x[1]+(x[0]-x[1])*dt,x[2]+(x[1]-x[2])*dt];if(Math.abs(x[2])>50)break}s.key=s.lk;s.res=d;return d},
+ build(){const me=this,P=[],SX=me.SX,Pt=(p,lk)=>[p[0]*SX,me.hY(lk),-p[1]*SX];
+  P.push({mesh:box(-4.5*SX,0,-1,0,-3.2*SX,3.2*SX,[150,165,185]),col:WHITE,bg:1});
+  P.push({mesh:box(0,1.5*SX,-1,0,-3.2*SX,3.2*SX,[230,170,140]),col:WHITE,bg:1});
+  P.push({mesh:col(rod([-4.5*SX,0.2,0],[1.5*SX,0.2,0],0.4,[40,40,45]),DARK).concat(col(rod([0,0.2,3.2*SX],[0,0.2,-3.2*SX],0.4,[40,40,45]),DARK)),col:DARK});
+  const br=[0,1,2].map(k=>{const pts=[];for(let i=0;i<=60;i++){const lk=-2+4*i/60;pts.push([polesK(Math.pow(10,lk),1)[k],lk])}return pts});
+  br.forEach(pts=>{for(let i=0;i<pts.length-1;i++){const a=pts[i],b=pts[i+1],c=a[0][0]>0?REDC:PURPLE;P.push({mesh:col(rod(Pt(a[0],a[1]),Pt(b[0],b[1]),0.8,c,6),c),col:c})}});
+  br.forEach(pts=>{const fl=pts.map(q=>[q[0][0]*SX,0.4,-q[0][1]*SX]);P.push({mesh:col(polyRods(fl,0.35,[120,90,170],4),[120,90,170]),col:PURPLE,alpha:0.6})});
+  P.push({mesh:col(rod([0,0,0],[0,me.hY(2),0],0.3,[200,90,70]),[200,90,70]).concat(col(rod([0,me.hY(Math.log10(8)),-3.2*SX],[0,me.hY(Math.log10(8)),3.2*SX],0.3,REDC),REDC)),col:REDC});
+  P.push({dyn:()=>{const y=me.hY(me.st.lk);return[{v:[[-4.5*SX,y,-3.2*SX],[1.5*SX,y,-3.2*SX],[1.5*SX,y,3.2*SX],[-4.5*SX,y,3.2*SX]],c:[255,220,120]}]},col:GOLD,alpha:0.28});
+  P.push({dyn:()=>{const lk=me.st.lk,F=[];polesK(Math.pow(10,lk),1).forEach(p=>{const q=Pt(p,lk),c=p[0]>1e-6?REDC:BLUE;F.push(...box(q[0]-2,q[0]+2,q[1]-2,q[1]+2,q[2]-2,q[2]+2,c),...col(rod([q[0],0.5,q[2]],[q[0],q[1],q[2]],0.25,c),c),...box(q[0]-1.6,q[0]+1.6,0.3,0.9,q[2]-1.6,q[2]+1.6,c))});return F},col:BLUE});
+  this.parts=P;this.reset()},
+ update(dt,w){const s=this.st;s.t+=dt*w;if(s.auto){s.lk=0.75+1.15*Math.sin(s.t*0.35);const e=$('rk');if(e){e.value=s.lk;$('rkv').textContent=Math.pow(10,s.lk).toFixed(2)}}},
+ ctrl(){const s=this.st;return`<div class="row"><label>ゲイン K（対数）<input id="rk" type="range" min="-2" max="2" step="0.01" value="${s.lk}" style="width:260px"> <b id="rkv">${Math.pow(10,s.lk).toFixed(2)}</b></label><button id="ra" class="${s.auto?'on':''}">自動で上下</button>${btns('rq',[[0,'K = 1'],[0.6021,'K = 4'],[0.9031,'K = 8'],[1.3,'K = 20']],-1)}</div>`},
+ bind(){const s=this.st,re=()=>{$('ctl').innerHTML=this.ctrl();this.bind();updInfo()};$('rk').oninput=e=>{s.auto=false;$('ra').classList.remove('on');s.lk=+e.target.value;$('rkv').textContent=Math.pow(10,s.lk).toFixed(2);updInfo()};$('ra').onclick=()=>{s.auto=!s.auto;re()};document.querySelectorAll('[data-rq]').forEach(b=>b.onclick=()=>{s.auto=false;s.lk=+b.dataset.rq;re()})},
+ desc:`<h3>見どころ</h3>床が <b>s 平面</b>（青い部分が左半分 = 安定、オレンジ色の部分が右半分 = 不安定）、<b>高さがゲイン K</b>（対数。上ほど大きい）です。開ループ L = K/(s＋1)³ の閉ループの極が K とともに動く道すじ（<b>根軌跡</b>）を、紫の線で立体的に描いています。床の薄い線は真上から見た普通の根軌跡です。
+ K = 0 に近いと、3 つの極はすべて s = −1 に集まっています。K を上げると、1 つは実軸の上を左へ、2 つは <b>±60° の方向</b>へ分かれて進み、<b>K = 8（赤い横線の高さ）で虚軸を横切り</b>、それより上では右半分に入ります（赤い線・赤い箱）。
+ 黄色の面が今の K で、その面と根軌跡が交わる点（箱）が今の閉ループの極です。右下は今の K のステップ応答です。`,
+ info(){const s=this.st,K=Math.pow(10,s.lk),P=polesK(K,1),mx=Math.max(...P.map(p=>p[0])),st=mx<-1e-6?0:mx<1e-6?1:2,c=P.find(p=>p[1]>0);return`<h3>K = ${K.toFixed(2)}</h3><table><tr><td>閉ループの極</td><td>${P.map(fmtC).join('、')}</td></tr><tr><td>振動する極の減衰比 ζ</td><td>${c?(-c[0]/Math.hypot(c[0],c[1])).toFixed(3):'—'}</td></tr><tr><td>判定</td><td class="${st?'warn':''}"><b>${['安定','安定限界','不安定'][st]}</b>（限界 K = 8）</td></tr><tr><td>ゲイン余裕</td><td class="${K>=8?'warn':''}">${(20*Math.log10(8/K)).toFixed(1)} dB</td></tr></table><div class="eq" style="font-size:.9em;white-space:normal">極 s = −1 ＋ K<sup>1/3</sup> e<sup>jπ(2k＋1)/3</sup>（k = 0, 1, 2）。実部が 0 になるのは K<sup>1/3</sup> cos60° = 1 → K = 8</div>`},
+ labels(){const SX=this.SX;return[{p:[0,this.hY(Math.log10(8))+3,3.4*SX],t:'K = 8（安定限界）',warn:true},{p:[-15,1,3.4*SX],t:'s = −1（開ループの極）'},{p:[1.5*SX,2,0],t:'実部 σ'},{p:[0,2,-3.3*SX],t:'虚部 jω'},{p:[-4.5*SX,this.hY(2),0],t:'K = 100'},{p:[-4.5*SX,this.hY(-2)+2,0],t:'K = 0.01'}]},
+ hud(c,W,H){const d=this.resp(),w=Math.min(320,W-20),h=120,x=W-w-10,y=H-h-10;hudGraph(c,x,y,w,h,'閉ループのステップ応答（時間 [s]）',d,0,15,-0.5,2,[[q=>q.y,'rgb(120,190,255)']],[[1,'rgba(255,200,60,.8)']])}};
+
+// ---------- 部品の説明 ----------
+const PARTS=[
+ [['黄色の旗','レールの上','目標の位置。7 秒ごとに 0 m ↔ 1 m。',''],
+  ['台車','青（目標から大きく離れると赤）','制御される物。モーター・台車・センサーに 3 つの遅れ（各 0.3 s）がある。','位置 1 m = 30 単位。'],
+  ['オレンジの矢印','台車の横','操作（偏差 × K）の向きと大きさ。','遅れのため、目標を過ぎても押し続けることがある。']],
+ [['車','青（はみ出しそうになると赤）','LKA で横の位置を制御される車。72 km/h。','向きの変化は見やすいようにそのまま表示。'],
+  ['点の列','車の後ろ','車が通った跡。','蛇行の大きさと周期が分かる。'],
+  ['白線','道の両側','車線（幅 3.5 m）。','中央から 0.85 m ずれると、車幅で白線に近づく。']],
+ [['床','s 平面','青：左半分（安定）、オレンジ：右半分（不安定）。','横が実部 σ、奥行きが虚部 ω。'],
+  ['紫の線','空中','根軌跡。高さが K（対数）。','右半分に入った部分は赤。'],
+  ['黄色の面','今の K の高さ','この面と根軌跡の交点が、今の閉ループの極。',''],
+  ['箱','黄色の面の上と床','今の閉ループの極。','赤は右半分（不安定）の極。'],
+  ['赤い横線','K = 8 の高さ','安定限界の K。','虚軸の真上を通る。']]];
+const MODELS=[ctM,lkM,rlM];
+function partsHTML(k){return'<h3>部品・記号の説明</h3><div style="overflow-x:auto"><table><tr><th>名称</th><th>図での色・位置</th><th>役割</th><th>ポイント</th></tr>'+PARTS[k].map(r=>`<tr><td><b>${r[0]}</b></td><td>${r[1]}</td><td>${r[2]}</td><td>${r[3]}</td></tr>`).join('')+'</table></div>'}
+// ---------- アプリ ----------
+const models=MODELS;let playing=true;
+function updInfo(){$('info').innerHTML=cur.info()}
+function setModel(k){cur=models[k];Object.assign(cam,cur.cam);cur.build();cur.update(0,0);
+ $('ctl').innerHTML=cur.ctrl();cur.bind();$('desc').innerHTML=cur.desc;$('parts').innerHTML=partsHTML(k);updInfo();
+ document.querySelectorAll('#tabs button').forEach((b,i)=>b.classList.toggle('on',i===k))}
+$('tabs').innerHTML=models.map((m,k)=>`<button>${m.name}</button>`).join('');
+document.querySelectorAll('#tabs button').forEach((b,k)=>b.onclick=()=>setModel(k));
+$('play').onclick=e=>{playing=!playing;e.target.textContent=playing?'一時停止':'再生'};
+let last=performance.now(),acc=0;
+function loop(now){const dt=Math.min(0.05,(now-last)/1000);last=now;
+ if(playing)cur.update(dt,+$('spd').value);render();
+ if(cur.live&&(acc+=dt)>0.25){acc=0;updInfo()}requestAnimationFrame(loop)}
+setModel(Math.min(models.length-1,+location.hash.slice(1)||0));requestAnimationFrame(loop);
+</script>
+</body>
+</html>

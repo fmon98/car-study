@@ -1,0 +1,417 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>安定性学習ノート</title>
+<style>
+:root{--bg:#fbfaf7;--fg:#1f2328;--muted:#5b6470;--line:#d9d5cc;--acc:#1f5fa8;--acc2:#b8561d;--acc3:#2f7d4a;--acc4:#7a4fb0;--box:#f1eee7;--eq:#eef3fa;--grid:#e4e0d8;--band:rgba(184,86,29,.13)}
+@media (prefers-color-scheme:dark){:root{--bg:#17191c;--fg:#e6e6e3;--muted:#a3a9b1;--line:#3a3d42;--acc:#79aef0;--acc2:#f0a06b;--acc3:#6cc58a;--acc4:#b896e8;--box:#212328;--eq:#1d2633;--grid:#2c2f34;--band:rgba(240,160,107,.16)}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.8 "Yu Gothic UI","Meiryo",sans-serif}
+.wrap{max-width:920px;margin:0 auto;padding:24px 16px 80px}
+h1{font-size:1.9em;margin:.2em 0 .1em}
+h2{font-size:1.4em;margin:2.2em 0 .6em;padding-bottom:.2em;border-bottom:2px solid var(--acc)}
+h3{font-size:1.12em;margin:1.6em 0 .4em;color:var(--acc)}
+.lead{color:var(--muted)}
+nav{background:var(--box);border:1px solid var(--line);border-radius:8px;padding:12px 18px;margin:20px 0}
+nav ol{margin:0;padding-left:1.4em;columns:2}
+nav a,.lead a{color:var(--acc);text-decoration:none}
+.eq{background:var(--eq);border-left:4px solid var(--acc);padding:10px 16px;margin:12px 0;font-family:"Cambria Math","Cambria","Times New Roman",serif;font-size:1.12em;overflow-x:auto;white-space:nowrap}
+.eq .c{font-family:"Yu Gothic UI",sans-serif;font-size:.8em;color:var(--muted);margin-left:1.2em}
+.var{font-size:.92em;color:var(--muted);margin:-4px 0 12px 4px}
+.ex{background:var(--box);border:1px solid var(--line);border-left:4px solid var(--acc2);border-radius:6px;padding:10px 16px;margin:14px 0}
+.ex b.t{color:var(--acc2)}
+table{border-collapse:collapse;width:100%;margin:10px 0;font-size:.95em}
+th,td{border:1px solid var(--line);padding:6px 10px;text-align:left;vertical-align:top}
+th{background:var(--box)}
+.tbl{overflow-x:auto}
+figure{margin:16px 0;text-align:center}
+figure svg{max-width:100%;height:auto}
+figcaption{font-size:.9em;color:var(--muted)}
+svg text{fill:var(--fg);font-family:"Yu Gothic UI",sans-serif}
+.s{stroke:var(--fg);fill:none;stroke-width:2}
+.f1{fill:var(--acc);opacity:.25;stroke:var(--acc);stroke-width:2}
+.f2{fill:var(--acc2);opacity:.25;stroke:var(--acc2);stroke-width:2}
+.f3{fill:var(--acc3);opacity:.25;stroke:var(--acc3);stroke-width:2}
+.f4{fill:var(--acc4);opacity:.25;stroke:var(--acc4);stroke-width:2}
+.calc{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px;background:var(--box);padding:14px;border-radius:8px;border:1px solid var(--line)}
+.calc label{font-size:.9em;color:var(--muted);display:block}
+.calc input,.calc select{width:100%;padding:5px 8px;font-size:1em;border:1px solid var(--line);border-radius:4px;background:var(--bg);color:var(--fg)}
+.num td:nth-child(n+2){text-align:right;font-variant-numeric:tabular-nums}
+.note{font-size:.9em;color:var(--muted)}
+.chart{position:relative;background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:8px;margin:12px 0}
+.chart h4{margin:0 0 4px;font-size:.95em}
+.chart canvas{width:100%;display:block}
+.tip{position:absolute;pointer-events:none;background:var(--box);border:1px solid var(--line);border-radius:6px;padding:4px 8px;font-size:.82em;line-height:1.5;display:none;white-space:nowrap;box-shadow:0 2px 6px rgba(0,0,0,.15);z-index:2}
+.legend{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:.82em;color:var(--muted);margin-top:4px;align-items:center}
+.legend i{display:inline-block;width:20px;height:0;margin-right:4px;vertical-align:middle}
+.legend b.sw{display:inline-block;width:12px;height:12px;border-radius:2px;margin-right:4px;vertical-align:-1px}
+.kpi{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin:12px 0}
+.kpi div{background:var(--box);border:1px solid var(--line);border-radius:8px;padding:8px 12px}
+.kpi small{display:block;color:var(--muted);font-size:.82em}
+.kpi b{font-size:1.5em;font-variant-numeric:tabular-nums}
+.warn{color:#d0402c;font-weight:bold}
+.eq .c{display:block;margin:4px 0 0;white-space:normal}
+</style>
+
+</head>
+<body>
+<div class="wrap">
+<div style="font-size:.9em;margin:0 0 4px"><a href="../index.html" style="color:var(--acc);text-decoration:none">← トップ（目次）へ戻る</a></div>
+<h1>制御工学 B5：安定性 学習ノート</h1>
+<p class="lead">フィードバック制御は、うまく作れば目標によく追従し外乱を抑えますが、作り方を間違えると<b>振動が大きくなり続ける（不安定）</b>ことがあります。このノートでは、安定の意味、<b>特性方程式</b>（閉ループの極を決める式）と極による判別、<b>ラウス・フルビッツの判別法</b>（式の係数だけで判別する方法）、<b>ナイキストの安定判別</b>、<b>ゲイン余裕・位相余裕</b>（不安定までの余裕）、むだ時間と制御周期の影響、<b>根軌跡</b>（ゲインを変えたときの極の動き）までを学びます。最後に、<b>開ループ伝達関数を入れて余裕と閉ループの応答を計算するツール</b>があります。<br>
+<b>▶ <a href="3d.html">3Dビューア</a></b>（ゲインを上げると振動し始める台車、通信の遅れでふらつく車線維持、K を高さにとった立体の根軌跡を動かして見られます）<br>
+前に読む：<b><a href="../control-frequency-response/note.html">B4 周波数応答</a></b>　次に読む：<b><a href="../control-pid/note.html">B6 PID 制御</a></b></p>
+
+<nav><b>目次</b>
+<ol>
+<li><a href="#s1">安定とは</a></li>
+<li><a href="#s2">特性方程式と極による判別</a></li>
+<li><a href="#s3">ラウス・フルビッツの判別法</a></li>
+<li><a href="#s4">フィードバックで不安定になる仕組み</a></li>
+<li><a href="#s5">ナイキストの安定判別</a></li>
+<li><a href="#s6">ゲイン余裕と位相余裕</a></li>
+<li><a href="#s7">位相余裕と応答の関係</a></li>
+<li><a href="#s8">むだ時間・制御周期と安定（クルマの例）</a></li>
+<li><a href="#s9">根軌跡</a></li>
+<li><a href="#s10">計算ツール：安定余裕と閉ループ応答</a></li>
+</ol></nav>
+
+<!-- ================= 1 ================= -->
+<h2 id="s1">1. 安定とは</h2>
+<p>系が<b>安定</b>であるとは、「大きさに限りのある入力を入れたら、出力も限りのある大きさに収まる」ことです（<b>有界入力有界出力安定</b>、BIBO 安定）。線形の系では、<b>極がすべて s 平面の左半分にある</b>ことと同じです（B3）。</p>
+<div class="tbl"><table>
+<tr><th>状態</th><th>極の位置</th><th>インパルス応答（叩いたときの動き）</th><th>クルマで起きると</th></tr>
+<tr><td><b>安定</b></td><td>すべて左半分（実部 &lt; 0）</td><td>0 に収まる</td><td>正常</td></tr>
+<tr><td>安定限界</td><td>虚軸の上に極があり、他は左半分</td><td>同じ大きさで振動し続ける（または一定値に残る）</td><td>アイドル回転数のハンチング（周期的なゆれ）</td></tr>
+<tr><td><b>不安定</b></td><td>右半分に 1 つでもある</td><td>どんどん大きくなる</td><td>電動パワステの発振（ハンドルの細かい振動）、車線維持のふらつき、エンジン回転の暴走</td></tr>
+</table></div>
+<p>実際の機械では、出力が無限大になる前に、モーターの電流やバルブの開き具合が<b>限界（飽和）</b>に当たり、一定の大きさで振動し続けることが多いです（<b>リミットサイクル</b>）。いずれにしても、制御系は<b>十分な余裕をもって安定</b>に作る必要があります。</p>
+
+<!-- ================= 2 ================= -->
+<h2 id="s2">2. 特性方程式と極による判別</h2>
+<p>開ループ伝達関数を L(s) = K·N(s)/D(s)（N は分子、D は分母の多項式）とすると、単位フィードバックの閉ループ伝達関数は T = L/(1＋L) = K·N/(D＋K·N) です。分母を 0 とおいた式が<b>特性方程式</b>で、その根が<b>閉ループの極</b>です。</p>
+<div class="eq">1 ＋ L(s) = 0　⇔　D(s) ＋ K·N(s) = 0 <span class="c">例：L = K/(s＋1)³ なら、特性方程式は s³ ＋ 3s² ＋ 3s ＋ (1＋K) = 0</span></div>
+<p>安定であるための<b>必要条件</b>は、特性方程式の<b>係数がすべて同じ符号で、抜けがない</b>ことです（1 つでも負や 0 があれば不安定か安定限界）。ただし、これだけでは十分ではありません（3 次以上では、係数が全部正でも不安定なことがある）。</p>
+<div class="calc">
+<div><label>特性方程式の係数（s の高い次数から）</label><input id="pC" type="text" value="1 6 11 6"></div>
+</div>
+<div class="kpi" id="pKpi"></div>
+<div class="chart"><h4>閉ループの極（×）。右半分（オレンジ色）に 1 つでもあれば不安定</h4><canvas id="cP" height="240"></canvas><div class="tip"></div></div>
+<p class="note">試してみよう：「1 6 11 6」（極 −1、−2、−3）→「1 2 3 10」（係数は全部正なのに不安定）→「1 3 3 9」（安定限界）</p>
+
+<!-- ================= 3 ================= -->
+<h2 id="s3">3. ラウス・フルビッツの判別法</h2>
+<p>根を計算しなくても、<b>係数の計算だけで</b>右半分の極の数が分かる方法です。コンピュータがなかった時代に作られた方法ですが、<b>ゲイン K がいくつまでなら安定か</b>を式で求められるので、今でも使われます。</p>
+<p><b>ラウス表の作り方</b>：1 行目に係数を 1 つおきに（a<sub>0</sub>, a<sub>2</sub>, a<sub>4</sub>, …）、2 行目に残りを（a<sub>1</sub>, a<sub>3</sub>, …）並べます。3 行目からは、すぐ上の 2 行から b = (上の行の先頭 × 上の上の行の次 − 上の上の行の先頭 × 上の行の次) ÷ 上の行の先頭 で計算します。</p>
+<div class="eq">判定：ラウス表の<b>最初の列がすべて同じ符号</b>なら安定。<b>符号が変わる回数 = 右半分の極の数</b></div>
+<div class="ex"><b class="t">例：L = K/(s＋1)³ が安定な K の範囲</b><br>特性方程式 s³ ＋ 3s² ＋ 3s ＋ (1＋K) = 0 のラウス表の最初の列は、1、3、(9 − (1＋K))/3、1＋K。すべて正になる条件は <b>−1 &lt; K &lt; 8</b>。K = 8 で s<sup>1</sup> の行が 0 になり、補助方程式 3s² ＋ 9 = 0 から、<b>ω = √3 ≈ 1.73 rad/s で振動し続ける</b>ことも分かります。</div>
+<div class="calc">
+<div><label>特性方程式の係数（s の高い次数から）</label><input id="rC" type="text" value="1 2 3 10"></div>
+</div>
+<div class="kpi" id="rKpi"></div>
+<div id="rTbl" class="tbl"></div>
+
+<!-- ================= 4 ================= -->
+<h2 id="s4">4. フィードバックで不安定になる仕組み</h2>
+<p>制御対象が安定でも、フィードバックをかけると不安定になることがあります。理由は<b>遅れ</b>です。ループを 1 周したときの位相の遅れが <b>−180°</b>になる周波数では、偏差を減らすつもりの操作が、ちょうど逆向き（偏差を増やす向き）に働きます。その周波数でループを 1 周したときの<b>ゲイン |L| が 1 以上</b>だと、信号は 1 周ごとに大きくなり、振動が成長します。</p>
+<div class="eq">L = K/(s＋1)³ では、ω = √3 rad/s で位相が −180°（1 次遅れ 1 つあたり −60°）、そのときのゲインは |L| = K/8 <span class="c">K &lt; 8 なら 1 周ごとに小さくなり収まる、K = 8 で振動が続く、K &gt; 8 で振動が大きくなる</span></div>
+<div class="calc">
+<div><label>ゲイン K</label><input id="fK" type="number" step="0.5" value="6"></div>
+</div>
+<div class="kpi" id="fKpi"></div>
+<div class="chart"><h4>閉ループのステップ応答（目標値 1）</h4><canvas id="cF" height="240"></canvas><div class="tip"></div></div>
+
+<!-- ================= 5 ================= -->
+<h2 id="s5">5. ナイキストの安定判別</h2>
+<p>開ループの周波数応答 L(jω) から、閉ループの安定を判別する方法です。<b>点 −1</b>（大きさ 1、位相 −180° の点）が鍵になります。</p>
+<div class="eq" style="white-space:normal"><b>簡単な形</b>（開ループ L が安定のとき）：ω を 0 → ∞ に変えたときのナイキスト線図が、<b>点 −1 を左に見て進めば安定</b>、右に見て進めば（−1 を回り込めば）不安定 <span class="c">一般の形：Z = N ＋ P（Z：閉ループの右半分の極の数、P：開ループの右半分の極の数、N：ω が −∞ → ∞ でナイキスト線図が点 −1 を時計回りに回る回数）。Z = 0 なら安定</span></div>
+<p>ナイキスト線図が負の実軸を横切る点が −1 より原点側なら、ループを 1 周して位相が −180° になったときの大きさが 1 より小さいので安定です。根を計算できない<b>むだ時間を含む系</b>や、<b>実験で測った周波数応答</b>にも使えるのが強みです。</p>
+<div class="calc">
+<div><label>L = K/(s＋1)³ の K</label><input id="nK" type="number" step="0.5" value="6"></div>
+</div>
+<div class="kpi" id="nKpi"></div>
+<div class="chart"><h4>L(jω) のナイキスト線図（赤い ＋ が点 −1）</h4><canvas id="cN" height="300"></canvas><div class="tip"></div></div>
+
+<!-- ================= 6 ================= -->
+<h2 id="s6">6. ゲイン余裕と位相余裕</h2>
+<p>「安定か不安定か」だけでなく、<b>不安定まであとどれくらい余裕があるか</b>を表すのが、ゲイン余裕と位相余裕です。モデルの誤差や部品のばらつき、温度や経年変化があっても安定を保てるように、余裕を確保して設計します。</p>
+<div class="tbl"><table>
+<tr><th>指標</th><th>定義</th><th>意味</th><th>目安</th></tr>
+<tr><td><b>ゲイン余裕 GM</b></td><td>位相が −180° になる周波数 ω<sub>π</sub>（位相交差周波数）で、ゲインが 0 dB まであと何 dB あるか</td><td>ゲインが何倍になったら不安定になるか</td><td>10〜20 dB（サーボ系）、3〜10 dB（プロセス制御）</td></tr>
+<tr><td><b>位相余裕 PM</b></td><td>ゲインが 0 dB になる周波数 ω<sub>c</sub>（ゲイン交差周波数）で、位相が −180° まであと何度あるか</td><td>位相があと何度遅れたら不安定になるか</td><td>40〜60°（サーボ系）、20° 以上（プロセス制御）</td></tr>
+</table></div>
+<div class="calc">
+<div><label>L = K / (s(0.5s＋1)(0.1s＋1)) の K</label><input id="mK" type="number" step="0.5" value="2"></div>
+</div>
+<div class="kpi" id="mKpi"></div>
+<div class="chart"><h4>ゲイン [dB]（赤い矢印：ゲイン余裕）</h4><canvas id="cM1" height="230"></canvas><div class="tip"></div></div>
+<div class="chart"><h4>位相 [°]（緑の矢印：位相余裕）</h4><canvas id="cM2" height="210"></canvas><div class="tip"></div></div>
+
+<!-- ================= 7 ================= -->
+<h2 id="s7">7. 位相余裕と応答の関係</h2>
+<p>位相余裕は、閉ループの時間応答の<b>行き過ぎ（オーバーシュート）</b>と強く関係します。開ループが L = ω<sub>n</sub>²/(s(s＋2ζω<sub>n</sub>)) のとき（閉ループが標準の 2 次系になる）、位相余裕は減衰比 ζ だけで決まり、<b>PM ≈ 100ζ [°]</b>（PM &lt; 70° 程度まで）という便利な目安があります。</p>
+<div id="zTbl" class="tbl"></div>
+<div class="calc">
+<div><label>位相余裕 PM [°]</label><input id="zP" type="number" step="5" value="45"></div>
+</div>
+<div class="kpi" id="zKpi"></div>
+<div class="chart"><h4>その位相余裕の閉ループのステップ応答（ω<sub>n</sub> = 1 rad/s）。細線は PM = 20°・45°・70°</h4><canvas id="cZ" height="230"></canvas><div class="tip"></div></div>
+
+<!-- ================= 8 ================= -->
+<h2 id="s8">8. むだ時間・制御周期と安定（クルマの例）</h2>
+<p>むだ時間 L はゲインを変えずに、位相を <b>ωL [rad]</b> だけ遅らせます。ゲイン交差周波数 ω<sub>c</sub> では位相余裕がちょうど ω<sub>c</sub>L だけ減るので、<b>耐えられるむだ時間の限界（遅れ余裕）</b>は次の式で求められます。</p>
+<div class="eq">遅れ余裕 L<sub>max</sub> = PM [rad] ÷ ω<sub>c</sub> <span class="c">速い制御（ω<sub>c</sub> が大きい）ほど、わずかな遅れで不安定になる</span></div>
+<div class="tbl"><table>
+<tr><th>クルマの遅れの原因</th><th>大きさの目安</th></tr>
+<tr><td>ECU の<b>制御周期</b> T（ゼロ次ホールド：値を次の周期まで保持するため、平均 T/2 遅れる）</td><td>T = 1〜10 ms → 0.5〜5 ms ＋ 計算時間</td></tr>
+<tr><td>CAN などの<b>通信</b>（送信の周期と待ち時間。B の ECU が A のセンサー値を使うとき）</td><td>数 ms〜数十 ms</td></tr>
+<tr><td>センサーの<b>フィルタ</b>（B4 の 9 章）</td><td>数 ms〜数十 ms</td></tr>
+<tr><td>アクチュエーター（油圧ブレーキ・スロットル）の応答</td><td>数十 ms〜100 ms</td></tr>
+<tr><td>カメラの画像処理（車線認識）</td><td>50〜100 ms</td></tr>
+</table></div>
+<p>次の例は、L = K·e<sup>−Ls</sup>/(s(0.2s＋1)) の閉ループです。むだ時間を増やしていくと、行き過ぎが大きくなり、遅れ余裕を超えると振動が大きくなり続けます。</p>
+<div class="calc">
+<div><label>ゲイン K</label><input id="dK" type="number" step="0.5" value="3"></div>
+<div><label>むだ時間 L [s]</label><input id="dL" type="number" step="0.02" value="0.1"></div>
+</div>
+<div class="kpi" id="dKpi"></div>
+<div class="chart"><h4>閉ループのステップ応答（点線：むだ時間なし）</h4><canvas id="cD" height="240"></canvas><div class="tip"></div></div>
+
+<!-- ================= 9 ================= -->
+<h2 id="s9">9. 根軌跡</h2>
+<p>ゲイン K を 0 から ∞ まで変えたとき、閉ループの極（特性方程式 D ＋ K·N = 0 の根）が s 平面の上で描く線を<b>根軌跡</b>と呼びます。<b>K = 0 では開ループの極から出発し、K → ∞ で開ループの零点か無限遠へ向かいます</b>。軌跡が虚軸を横切る K が、安定の限界です。</p>
+<div class="tbl"><table>
+<tr><th>根軌跡の性質</th><th>内容</th></tr>
+<tr><td>本数</td><td>開ループの極の数と同じ</td></tr>
+<tr><td>形</td><td>実軸について上下対称</td></tr>
+<tr><td>実軸の上</td><td>右側にある（実軸上の）極と零点の数の合計が奇数の区間に軌跡がある</td></tr>
+<tr><td>漸近線</td><td>（極の数 − 零点の数）本の線が、等しい角度で無限遠へ向かう</td></tr>
+</table></div>
+<div class="calc">
+<div><label>開ループ L（K は外に出す）</label><select id="lS"><option value="1|1 3 2 0">K/(s(s＋1)(s＋2))</option><option value="1|1 3 3 1">K/(s＋1)³</option><option value="1|1 4 0">K/(s(s＋4))</option><option value="1 3|1 3 2 0">K(s＋3)/(s(s＋1)(s＋2))</option><option value="1|1 2 5 0">K/(s(s²＋2s＋5))</option></select></div>
+<div><label>ゲイン K</label><input id="lK" type="number" step="0.5" value="2"></div>
+</div>
+<div class="kpi" id="lKpi"></div>
+<div class="chart"><h4>根軌跡（点の色：薄い = K が小さい、濃い = K が大きい）、×：今の K の極、灰色の ×：開ループの極、○：零点</h4><canvas id="cL" height="300"></canvas><div class="tip"></div></div>
+<div class="chart"><h4>今の K の閉ループのステップ応答</h4><canvas id="cL2" height="200"></canvas><div class="tip"></div></div>
+
+<!-- ================= 10 ================= -->
+<h2 id="s10">10. 計算ツール：安定余裕と閉ループ応答</h2>
+<p>開ループ伝達関数 L(s) = K × (分子 / 分母) × e<sup>−Ls</sup> の係数を、<b>s の高い次数から順に</b>スペースで区切って入れてください。ゲイン余裕・位相余裕・遅れ余裕、閉ループの極（むだ時間なしの場合）とラウス表の判定、単位フィードバックのステップ応答（むだ時間を含めて数値計算）を表示します。</p>
+<div class="calc">
+<div><label>例を選ぶ</label><select id="tPre"><option value="">（自分で入力）</option><option value="1|0.05 0.6 1 0|4|0" selected>サーボ系 1/(s(0.5s＋1)(0.1s＋1))</option><option value="1|1 3 3 1|6|0">3 つの 1 次遅れ 1/(s＋1)³</option><option value="1|0.2 1 0|3|0.15">むだ時間あり 1/(s(0.2s＋1))</option><option value="0.5 1|1 0 0|1|0">PI 制御 ＋ 積分の対象 (0.5s＋1)/s²</option><option value="1|1 -1|3|0">不安定な対象 1/(s−1)</option></select></div>
+<div><label>分子の係数</label><input id="tN" type="text" value="1"></div>
+<div><label>分母の係数</label><input id="tD" type="text" value="0.05 0.6 1 0"></div>
+<div><label>ゲイン K</label><input id="tK" type="number" step="0.5" value="4"></div>
+<div><label>むだ時間 L [s]</label><input id="tL" type="number" step="0.01" value="0"></div>
+</div>
+<div class="kpi" id="tKpi"></div>
+<div class="chart"><h4>ゲイン [dB]</h4><canvas id="cT1" height="220"></canvas><div class="tip"></div></div>
+<div class="chart"><h4>位相 [°]</h4><canvas id="cT2" height="200"></canvas><div class="tip"></div></div>
+<div class="chart"><h4>ナイキスト線図</h4><canvas id="cT3" height="280"></canvas><div class="tip"></div></div>
+<div class="chart"><h4>閉ループのステップ応答</h4><canvas id="cT4" height="230"></canvas><div class="tip"></div></div>
+</div>
+
+<script>
+const $=id=>document.getElementById(id);
+const dark=matchMedia('(prefers-color-scheme: dark)');
+const css=n=>getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+const G=9.81;
+function prep(cv){const dpr=window.devicePixelRatio||1,w=cv.clientWidth,h=+cv.getAttribute('height');cv.width=w*dpr;cv.height=h*dpr;cv.style.height=h+'px';const c=cv.getContext('2d');c.setTransform(dpr,0,0,dpr,0,0);c.clearRect(0,0,w,h);c.font='12px "Yu Gothic UI",sans-serif';return {c,w,h};}
+const ticks=(lo,hi,n)=>{const st=Math.pow(10,Math.floor(Math.log10((hi-lo)/n)));const s=[1,2,2.5,5,10].map(m=>m*st).find(s=>(hi-lo)/s<=n)||st*10;const a=[];for(let x=Math.ceil(lo/s)*s;x<=hi+1e-9;x+=s)a.push(+x.toFixed(6));return a;};
+function frame(c,box,xr,yr,xl,yl,noGrid){
+  const {l,t,r,b}=box,X=x=>l+(x-xr[0])/(xr[1]-xr[0])*(r-l),Y=y=>b-(y-yr[0])/(yr[1]-yr[0])*(b-t);
+  c.strokeStyle=css('--grid');c.lineWidth=1;c.fillStyle=css('--muted');c.textAlign='right';c.textBaseline='middle';
+  ticks(yr[0],yr[1],5).forEach(y=>{if(!noGrid){c.beginPath();c.moveTo(l,Y(y));c.lineTo(r,Y(y));c.stroke();}c.fillText(y,l-5,Y(y));});
+  c.textAlign='center';c.textBaseline='top';ticks(xr[0],xr[1],7).forEach(x=>c.fillText(x,X(x),b+5));
+  c.strokeStyle=css('--muted');c.beginPath();c.moveTo(l,b);c.lineTo(r,b);c.stroke();
+  c.fillText(xl,(l+r)/2,b+20);c.save();c.translate(12,(t+b)/2);c.rotate(-Math.PI/2);c.fillText(yl,0,-6);c.restore();
+  return {X,Y};
+}
+function tip(cv,html,x,y){const t=cv.parentNode.querySelector('.tip');if(!html){t.style.display='none';return;}t.innerHTML=html;t.style.display='block';const pw=cv.parentNode.clientWidth;t.style.left=Math.max(4,Math.min(x+14,pw-t.offsetWidth-4))+'px';t.style.top=(y+10)+'px';}
+function line(c,pts,X,Y,col,w,dash){c.strokeStyle=col;c.lineWidth=w;c.lineJoin='round';c.setLineDash(dash||[]);c.beginPath();pts.forEach(([x,y],k)=>k?c.lineTo(X(x),Y(y)):c.moveTo(X(x),Y(y)));c.stroke();c.setLineDash([]);}
+function dot(c,x,y,col){c.fillStyle=col;c.strokeStyle=css('--bg');c.lineWidth=2;c.beginPath();c.arc(x,y,5,0,7);c.fill();c.stroke();}
+const num=id=>parseFloat($(id).value);
+function hover(cv,box,pick,draw){const c=cv.getContext('2d'),snap=c.getImageData(0,0,cv.width,cv.height);
+  cv.onmousemove=e=>{const rc=cv.getBoundingClientRect(),mx=e.clientX-rc.left,my=e.clientY-rc.top;if(mx<box.l||mx>box.r){c.putImageData(snap,0,0);tip(cv);return;}
+    c.putImageData(snap,0,0);const h=draw(c,pick(mx,my),mx,my);tip(cv,h,mx,my);};
+  cv.onmouseleave=()=>{c.putImageData(snap,0,0);tip(cv);};}
+const rpm=w=>w*60/(2*Math.PI);
+const ok=x=>Number.isFinite(x),TAU=2*Math.PI;
+// ---- 多項式・複素数・伝達関数 ----
+const pm=(a,b)=>{const r=new Array(a.length+b.length-1).fill(0);a.forEach((x,i)=>b.forEach((y,j)=>r[i+j]+=x*y));return r};
+const cmul=(a,b)=>[a[0]*b[0]-a[1]*b[1],a[0]*b[1]+a[1]*b[0]],cdiv=(a,b)=>{const d=b[0]*b[0]+b[1]*b[1];return[(a[0]*b[0]+a[1]*b[1])/d,(a[1]*b[0]-a[0]*b[1])/d]};
+function roots(c){let a=c.slice();while(a.length&&Math.abs(a[0])<1e-14)a.shift();const n=a.length-1;if(n<1)return[];a=a.map(x=>x/a[0]);let z=[];for(let i=0;i<n;i++){const ang=TAU*i/n+0.4,r=1+Math.max(...a.map(Math.abs));z.push([r*0.5*Math.cos(ang),r*0.5*Math.sin(ang)])}
+ for(let it=0;it<800;it++){let mx=0;for(let i=0;i<n;i++){let p=[1,0];for(let k=1;k<=n;k++){p=cmul(p,z[i]);p[0]+=a[k]}let q=[1,0];for(let j=0;j<n;j++)if(j!==i)q=cmul(q,[z[i][0]-z[j][0],z[i][1]-z[j][1]]);const d=cdiv(p,q);z[i]=[z[i][0]-d[0],z[i][1]-d[1]];mx=Math.max(mx,Math.hypot(d[0],d[1]))}if(mx<1e-12)break}
+ return z.map(([x,y])=>[Math.abs(x)<1e-9?0:x,Math.abs(y)<1e-7?0:y])}
+// 可制御正準形で数値積分。u(t) 関数、むだ時間 L、インパルスは初期状態で
+function tfSim(num,den,uf,T,opt){opt=opt||{};let a=den.slice();while(a.length&&Math.abs(a[0])<1e-14)a.shift();const n=a.length-1,a0=a[0];a=a.map(x=>x/a0);let b=num.map(x=>x/a0);while(b.length<n+1)b.unshift(0);if(b.length>n+1)return null;
+ const D=b[0],C=[];for(let i=1;i<=n;i++)C.push(b[n-i+1]-a[n-i+1]*D);const L=opt.L||0,N=opt.N||4000,dt=T/N,sub=Math.max(1,Math.ceil(dt*Math.max(1,...roots(den).map(p=>Math.hypot(p[0],p[1])))/0.05)),h=dt/sub;
+ const f=(x,u)=>{const d=new Array(n);for(let i=0;i<n-1;i++)d[i]=x[i+1];let s=u;for(let i=0;i<n;i++)s-=a[n-i]*x[i];d[n-1]=s;return d};
+ let x=new Array(n).fill(0);const ud=t=>t<L?0:uf(t-L);if(opt.imp){if(n===0)return null;if(L===0)x[n-1]=1}let impDone=!opt.imp||L===0;const out=[];
+ for(let k=0;k<=N;k++){const t=k*dt;if(!impDone&&t>=L){x[n-1]+=1;impDone=true}const u=opt.imp?0:ud(t);let y=D*u;for(let i=0;i<n;i++)y+=C[i]*x[i];out.push([t,y,opt.imp?(Math.abs(t-L)<dt/2?1:0):u]);if(!ok(y)||Math.abs(y)>1e9)break;
+  for(let s=0;s<sub;s++){const tt=t+s*h,u1=opt.imp?0:ud(tt),u2=opt.imp?0:ud(tt+h/2),u3=opt.imp?0:ud(tt+h);const k1=f(x,u1),x2=x.map((v,i)=>v+k1[i]*h/2),k2=f(x2,u2),x3=x.map((v,i)=>v+k2[i]*h/2),k3=f(x3,u2),x4=x.map((v,i)=>v+k3[i]*h),k4=f(x4,u3);x=x.map((v,i)=>v+h/6*(k1[i]+2*k2[i]+2*k3[i]+k4[i]))}}
+ return out}
+function stepInfo(d,fv){let mx=-1e9,tp=0,ts=0,t10=null,t90=null;d.forEach(([t,y])=>{if(y>mx){mx=y;tp=t}if(t10===null&&y>=0.1*fv)t10=t;if(t90===null&&y>=0.9*fv)t90=t;if(Math.abs(y-fv)>0.02*Math.abs(fv))ts=t});return{os:fv?Math.max(0,(mx-fv)/Math.abs(fv)*100):0,tp,ts,tr:t90!==null&&t10!==null?t90-t10:NaN,settled:ts<d[d.length-1][0]*0.97,mn:Math.min(...d.map(p=>p[1]))}}
+function plotT(id,series,T,xl,yl,yr,extra){const cv=$(id),{c,w,h}=prep(cv),box={l:46,t:12,r:w-12,b:h-38};let lo=Infinity,hi=-Infinity;series.forEach(s=>s.d.forEach(p=>{if(ok(p[1])){lo=Math.min(lo,p[1]);hi=Math.max(hi,p[1])}}));
+ if(yr){lo=yr[0];hi=yr[1]}else{const m=(hi-lo)*0.08||0.5;lo-=m;hi+=m}const {X,Y}=frame(c,box,[0,T],[lo,hi],xl,yl);c.save();c.beginPath();c.rect(box.l,box.t,box.r-box.l,box.b-box.t);c.clip();if(extra)extra(c,X,Y);
+ series.forEach(s=>line(c,s.d.map(p=>[p[0],Math.max(lo-1e3,Math.min(hi+1e3,p[1]))]),X,Y,s.col,s.w||2.5,s.dash));c.restore();
+ hover(cv,box,mx=>Math.max(0,Math.min(T,(mx-box.l)/(box.r-box.l)*T)),(cc,t)=>{let html=`<b>${t.toFixed(2)} s</b>`;series.forEach(s=>{if(!s.name)return;const i=Math.min(s.d.length-1,Math.max(0,Math.round(t/T*(s.d.length-1))));const p=s.d[i];if(!p)return;if(p[1]>=lo&&p[1]<=hi)dot(cc,X(p[0]),Y(p[1]),s.col);html+=`<br>${s.name} ${p[1].toFixed(3)}`});return html});return{X,Y,box,c}}
+const C=n=>css(n);
+// s 平面の描画
+function splane(id,poles,zeros,opt){opt=opt||{};const cv=$(id),{c,w,h}=prep(cv),box={l:46,t:12,r:w-12,b:h-30};const all=poles.concat(zeros||[]),R=opt.R||Math.max(2,...all.map(p=>Math.max(Math.abs(p[0]),Math.abs(p[1]))))*1.25;
+ const xr=[-R*1.7,R*0.45],yr=[-R,R];const X=x=>box.l+(x-xr[0])/(xr[1]-xr[0])*(box.r-box.l),Y=y=>box.b-(y-yr[0])/(yr[1]-yr[0])*(box.b-box.t);
+ if(opt.region)opt.region(c,X,Y,xr,yr,box);
+ c.fillStyle=css('--acc2');c.globalAlpha=0.07;c.fillRect(X(0),box.t,box.r-X(0),box.b-box.t);c.globalAlpha=1;
+ c.strokeStyle=css('--grid');c.lineWidth=1;c.fillStyle=css('--muted');c.textAlign='center';c.textBaseline='top';ticks(xr[0],xr[1],8).forEach(x=>{c.beginPath();c.moveTo(X(x),box.t);c.lineTo(X(x),box.b);c.stroke();c.fillText(x,X(x),box.b+3)});
+ c.textAlign='right';c.textBaseline='middle';ticks(yr[0],yr[1],6).forEach(y=>{c.beginPath();c.moveTo(box.l,Y(y));c.lineTo(box.r,Y(y));c.stroke();c.fillText(y,box.l-4,Y(y))});
+ c.strokeStyle=css('--fg');c.lineWidth=1.4;c.beginPath();c.moveTo(box.l,Y(0));c.lineTo(box.r,Y(0));c.moveTo(X(0),box.t);c.lineTo(X(0),box.b);c.stroke();
+ c.fillStyle=css('--muted');c.textAlign='right';c.textBaseline='top';c.fillText('虚部 jω',X(0)-4,box.t+2);c.textAlign='right';c.fillText('実部 σ',box.r-2,Y(0)+3);c.fillStyle=css('--acc2');c.fillText('不安定（右半分）',box.r-2,box.t+2);c.fillStyle=css('--acc3');c.textAlign='left';c.fillText('安定（左半分）',box.l+4,box.t+2);
+ c.lineWidth=2.5;poles.forEach(([x,y])=>{const px=X(x),py=Y(y),s=6;c.strokeStyle=x>1e-9?css('--acc2'):css('--acc');c.beginPath();c.moveTo(px-s,py-s);c.lineTo(px+s,py+s);c.moveTo(px+s,py-s);c.lineTo(px-s,py+s);c.stroke()});
+ (zeros||[]).forEach(([x,y])=>{c.strokeStyle=css('--acc4');c.beginPath();c.arc(X(x),Y(y),6,0,7);c.stroke()});
+ hover(cv,box,(mx,my)=>[xr[0]+(mx-box.l)/(box.r-box.l)*(xr[1]-xr[0]),yr[0]+(box.b-my)/(box.b-box.t)*(yr[1]-yr[0])],(cc,p)=>`σ = ${p[0].toFixed(2)}、ω = ${p[1].toFixed(2)}`);return{X,Y}}
+// ---- 周波数応答（B4・B5 共通） ----
+const DEGR=180/Math.PI;
+const logspace=(a,b,n)=>Array.from({length:n},(_,i)=>Math.pow(10,a+(b-a)*i/(n-1)));
+const trim=p=>{let a=p.slice();while(a.length>1&&Math.abs(a[0])<1e-14)a.shift();return a};
+const padd=(a,b)=>{const n=Math.max(a.length,b.length),r=new Array(n).fill(0);a.forEach((x,i)=>r[n-a.length+i]+=x);b.forEach((x,i)=>r[n-b.length+i]+=x);return r};
+function cpv(p,w){let r=[0,0];for(const c of p){r=cmul(r,[0,w]);r[0]+=c}return r}
+// G(jω)：位相は根ごとの角度の和で求めるので、連続につながる
+function fr(num,den,ws,L){num=trim(num);den=trim(den);const Z=roots(num),P=roots(den),k=num[0]/den[0];L=L||0;
+ return ws.map(w=>{const g=cdiv(cpv(num,w),cpv(den,w)),m=Math.hypot(g[0],g[1]);let ph=k<0?-180:0;
+  Z.forEach(z=>ph+=Math.atan2(w-z[1],-z[0])*DEGR);P.forEach(p=>ph-=Math.atan2(w-p[1],-p[0])*DEGR);ph-=w*L*DEGR;
+  return{w,m,db:20*Math.log10(m),ph,re:m*Math.cos(ph/DEGR),im:m*Math.sin(ph/DEGR)}})}
+const wrap180=x=>((x+180)%360+360)%360-180;
+// ゲイン余裕・位相余裕（最初の交差を使う）
+function margins(F){let gm=null,pm=null,wc=null,wp=null;
+ for(let i=1;i<F.length;i++){const a=F[i-1],b=F[i];
+  if(pm===null&&a.db>=0&&b.db<0){const t=a.db/(a.db-b.db);wc=a.w*Math.pow(b.w/a.w,t);pm=wrap180(a.ph+(b.ph-a.ph)*t+180)}
+  const ka=Math.floor((a.ph+180)/360),kb=Math.floor((b.ph+180)/360);
+  if(gm===null&&kb<ka){const lv=kb*360+180,t=(a.ph-lv)/(a.ph-b.ph);wp=a.w*Math.pow(b.w/a.w,t);gm=-(a.db+(b.db-a.db)*t)}}
+ return{gm,pm,wc,wp,dm:pm!==null&&wc?pm/DEGR/wc:null}}
+const fmtW=x=>x>=1?String(+x.toPrecision(3)):String(+x.toPrecision(2));
+// 横軸が対数のグラフ
+function plotF(id,series,wr,yr,yl,opt){opt=opt||{};const cv=$(id),{c,w,h}=prep(cv),box={l:50,t:12,r:w-12,b:h-38};
+ const X=x=>box.l+(Math.log10(x)-wr[0])/(wr[1]-wr[0])*(box.r-box.l),Y=y=>box.b-(y-yr[0])/(yr[1]-yr[0])*(box.b-box.t);
+ c.lineWidth=1;for(let e=Math.floor(wr[0]);e<=Math.ceil(wr[1]);e++)for(let m=1;m<10;m++){const x=m*Math.pow(10,e),lx=Math.log10(x);if(lx<wr[0]-1e-9||lx>wr[1]+1e-9)continue;
+  c.strokeStyle=css('--grid');c.globalAlpha=m===1?1:0.4;c.beginPath();c.moveTo(X(x),box.t);c.lineTo(X(x),box.b);c.stroke();c.globalAlpha=1;
+  if(m===1){c.fillStyle=css('--muted');c.textAlign='center';c.textBaseline='top';c.fillText(fmtW(x),X(x),box.b+5)}}
+ c.textAlign='right';c.textBaseline='middle';(opt.yt||ticks(yr[0],yr[1],6)).forEach(y=>{c.strokeStyle=css('--grid');c.beginPath();c.moveTo(box.l,Y(y));c.lineTo(box.r,Y(y));c.stroke();c.fillStyle=css('--muted');c.fillText(y,box.l-5,Y(y))});
+ c.strokeStyle=css('--muted');c.beginPath();c.moveTo(box.l,box.b);c.lineTo(box.r,box.b);c.stroke();c.textAlign='center';c.textBaseline='top';c.fillText(opt.xl||'角周波数 ω [rad/s]（対数目盛）',(box.l+box.r)/2,box.b+20);
+ c.save();c.translate(12,(box.t+box.b)/2);c.rotate(-Math.PI/2);c.fillText(yl,0,-6);c.restore();
+ c.save();c.beginPath();c.rect(box.l,box.t,box.r-box.l,box.b-box.t);c.clip();if(opt.extra)opt.extra(c,X,Y,box);
+ series.forEach(s=>line(c,s.d.filter(p=>p[0]>0&&ok(p[1])).map(p=>[p[0],Math.max(yr[0]-1e3,Math.min(yr[1]+1e3,p[1]))]),X,Y,s.col,s.w||2.5,s.dash));c.restore();
+ hover(cv,box,mx=>Math.pow(10,wr[0]+(mx-box.l)/(box.r-box.l)*(wr[1]-wr[0])),(cc,wv)=>{let html=`<b>ω = ${fmtW(wv)} rad/s</b>（${fmtW(wv/TAU)} Hz）`;
+  series.forEach(s=>{if(!s.name||!s.d.length)return;let bi=0,bd=1e9;s.d.forEach((p,i)=>{const d=Math.abs(Math.log10(p[0]/wv));if(d<bd){bd=d;bi=i}});const p=s.d[bi];if(p[1]>=yr[0]&&p[1]<=yr[1])dot(cc,X(p[0]),Y(p[1]),s.col);html+=`<br>${s.name} ${p[1].toFixed(2)}${opt.unit||''}`});return html});return{X,Y,box,c}}
+// ナイキスト線図（ω > 0 は実線、ω < 0 は点線）
+function plotN(id,list,opt){opt=opt||{};const cv=$(id),{c,w,h}=prep(cv),box={l:50,t:12,r:w-12,b:h-34},Rm=opt.R||8;
+ let x0=-1.4,x1=1.2,y0=-1.2,y1=1.2;list.forEach(s=>s.F.forEach(p=>{if(Math.hypot(p.re,p.im)<Rm){x0=Math.min(x0,p.re);x1=Math.max(x1,p.re);y0=Math.min(y0,p.im,-p.im);y1=Math.max(y1,p.im,-p.im)}}));
+ const mx_=(x1-x0)*0.08,my_=(y1-y0)*0.08;x0-=mx_;x1+=mx_;y0-=my_;y1+=my_;const sx=(box.r-box.l)/(x1-x0),sy=(box.b-box.t)/(y1-y0),k=Math.min(sx,sy),cx=(x0+x1)/2,cy=(y0+y1)/2;
+ const X=x=>(box.l+box.r)/2+(x-cx)*k,Y=y=>(box.t+box.b)/2-(y-cy)*k,iX=px=>cx+(px-(box.l+box.r)/2)/k,iY=py=>cy-(py-(box.t+box.b)/2)/k;
+ c.strokeStyle=css('--grid');c.lineWidth=1;c.fillStyle=css('--muted');c.textAlign='center';c.textBaseline='top';ticks(iX(box.l),iX(box.r),8).forEach(x=>{c.beginPath();c.moveTo(X(x),box.t);c.lineTo(X(x),box.b);c.stroke();c.fillText(x,X(x),box.b+3)});
+ c.textAlign='right';c.textBaseline='middle';ticks(iY(box.b),iY(box.t),6).forEach(y=>{c.beginPath();c.moveTo(box.l,Y(y));c.lineTo(box.r,Y(y));c.stroke();c.fillText(y,box.l-4,Y(y))});
+ c.save();c.beginPath();c.rect(box.l,box.t,box.r-box.l,box.b-box.t);c.clip();
+ c.strokeStyle=css('--fg');c.lineWidth=1.3;c.beginPath();c.moveTo(box.l,Y(0));c.lineTo(box.r,Y(0));c.moveTo(X(0),box.t);c.lineTo(X(0),box.b);c.stroke();
+ c.strokeStyle=css('--muted');c.setLineDash([3,4]);c.beginPath();c.arc(X(0),Y(0),k,0,7);c.stroke();c.setLineDash([]);
+ if(opt.extra)opt.extra(c,X,Y,k);
+ list.forEach(s=>{const pts=s.F.filter(p=>Math.hypot(p.re,p.im)<Rm*4).map(p=>[p.re,p.im]);line(c,pts,X,Y,s.col,s.w||2.5);line(c,pts.map(p=>[p[0],-p[1]]),X,Y,s.col,1.2,[5,4]);
+  for(let i=Math.floor(pts.length*0.3);i<pts.length-2;i+=Math.floor(pts.length/4)){const a=pts[i],b=pts[i+2],ax=X(b[0]),ay=Y(b[1]),an=Math.atan2(ay-Y(a[1]),ax-X(a[0]));if(!ok(an))continue;c.fillStyle=s.col;c.beginPath();c.moveTo(ax,ay);c.lineTo(ax-9*Math.cos(an-0.4),ay-9*Math.sin(an-0.4));c.lineTo(ax-9*Math.cos(an+0.4),ay-9*Math.sin(an+0.4));c.fill()}});
+ c.restore();c.strokeStyle=css('--acc2');c.lineWidth=2.5;const px=X(-1),py=Y(0);c.beginPath();c.moveTo(px-7,py);c.lineTo(px+7,py);c.moveTo(px,py-7);c.lineTo(px,py+7);c.stroke();c.fillStyle=css('--acc2');c.textAlign='center';c.textBaseline='bottom';c.fillText('−1',px,py-8);
+ c.fillStyle=css('--muted');c.textAlign='right';c.textBaseline='top';c.fillText('実部',box.r-2,Y(0)+3);c.textAlign='left';c.fillText('虚部',X(0)+4,box.t+2);
+ hover(cv,box,(mx,my)=>[mx,my],(cc,p)=>{let best=null,bd=1e9;list.forEach(s=>s.F.forEach(q=>{const d=Math.hypot(X(q.re)-p[0],Y(q.im)-p[1]);if(d<bd){bd=d;best=[q,s]}}));if(!best||bd>30)return`実部 ${iX(p[0]).toFixed(2)}、虚部 ${iY(p[1]).toFixed(2)}`;const q=best[0];dot(cc,X(q.re),Y(q.im),best[1].col);return`<b>ω = ${fmtW(q.w)} rad/s</b><br>大きさ ${q.m.toFixed(3)}（${q.db.toFixed(1)} dB）<br>位相 ${q.ph.toFixed(1)}°`});return{X,Y}}
+// 単位フィードバック u = K(r − y(t−L))、r はステップ 1。むだ時間はループの中
+function clSim(num,den,K,L,T,N){let a=trim(den);const n=a.length-1,a0=a[0];a=a.map(x=>x/a0);let b=trim(num).map(x=>x/a0);while(b.length<n+1)b.unshift(0);if(b.length>n+1||n<1)return null;
+ const D=b[0],C=[];for(let i=1;i<=n;i++)C.push(b[n-i+1]-a[n-i+1]*D);N=N||2000;const dt=T/N,cp=roots(padd(den,trim(num).map(x=>x*K))),fast=Math.max(1,...cp.map(p=>Math.hypot(p[0],p[1])),...roots(den).map(p=>Math.hypot(p[0],p[1]))),sub=Math.max(1,Math.ceil(dt*fast/0.03)),h=dt/sub,lag=Math.round((L||0)/h);
+ const f=(x,u)=>{const d=new Array(n);for(let i=0;i<n-1;i++)d[i]=x[i+1];let s=u;for(let i=0;i<n;i++)s-=a[n-i]*x[i];d[n-1]=s;return d};
+ let x=new Array(n).fill(0),yo=0;const hist=[],out=[];
+ for(let k=0;k<=N;k++){let y=0;for(let i=0;i<n;i++)y+=C[i]*x[i];y+=D*K*(1-(hist.length>lag?hist[hist.length-1-lag]:0));out.push([k*dt,y,1]);if(!ok(y)||Math.abs(y)>1e6)break;
+  for(let s=0;s<sub;s++){let ys=0;for(let i=0;i<n;i++)ys+=C[i]*x[i];hist.push(ys+D*yo);const yd=hist.length>lag?hist[hist.length-1-lag]:0,u=K*(1-yd);yo=u;
+   const k1=f(x,u),k2=f(x.map((v,i)=>v+k1[i]*h/2),u),k3=f(x.map((v,i)=>v+k2[i]*h/2),u),k4=f(x.map((v,i)=>v+k3[i]*h),u);x=x.map((v,i)=>v+h/6*(k1[i]+2*k2[i]+2*k3[i]+k4[i]))}}
+ return out}
+// ラウス表
+function routh(a0){const a=trim(a0),n=a.length-1,w=Math.ceil((n+1)/2),rows=[[],[]],note=[];a.forEach((c,i)=>rows[i%2].push(c));rows.forEach(r=>{while(r.length<w)r.push(0)});
+ for(let i=2;i<=n;i++){const p=rows[i-2];
+  if(rows[i-1].every(x=>Math.abs(x)<1e-12)){const deg=n-(i-2);rows[i-1]=p.map((c,j)=>c*(deg-2*j));rows[i-1].fakeAux=true;note.push(`s<sup>${deg-1}</sup> の行がすべて 0 → 1 つ上の行の補助方程式を微分した係数で置き換え（虚軸の上か、原点対称の極がある）`)}
+  const q=rows[i-1];if(Math.abs(q[0])<1e-12){q[0]=1e-6;note.push(`s<sup>${n-i+1}</sup> の行の先頭が 0 → 小さな正の数 ε で置き換え`)}
+  const r=[];for(let j=0;j<w;j++)r.push((q[0]*(p[j+1]||0)-p[0]*(q[j+1]||0))/q[0]);rows.push(r)}
+ const col=rows.slice(0,n+1).map(r=>r[0]);let ch=0;for(let i=1;i<col.length;i++)if(Math.sign(col[i])*Math.sign(col[i-1])<0)ch++;return{rows:rows.slice(0,n+1),col,ch,note,n}}
+const fmtP=p=>Math.abs(p[1])<1e-9?p[0].toFixed(3):`${p[0].toFixed(3)} ${p[1]>0?'+':'−'} j${Math.abs(p[1]).toFixed(3)}`;
+const polyStr=a=>{a=trim(a);const n=a.length-1;let s='';a.forEach((c,i)=>{if(Math.abs(c)<1e-12)return;const e=n-i,ac=Math.abs(c),cs=(ac===1&&e>0)?'':String(+ac.toPrecision(4));s+=(s?(c<0?' − ':' ＋ '):(c<0?'−':''))+cs+(e>1?`s<sup>${e}</sup>`:e===1?'s':'')});return s||'0'};
+// ---- B5 ----
+const phT=(lo,hi)=>{const st=hi-lo<=200?45:hi-lo<=450?90:hi-lo<=1000?180:360,a=[];for(let x=Math.ceil(lo/st)*st;x<=hi+1e-9;x+=st)a.push(x);return a};
+const rngOf=(arr,lo,hi,pad)=>{let a=Math.min(...arr),b=Math.max(...arr);a=Math.max(lo,a);b=Math.min(hi,b);if(b-a<1){a-=1;b+=1}const m=(b-a)*(pad||0.08);return[a-m,b+m]};
+const parse=s=>s.trim().split(/[\s,]+/).filter(x=>x!=='').map(Number);
+const stab=P=>P.every(p=>p[0]<-1e-7)?0:P.every(p=>p[0]<1e-7)?1:2,STX=['安定','安定限界','不安定'];
+const polesHTML=P=>P.map(fmtP).join('<br>');
+// 余裕の矢印つきボード線図
+function bodeM(idG,idP,F,mg,wr){const dbs=F.map(p=>p.db).filter(ok),phs=F.map(p=>p.ph).filter(ok),gy=rngOf(dbs,-100,100),pr=rngOf(phs,-720,180,0.05),py=[Math.floor(pr[0]/45)*45,Math.ceil(pr[1]/45)*45];
+ const arr=(c,X,Y,x,y0,y1,colr)=>{line(c,[[x,y0],[x,y1]],X,Y,colr,3);const py_=Y(y1),dir=Y(y1)>Y(y0)?-1:1;c.fillStyle=colr;c.beginPath();c.moveTo(X(x),py_);c.lineTo(X(x)-6,py_+dir*9);c.lineTo(X(x)+6,py_+dir*9);c.fill()};
+ plotF(idG,[{d:F.map(p=>[p.w,p.db]),col:css('--acc'),name:'|L|'}],wr,gy,'ゲイン [dB]',{unit:' dB',extra:(c,X,Y)=>{line(c,[[1e-9,0],[1e9,0]],X,Y,css('--muted'),1.2,[4,4]);if(mg.wp){line(c,[[mg.wp,-1e3],[mg.wp,1e3]],X,Y,css('--acc2'),1,[3,3]);arr(c,X,Y,mg.wp,-mg.gm,0,css('--acc2'))}if(mg.wc)line(c,[[mg.wc,-1e3],[mg.wc,1e3]],X,Y,css('--acc3'),1,[3,3])}});
+ plotF(idP,[{d:F.map(p=>[p.w,p.ph]),col:css('--acc'),name:'∠L'}],wr,py,'位相 [°]',{unit:'°',yt:phT(py[0],py[1]),extra:(c,X,Y)=>{line(c,[[1e-9,-180],[1e9,-180]],X,Y,css('--acc2'),1.2,[4,4]);if(mg.wc){line(c,[[mg.wc,-1e4],[mg.wc,1e4]],X,Y,css('--acc3'),1,[3,3]);arr(c,X,Y,mg.wc,mg.phc-mg.pm,mg.phc,css('--acc3'))}if(mg.wp)line(c,[[mg.wp,-1e4],[mg.wp,1e4]],X,Y,css('--acc2'),1,[3,3])}})}
+function marg2(F){const m=margins(F);if(m.wc){let i=F.findIndex(p=>p.w>=m.wc);i=Math.max(1,i);m.phc=F[i-1].ph+(F[i].ph-F[i-1].ph)*0.5}return m}
+const gmTxt=m=>m.gm!==null?m.gm.toFixed(1)+' dB':'∞',pmTxt=m=>m.pm!==null?m.pm.toFixed(1)+'°':'—';
+// 2章
+function pRun(){const a=parse($('pC').value);if(a.length<2||!a.every(ok)||a[0]===0){$('pKpi').innerHTML='<div><small>入力</small><b class="warn">係数を 2 つ以上、数字で入れてください</b></div>';return}
+ const P=roots(a),s=stab(P),sg=a.every(x=>x>0)||a.every(x=>x<0);
+ $('pKpi').innerHTML=`<div><small>特性方程式</small><b style="font-size:1em">${polyStr(a)} = 0</b></div><div><small>係数の符号（必要条件）</small><b class="${sg?'':'warn'}">${sg?'すべて同じ符号':'満たさない'}</b><small>${sg?'これだけでは安定とは限らない':'→ 安定ではない'}</small></div><div><small>極</small><b style="font-size:.95em">${polesHTML(P)}</b></div><div><small>判定</small><b class="${s?'warn':''}">${STX[s]}</b></div>`;
+ splane('cP',P,[])}
+// 3章
+function rRun(){const a=parse($('rC').value);if(a.length<2||!a.every(ok)||a[0]===0){$('rKpi').innerHTML='<div><small>入力</small><b class="warn">係数を 2 つ以上、数字で入れてください</b></div>';$('rTbl').innerHTML='';return}
+ const R=routh(a),P=roots(a),nr=P.filter(p=>p[0]>1e-7).length,fm=x=>Math.abs(x)<1e-9?'0':Math.abs(x-1e-6)<1e-12?'ε':(+x.toPrecision(4)).toString();
+ $('rKpi').innerHTML=`<div><small>最初の列の符号の変化</small><b class="${R.ch?'warn':''}">${R.ch} 回</b><small>= 右半分の極の数</small></div><div><small>判定</small><b class="${R.ch||R.note.length?'warn':''}">${R.ch?'不安定':R.note.some(t=>t.includes('すべて 0'))?'安定限界（虚軸の上に極）':'安定'}</b></div><div><small>確認：根を計算すると右半分に</small><b>${nr} 個</b><small>${polesHTML(P)}</small></div>`;
+ $('rTbl').innerHTML=`<table class="num" style="width:auto;min-width:50%"><tr><th>行</th>${R.rows[0].map((_,j)=>`<th>${j?'':'最初の列'}</th>`).join('')}</tr>${R.rows.map((r,i)=>`<tr><td>s<sup>${R.n-i}</sup></td>${r.map((x,j)=>`<td style="${j===0?'font-weight:bold;'+(x<0?'color:#d0402c':''):''}">${fm(x)}</td>`).join('')}</tr>`).join('')}</table>${R.note.map(t=>`<p class="note">※ ${t}</p>`).join('')}`}
+// 4章
+function fRun(){const K=num('fK');if(!ok(K)||K<=0)return;const P=roots([1,3,3,1+K]),s=stab(P),d=clSim([1],[1,3,3,1],K,0,20,2000),y=d.map(q=>q[1]);
+ $('fKpi').innerHTML=`<div><small>ω = √3 rad/s での |L| = K/8</small><b class="${K>=8?'warn':''}">${(K/8).toFixed(2)}</b><small>1 周ごとに ${(K/8).toFixed(2)} 倍</small></div><div><small>閉ループの極</small><b style="font-size:.95em">${polesHTML(P)}</b></div><div><small>判定</small><b class="${s?'warn':''}">${STX[s]}</b><small>定常値 K/(1＋K) = ${(K/(1+K)).toFixed(3)}</small></div>`;
+ const hi=Math.min(4,Math.max(1.6,...y.filter(ok))),lo=Math.max(-2,Math.min(0,...y.filter(ok)));
+ plotT('cF',[{d,col:C('--acc'),name:'出力'}],20,'時間 [s]','出力',[lo-0.1,hi+0.1],(c,X,Y)=>{line(c,[[0,1],[20,1]],X,Y,C('--muted'),1,[4,4]);line(c,[[0,K/(1+K)],[20,K/(1+K)]],X,Y,C('--acc3'),1,[2,3])})}
+// 5章
+function nRun(){const K=num('nK');if(!ok(K)||K<=0)return;const F=fr([K],[1,3,3,1],logspace(-2,2,1200)),x=-K/8,s=K<8?0:K===8?1:2;
+ $('nKpi').innerHTML=`<div><small>負の実軸を横切る点</small><b class="${s?'warn':''}">${x.toFixed(3)}</b><small>ω = √3 = 1.732 rad/s</small></div><div><small>点 −1 との関係</small><b class="${s?'warn':''}">${s===0?'−1 を左に見て通る':s===1?'−1 の上を通る':'−1 を回り込む'}</b></div><div><small>判定</small><b class="${s?'warn':''}">${STX[s]}</b><small>ゲイン余裕 ${(20*Math.log10(8/K)).toFixed(1)} dB</small></div>`;
+ plotN('cN',[{F,col:C('--acc')}],{R:Math.max(2,K*1.2)})}
+// 6章
+function mRun(){const K=num('mK');if(!ok(K)||K<=0)return;const F=fr([K],[0.05,0.6,1,0],logspace(-1.5,2.5,800)),m=marg2(F),P=roots([0.05,0.6,1,K]),s=stab(P);
+ $('mKpi').innerHTML=`<div><small>ゲイン余裕 GM</small><b class="${m.gm!==null&&m.gm<10?'warn':''}">${gmTxt(m)}</b><small>ω<sub>π</sub> = ${m.wp?m.wp.toFixed(2):'—'} rad/s・あと ${m.gm!==null?Math.pow(10,m.gm/20).toFixed(2):'∞'} 倍で不安定</small></div><div><small>位相余裕 PM</small><b class="${m.pm!==null&&m.pm<40?'warn':''}">${pmTxt(m)}</b><small>ω<sub>c</sub> = ${m.wc?m.wc.toFixed(2):'—'} rad/s</small></div><div><small>遅れ余裕</small><b>${m.dm!==null&&m.pm>0?(m.dm*1000).toFixed(0)+' ms':'—'}</b></div><div><small>判定（閉ループの極）</small><b class="${s?'warn':''}">${STX[s]}</b><small>K = 12 で安定限界</small></div>`;
+ bodeM('cM1','cM2',F,m,[-1.5,2.5])}
+// 7章
+const pmOf=z=>Math.atan(2*z/Math.sqrt(Math.sqrt(1+4*z**4)-2*z*z))*DEGR,mpOf=z=>z<1?Math.exp(-z*Math.PI/Math.sqrt(1-z*z))*100:0,mrOf=z=>z<0.707?1/(2*z*Math.sqrt(1-z*z)):1;
+const zOf=pm=>{let a=1e-4,b=3;for(let i=0;i<60;i++){const m=(a+b)/2;pmOf(m)<pm?a=m:b=m}return(a+b)/2};
+function zTable(){$('zTbl').innerHTML=`<table class="num"><tr><th>減衰比 ζ</th>${[0.1,0.2,0.3,0.4,0.5,0.6,0.7,0.8,1].map(z=>`<th>${z}</th>`).join('')}</tr><tr><td>位相余裕 PM</td>${[0.1,0.2,0.3,0.4,0.5,0.6,0.7,0.8,1].map(z=>`<td>${pmOf(z).toFixed(0)}°</td>`).join('')}</tr><tr><td>100ζ（目安）</td>${[0.1,0.2,0.3,0.4,0.5,0.6,0.7,0.8,1].map(z=>`<td>${(100*z).toFixed(0)}°</td>`).join('')}</tr><tr><td>オーバーシュート</td>${[0.1,0.2,0.3,0.4,0.5,0.6,0.7,0.8,1].map(z=>`<td>${mpOf(z).toFixed(0)}%</td>`).join('')}</tr><tr><td>共振ピーク M<sub>r</sub></td>${[0.1,0.2,0.3,0.4,0.5,0.6,0.7,0.8,1].map(z=>`<td>${mrOf(z).toFixed(2)}</td>`).join('')}</tr></table>`}
+function zRun(){const pm=num('zP');if(!ok(pm)||pm<=0||pm>=90)return;const z=zOf(pm),Tm=20,sr=zz=>tfSim([1],[1,2*zz,1],t=>1,Tm,{N:1500});
+ $('zKpi').innerHTML=`<div><small>閉ループの減衰比 ζ</small><b>${z.toFixed(3)}</b><small>目安 PM/100 = ${(pm/100).toFixed(2)}</small></div><div><small>オーバーシュート</small><b class="${mpOf(z)>25?'warn':''}">${mpOf(z).toFixed(1)}%</b></div><div><small>共振ピーク M<sub>r</sub></small><b>${mrOf(z).toFixed(2)}</b><small>${(20*Math.log10(mrOf(z))).toFixed(1)} dB</small></div>`;
+ const th=[20,45,70].map((p,i)=>({d:sr(zOf(p)),col:C(['--acc2','--muted','--acc3'][i]),w:1.2,name:'PM '+p+'°'}));th.push({d:sr(z),col:C('--acc'),w:3,name:'PM '+pm+'°'});
+ plotT('cZ',th,Tm,'時間 [s]（ω<sub>n</sub>t）'.replace(/<[^>]+>/g,''),'出力',[0,1.9],(c,X,Y)=>line(c,[[0,1],[Tm,1]],X,Y,C('--muted'),1,[4,4]))}
+// 8章
+function dRun(){const K=num('dK'),L=Math.max(0,num('dL')||0);if(!ok(K)||K<=0)return;const nm=[K],dn=[0.2,1,0],ws=logspace(-1,2.5,800),m0=margins(fr(nm,dn,ws)),m1=margins(fr(nm,dn,ws,L)),Tm=8;
+ const d0=clSim([1],dn,K,0,Tm,2000),d1=clSim([1],dn,K,L,Tm,2000),y=d1.map(q=>q[1]).filter(ok),st=m1.pm!==null&&m1.pm>0&&(m1.gm===null||m1.gm>0);
+ $('dKpi').innerHTML=`<div><small>位相余裕（むだ時間なし）</small><b>${pmTxt(m0)}</b><small>ω<sub>c</sub> = ${m0.wc?m0.wc.toFixed(2):'—'} rad/s</small></div><div><small>遅れ余裕 L<sub>max</sub></small><b>${m0.dm!==null?(m0.dm*1000).toFixed(0)+' ms':'—'}</b></div><div><small>位相余裕（むだ時間あり）</small><b class="${m1.pm!==null&&m1.pm<30?'warn':''}">${pmTxt(m1)}</b><small>ω<sub>c</sub>L = ${m0.wc?(m0.wc*L*DEGR).toFixed(1):'—'}° 減る</small></div><div><small>判定</small><b class="${st?'':'warn'}">${st?'安定':'不安定'}</b></div>`;
+ plotT('cD',[{d:d0,col:C('--acc3'),w:1.6,dash:[6,4],name:'L = 0'},{d:d1,col:C('--acc'),name:'L = '+L+' s'}],Tm,'時間 [s]','出力',[Math.max(-1.5,Math.min(0,...y))-0.1,Math.min(3.5,Math.max(1.6,...y))+0.1],(c,X,Y)=>line(c,[[0,1],[Tm,1]],X,Y,C('--muted'),1,[4,4]))}
+// 9章
+function lRun(){const [a,b]=$('lS').value.split('|'),N=parse(a),D=parse(b),K=num('lK');if(!ok(K)||K<0)return;const op=roots(D),oz=roots(N),cpK=k=>roots(padd(D,N.map(x=>x*k))),P=cpK(K),s=stab(P);
+ const Ks=logspace(-3,3.3,500),pts=Ks.map(k=>[k,cpK(k)]);let kc=null;for(let i=1;i<pts.length;i++){const m0=Math.max(...pts[i-1][1].map(p=>p[0])),m1=Math.max(...pts[i][1].map(p=>p[0]));if(m0<0&&m1>=0){let lo=pts[i-1][0],hi=pts[i][0];for(let j=0;j<50;j++){const mid=Math.sqrt(lo*hi);Math.max(...cpK(mid).map(p=>p[0]))<0?lo=mid:hi=mid}kc=lo;break}}
+ const R=Math.max(3,...op.map(p=>Math.hypot(p[0],p[1])*1.6),...P.map(p=>Math.hypot(p[0],p[1])*1.15));
+ $('lKpi').innerHTML=`<div><small>閉ループの極（K = ${K}）</small><b style="font-size:.95em">${polesHTML(P)}</b></div><div><small>判定</small><b class="${s?'warn':''}">${STX[s]}</b></div><div><small>安定の限界</small><b>${kc!==null?'K = '+kc.toFixed(2):'なし（どの K でも安定）'}</b><small>${kc!==null?'これより大きいと不安定':''}</small></div>`;
+ splane("cL",P,oz,{R,region:(c,X,Y,xr,yr,box)=>{c.save();c.beginPath();c.rect(box.l,box.t,box.r-box.l,box.b-box.t);c.clip();pts.forEach(([k,ps],i)=>{c.fillStyle=css('--acc4');c.globalAlpha=0.15+0.75*i/pts.length;ps.forEach(p=>{c.beginPath();c.arc(X(p[0]),Y(p[1]),1.8,0,7);c.fill()})});c.globalAlpha=1;c.strokeStyle=css('--muted');c.lineWidth=2;op.forEach(([x,y])=>{const px=X(x),py=Y(y);c.beginPath();c.moveTo(px-5,py-5);c.lineTo(px+5,py+5);c.moveTo(px+5,py-5);c.lineTo(px-5,py+5);c.stroke()});c.restore()}});
+ const d=K>0?clSim(N,D,K,0,20,2000):[],y=d.map(q=>q[1]).filter(ok);plotT('cL2',[{d,col:C('--acc'),name:'出力'}],20,'時間 [s]','出力',[Math.max(-2,Math.min(0,...y))-0.1,Math.min(4,Math.max(1.5,...y))+0.1],(c,X,Y)=>line(c,[[0,1],[20,1]],X,Y,C('--muted'),1,[4,4]))}
+// 10章
+function tRun(){const nm=parse($('tN').value),dn=parse($('tD').value),K=num('tK'),L=Math.max(0,num('tL')||0),err=m=>$('tKpi').innerHTML=`<div><small>入力</small><b class="warn">${m}</b></div>`;
+ if(!nm.length||!dn.length||![...nm,...dn].every(ok)||!ok(K)||K<=0)return err('係数と K（正の数）を数字で入れてください');const D=trim(dn),N=trim(nm);if(D.length<2||N.length>D.length)return err('分母の次数は 1 以上、分子の次数は分母以下にしてください');
+ const F=fr(N.map(x=>x*K),D,logspace(-2,3,1200),L),m=marg2(F),cp=roots(padd(D,N.map(x=>x*K))),s=stab(cp),R=routh(padd(D,N.map(x=>x*K))),op=roots(D),opu=op.filter(p=>p[0]>1e-7).length;
+ const fast=Math.max(0.05,...cp.map(p=>Math.abs(p[0])).filter(x=>x>1e-6)),slow=Math.min(...cp.map(p=>Math.abs(p[0])).filter(x=>x>1e-6).concat([fast])),Tm=Math.min(60,Math.max(4,6/slow+3*L)),d=clSim(N,D,K,L,Tm,3000)||[],y=d.map(q=>q[1]).filter(ok);
+ $('tKpi').innerHTML=`<div><small>ゲイン余裕</small><b class="${m.gm!==null&&m.gm<6?'warn':''}">${gmTxt(m)}</b><small>${m.wp?'ω<sub>π</sub> = '+fmtW(m.wp)+' rad/s':'位相が −180° にならない'}</small></div><div><small>位相余裕</small><b class="${m.pm!==null&&m.pm<30?'warn':''}">${pmTxt(m)}</b><small>${m.wc?'ω<sub>c</sub> = '+fmtW(m.wc)+' rad/s':'0 dB を横切らない'}</small></div><div><small>遅れ余裕（あと何秒遅れてよいか）</small><b>${m.dm!==null&&m.pm>0?(m.dm*1000).toFixed(0)+' ms':'—'}</b></div>
+ <div><small>閉ループの極（むだ時間なし）</small><b style="font-size:.95em">${polesHTML(cp)}</b></div><div><small>判定（むだ時間なし）</small><b class="${s?'warn':''}">${STX[s]}</b><small>ラウス表の符号変化 ${R.ch} 回${opu?`・開ループの不安定な極 ${opu} 個（ナイキストは一般の形で判定）`:''}</small></div>`;
+ bodeM('cT1','cT2',F,m,[-2,3]);plotN('cT3',[{F,col:C('--acc')}],{R:4});
+ plotT('cT4',[{d,col:C('--acc'),name:'出力'}],Tm,'時間 [s]','出力',[Math.max(-3,Math.min(0,...y))-0.1,Math.min(4,Math.max(1.5,...y))+0.1],(c,X,Y)=>line(c,[[0,1],[Tm,1]],X,Y,C('--muted'),1,[4,4]))}
+
+$('tPre').onchange=()=>{const v=$('tPre').value;if(v){const [a,b,k,l]=v.split('|');$('tN').value=a;$('tD').value=b;$('tK').value=k;$('tL').value=l}tRun()};
+let tmr=null;const later=f=>{clearTimeout(tmr);tmr=setTimeout(f,150)};
+function all(){pRun();rRun();fRun();nRun();mRun();zRun();dRun();lRun();tRun();}
+zTable();
+document.querySelectorAll('input,select').forEach(e=>e.addEventListener('input',()=>{if(['tN','tD','tK','tL'].includes(e.id))$('tPre').value='';later(all)}));
+addEventListener('resize',()=>later(all));dark.addEventListener('change',all);
+all();
+</script>
+</body>
+</html>

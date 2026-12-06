@@ -1,0 +1,403 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>周波数応答学習ノート</title>
+<style>
+:root{--bg:#fbfaf7;--fg:#1f2328;--muted:#5b6470;--line:#d9d5cc;--acc:#1f5fa8;--acc2:#b8561d;--acc3:#2f7d4a;--acc4:#7a4fb0;--box:#f1eee7;--eq:#eef3fa;--grid:#e4e0d8;--band:rgba(184,86,29,.13)}
+@media (prefers-color-scheme:dark){:root{--bg:#17191c;--fg:#e6e6e3;--muted:#a3a9b1;--line:#3a3d42;--acc:#79aef0;--acc2:#f0a06b;--acc3:#6cc58a;--acc4:#b896e8;--box:#212328;--eq:#1d2633;--grid:#2c2f34;--band:rgba(240,160,107,.16)}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.8 "Yu Gothic UI","Meiryo",sans-serif}
+.wrap{max-width:920px;margin:0 auto;padding:24px 16px 80px}
+h1{font-size:1.9em;margin:.2em 0 .1em}
+h2{font-size:1.4em;margin:2.2em 0 .6em;padding-bottom:.2em;border-bottom:2px solid var(--acc)}
+h3{font-size:1.12em;margin:1.6em 0 .4em;color:var(--acc)}
+.lead{color:var(--muted)}
+nav{background:var(--box);border:1px solid var(--line);border-radius:8px;padding:12px 18px;margin:20px 0}
+nav ol{margin:0;padding-left:1.4em;columns:2}
+nav a,.lead a{color:var(--acc);text-decoration:none}
+.eq{background:var(--eq);border-left:4px solid var(--acc);padding:10px 16px;margin:12px 0;font-family:"Cambria Math","Cambria","Times New Roman",serif;font-size:1.12em;overflow-x:auto;white-space:nowrap}
+.eq .c{font-family:"Yu Gothic UI",sans-serif;font-size:.8em;color:var(--muted);margin-left:1.2em}
+.var{font-size:.92em;color:var(--muted);margin:-4px 0 12px 4px}
+.ex{background:var(--box);border:1px solid var(--line);border-left:4px solid var(--acc2);border-radius:6px;padding:10px 16px;margin:14px 0}
+.ex b.t{color:var(--acc2)}
+table{border-collapse:collapse;width:100%;margin:10px 0;font-size:.95em}
+th,td{border:1px solid var(--line);padding:6px 10px;text-align:left;vertical-align:top}
+th{background:var(--box)}
+.tbl{overflow-x:auto}
+figure{margin:16px 0;text-align:center}
+figure svg{max-width:100%;height:auto}
+figcaption{font-size:.9em;color:var(--muted)}
+svg text{fill:var(--fg);font-family:"Yu Gothic UI",sans-serif}
+.s{stroke:var(--fg);fill:none;stroke-width:2}
+.f1{fill:var(--acc);opacity:.25;stroke:var(--acc);stroke-width:2}
+.f2{fill:var(--acc2);opacity:.25;stroke:var(--acc2);stroke-width:2}
+.f3{fill:var(--acc3);opacity:.25;stroke:var(--acc3);stroke-width:2}
+.f4{fill:var(--acc4);opacity:.25;stroke:var(--acc4);stroke-width:2}
+.calc{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px;background:var(--box);padding:14px;border-radius:8px;border:1px solid var(--line)}
+.calc label{font-size:.9em;color:var(--muted);display:block}
+.calc input,.calc select{width:100%;padding:5px 8px;font-size:1em;border:1px solid var(--line);border-radius:4px;background:var(--bg);color:var(--fg)}
+.num td:nth-child(n+2){text-align:right;font-variant-numeric:tabular-nums}
+.note{font-size:.9em;color:var(--muted)}
+.chart{position:relative;background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:8px;margin:12px 0}
+.chart h4{margin:0 0 4px;font-size:.95em}
+.chart canvas{width:100%;display:block}
+.tip{position:absolute;pointer-events:none;background:var(--box);border:1px solid var(--line);border-radius:6px;padding:4px 8px;font-size:.82em;line-height:1.5;display:none;white-space:nowrap;box-shadow:0 2px 6px rgba(0,0,0,.15);z-index:2}
+.legend{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:.82em;color:var(--muted);margin-top:4px;align-items:center}
+.legend i{display:inline-block;width:20px;height:0;margin-right:4px;vertical-align:middle}
+.legend b.sw{display:inline-block;width:12px;height:12px;border-radius:2px;margin-right:4px;vertical-align:-1px}
+.kpi{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin:12px 0}
+.kpi div{background:var(--box);border:1px solid var(--line);border-radius:8px;padding:8px 12px}
+.kpi small{display:block;color:var(--muted);font-size:.82em}
+.kpi b{font-size:1.5em;font-variant-numeric:tabular-nums}
+.warn{color:#d0402c;font-weight:bold}
+.eq .c{display:block;margin:4px 0 0;white-space:normal}
+</style>
+</head>
+<body>
+<div class="wrap">
+<div style="font-size:.9em;margin:0 0 4px"><a href="../index.html" style="color:var(--acc);text-decoration:none">← トップ（目次）へ戻る</a></div>
+<h1>制御工学 B4：周波数応答 学習ノート</h1>
+<p class="lead">系に<b>正弦波</b>（一定の周期でくり返す波）を入れると、しばらくすると出力も同じ周期の正弦波になります。そのときの<b>振幅の倍率（ゲイン）</b>と<b>遅れ（位相）</b>を、周波数ごとに調べたものが<b>周波数応答</b>です。このノートでは、デシベルと対数目盛、<b>ボード線図</b>（周波数ごとのゲインと位相のグラフ）、基本要素のボード線図、2 次系の共振、帯域幅、<b>ナイキスト線図</b>（周波数応答を複素平面に描いた曲線）、閉ループの周波数応答、センサーのフィルタまでを学びます。最後に、<b>好きな伝達関数を入れてボード線図とナイキスト線図を描けるツール</b>があります。<br>
+<b>▶ <a href="3d.html">3Dビューア</a></b>（正弦波で揺らしたばね・質量・ダンパー、周波数ごとの入力と出力の波の並び、波打つ道を走るクォーターカーを立体的に動かして見られます）<br>
+前に読む：<b><a href="../control-time-response/note.html">B3 時間応答</a></b>・<b><a href="../basics-vibration/note.html">A5 振動工学</a></b>　次に読む：<b><a href="../control-stability/note.html">B5 安定性</a></b></p>
+
+<nav><b>目次</b>
+<ol>
+<li><a href="#s1">正弦波を入れたときの応答</a></li>
+<li><a href="#s2">デシベルと対数目盛</a></li>
+<li><a href="#s3">1 次遅れ系のボード線図</a></li>
+<li><a href="#s4">基本要素のボード線図</a></li>
+<li><a href="#s5">2 次系と共振</a></li>
+<li><a href="#s6">帯域幅と応答の速さ</a></li>
+<li><a href="#s7">ナイキスト線図（ベクトル軌跡）</a></li>
+<li><a href="#s8">開ループと閉ループの周波数応答</a></li>
+<li><a href="#s9">クルマの例：センサーのフィルタ</a></li>
+<li><a href="#s10">計算ツール：ボード線図・ナイキスト線図</a></li>
+</ol></nav>
+
+<!-- ================= 1 ================= -->
+<h2 id="s1">1. 正弦波を入れたときの応答</h2>
+<p>安定な線形の系に u(t) = sin(ωt) を入れると、最初の乱れ（過渡応答）が消えたあと、出力は<b>同じ角周波数 ω の正弦波</b>になります。変わるのは<b>振幅</b>と<b>位相</b>（波のずれ）だけです。</p>
+<div class="eq">y(t) = |G(jω)| · sin(ωt ＋ ∠G(jω)) <span class="c">伝達関数 G(s) の s に jω（j は虚数単位）を入れた複素数 G(jω) の、大きさ |G(jω)| がゲイン（振幅の倍率）、角度 ∠G(jω) が位相。角周波数 ω = 2πf [rad/s]、f は周波数 [Hz]</span></div>
+<p>位相が −90° なら、出力は入力より 1/4 周期遅れます。時間に直すと <b>遅れ時間 = −位相[rad] ÷ ω</b> です。周波数を上げていくと、多くの系では<b>ゲインが下がり、位相がだんだん遅れて</b>いきます（速い動きにはついていけない）。</p>
+<div class="calc">
+<div><label>系</label><select id="aS"><option value="1">1 次遅れ 1/(0.5s＋1)</option><option value="2">2 次系 ζ = 0.2、f<sub>n</sub> = 1 Hz</option></select></div>
+<div><label>入力の周波数 f [Hz]</label><input id="aF" type="number" step="0.05" value="0.5"></div>
+</div>
+<div class="kpi" id="aKpi"></div>
+<div class="chart"><h4>入力（点線）と出力（実線）。後半は同じ周期の正弦波になる</h4><canvas id="cA" height="240"></canvas><div class="tip"></div></div>
+
+<!-- ================= 2 ================= -->
+<h2 id="s2">2. デシベルと対数目盛</h2>
+<p>ゲインは 0.001 倍から 1000 倍のように桁が大きく変わるので、<b>デシベル（dB）</b>で表します。周波数の軸も、0.1・1・10・100 が等間隔に並ぶ<b>対数目盛</b>を使います。10 倍の周波数の幅を <b>1 デカード（dec）</b>と呼びます。</p>
+<div class="eq">ゲイン [dB] = 20 log<sub>10</sub>|G(jω)| <span class="c">掛け算が足し算になる：G<sub>1</sub>G<sub>2</sub> のゲイン [dB] = G<sub>1</sub> の dB ＋ G<sub>2</sub> の dB。位相も足し算</span></div>
+<div class="tbl"><table class="num">
+<tr><th>倍率</th><th>dB</th><th>倍率</th><th>dB</th></tr>
+<tr><td>100 倍</td><td>＋40</td><td>1/√2 ≈ 0.707 倍</td><td>−3</td></tr>
+<tr><td>10 倍</td><td>＋20</td><td>0.5 倍</td><td>−6</td></tr>
+<tr><td>2 倍</td><td>＋6</td><td>0.1 倍</td><td>−20</td></tr>
+<tr><td>1 倍</td><td>0</td><td>0.01 倍</td><td>−40</td></tr>
+</table></div>
+<p>直列につないだ要素のボード線図は、<b>各要素のグラフを足すだけ</b>で描けます。これがボード線図を使う一番の理由です。</p>
+
+<!-- ================= 3 ================= -->
+<h2 id="s3">3. 1 次遅れ系のボード線図</h2>
+<p>G(s) = 1/(τs＋1) では、|G(jω)| = 1/√(1＋(ωτ)²)、∠G(jω) = −arctan(ωτ) です。<b>折れ点周波数 ω<sub>c</sub> = 1/τ</b> より低い周波数ではゲイン 0 dB（そのまま通る）、高い周波数では<b>1 デカードにつき −20 dB</b>で下がります。折れ点ではゲイン −3 dB、位相 −45° です。直線で近似したもの（点線）を<b>折れ線近似</b>と呼びます。</p>
+<div class="calc">
+<div><label>時定数 τ [s]</label><input id="bT" type="number" step="0.05" value="0.2"></div>
+</div>
+<div class="kpi" id="bKpi"></div>
+<div class="chart"><h4>ゲイン [dB]（実線：正確、点線：折れ線近似）</h4><canvas id="cB1" height="220"></canvas><div class="tip"></div></div>
+<div class="chart"><h4>位相 [°]</h4><canvas id="cB2" height="200"></canvas><div class="tip"></div></div>
+
+<!-- ================= 4 ================= -->
+<h2 id="s4">4. 基本要素のボード線図</h2>
+<p>どんな伝達関数も、次の基本要素の掛け算に分けられます。それぞれのグラフを足せば、全体のボード線図になります。</p>
+<div class="tbl"><table>
+<tr><th>要素</th><th>伝達関数</th><th>ゲインの傾き</th><th>位相</th><th>クルマの例</th></tr>
+<tr><td>比例（ゲイン）</td><td>K</td><td>平らに 20log K</td><td>0°</td><td>P 制御、ギア比</td></tr>
+<tr><td><b>積分</b></td><td>1/s</td><td>−20 dB/dec（ω = 1 で 0 dB）</td><td>−90°（一定）</td><td>速度 → 位置、I 動作</td></tr>
+<tr><td>微分</td><td>s</td><td>＋20 dB/dec</td><td>＋90°</td><td>D 動作</td></tr>
+<tr><td><b>1 次遅れ</b></td><td>1/(τs＋1)</td><td>ω &gt; 1/τ で −20 dB/dec</td><td>0° → −90°</td><td>モーターの電流、温度、フィルタ</td></tr>
+<tr><td>1 次進み</td><td>τs＋1</td><td>ω &gt; 1/τ で ＋20 dB/dec</td><td>0° → ＋90°</td><td>PD 制御、位相進み補償</td></tr>
+<tr><td><b>2 次遅れ</b></td><td>ω<sub>n</sub>²/(s²＋2ζω<sub>n</sub>s＋ω<sub>n</sub>²)</td><td>ω &gt; ω<sub>n</sub> で −40 dB/dec</td><td>0° → −180°</td><td>サスペンション、ばね・質量</td></tr>
+<tr><td><b>むだ時間</b></td><td>e<sup>−Ls</sup></td><td>0 dB（変わらない）</td><td><b>−ωL（どこまでも遅れる）</b></td><td>通信の遅れ、エンジンの吸気〜燃焼</td></tr>
+</table></div>
+<div class="calc">
+<div><label>要素</label><select id="eE"><option value="k">比例 K</option><option value="i">積分 1/s</option><option value="d">微分 s</option><option value="lag" selected>1 次遅れ 1/(Ps＋1)</option><option value="lead">1 次進み Ps＋1</option><option value="o2">2 次遅れ（ζ = P、ω<sub>n</sub> = 1）</option><option value="dl">むだ時間 e<sup>−Ps</sup></option><option value="lagdl">1 次遅れ × むだ時間（τ = 1、L = P）</option></select></div>
+<div><label>パラメータ P（K・τ・ζ・L）</label><input id="eP" type="number" step="0.1" value="1"></div>
+</div>
+<div class="chart"><h4>ゲイン [dB]</h4><canvas id="cE1" height="200"></canvas><div class="tip"></div></div>
+<div class="chart"><h4>位相 [°]</h4><canvas id="cE2" height="200"></canvas><div class="tip"></div></div>
+
+<!-- ================= 5 ================= -->
+<h2 id="s5">5. 2 次系と共振</h2>
+<p>2 次系では、<b>減衰比 ζ が小さいと、固有振動数の近くでゲインが山になります（共振）</b>。この山の高さを<b>共振ピーク M<sub>r</sub></b>、山の位置を<b>共振周波数 ω<sub>r</sub></b> と呼びます。ζ ≧ 0.707 では山はできません。位相は ω<sub>n</sub> でちょうど −90° になり、ζ が小さいほど急に −180° へ変わります。</p>
+<div class="eq">M<sub>r</sub> = 1 / (2ζ√(1−ζ²))　，　ω<sub>r</sub> = ω<sub>n</sub>√(1−2ζ²)　（ζ &lt; 0.707） <span class="c">時間応答のオーバーシュート（B3）と同じく、M<sub>r</sub> も ζ だけで決まる。目安：M<sub>r</sub> = 1.1〜1.5（0.8〜3.5 dB）</span></div>
+<div class="calc">
+<div><label>減衰比 ζ</label><input id="rZ" type="number" step="0.05" value="0.2"></div>
+<div><label>固有振動数 f<sub>n</sub> [Hz]</label><input id="rF" type="number" step="0.1" value="1"></div>
+</div>
+<div class="kpi" id="rKpi"></div>
+<div class="chart"><h4>ゲイン [dB]（今の ζ は太線）</h4><canvas id="cR1" height="240"></canvas><div class="tip"></div><div class="legend" id="rLeg"></div></div>
+<div class="chart"><h4>位相 [°]</h4><canvas id="cR2" height="200"></canvas><div class="tip"></div></div>
+
+<!-- ================= 6 ================= -->
+<h2 id="s6">6. 帯域幅と応答の速さ</h2>
+<p>ゲインが低い周波数の値から <b>−3 dB（約 0.707 倍）</b>まで下がる周波数を<b>帯域幅 ω<sub>b</sub></b> と呼びます。帯域幅より遅い動きにはついていけ、速い動きにはついていけません。<b>帯域幅が広いほど、時間応答は速く</b>なります。</p>
+<div class="tbl"><table>
+<tr><th>系</th><th>帯域幅</th><th>時間応答との関係</th></tr>
+<tr><td>1 次遅れ 1/(τs＋1)</td><td>ω<sub>b</sub> = 1/τ</td><td>立ち上がり時間（10→90%）t<sub>r</sub> = 2.2τ → <b>t<sub>r</sub> × ω<sub>b</sub> ≈ 2.2</b></td></tr>
+<tr><td>2 次系 ζ = 0.7</td><td>ω<sub>b</sub> ≈ ω<sub>n</sub></td><td>t<sub>r</sub> ≈ 2.2/ω<sub>n</sub></td></tr>
+<tr><td>2 次系 ζ = 0.3</td><td>ω<sub>b</sub> ≈ 1.45ω<sub>n</sub></td><td>速いが、共振の山（M<sub>r</sub> = 1.75）と大きなオーバーシュート</td></tr>
+</table></div>
+<p>帯域幅の考え方は、制御系の設計でよく使います。たとえば「車速の制御は 0.5 Hz まで、モーターの電流の制御は 1 kHz まで追従させる」のように、<b>内側の速い制御ほど帯域幅を広くする</b>（目安として 5〜10 倍）と、うまく重ねられます（カスケード制御）。</p>
+
+<!-- ================= 7 ================= -->
+<h2 id="s7">7. ナイキスト線図（ベクトル軌跡）</h2>
+<p>ω を 0 から ∞ まで変えたときの G(jω) を、横軸を実部・縦軸を虚部とした複素平面に描いた曲線が<b>ナイキスト線図</b>です。原点からの距離がゲイン、正の実軸からの角度が位相です。ボード線図と同じ情報を 1 枚に描いたもので、B5 で学ぶ<b>安定判別（点 −1 との位置関係）</b>に使います。点線は ω &lt; 0 の部分（実軸について対称）です。</p>
+<div class="calc">
+<div><label>系</label><select id="nS"><option value="1|0.5 1">1 次遅れ 1/(0.5s＋1)</option><option value="1|1 0.6 1" selected>2 次系 ζ = 0.3</option><option value="1|1 3 3 1">3 次 1/(s＋1)³</option><option value="1|1 1 0">積分あり 1/(s(s＋1))</option><option value="1|1 1|0.5">1 次遅れ × むだ時間 0.5 s</option></select></div>
+</div>
+<div class="kpi" id="nKpi"></div>
+<div class="chart"><h4>ナイキスト線図（矢印は ω が増える向き。点線の円は大きさ 1）</h4><canvas id="cN" height="320"></canvas><div class="tip"></div></div>
+<p class="note">1 次遅れは右半分の半円、2 次系は下半分を通って原点へ、3 次は −180° を越えて左上へ回り込みます。むだ時間があると、位相がどこまでも遅れるので、<b>原点のまわりを渦巻き</b>になります。</p>
+
+<!-- ================= 8 ================= -->
+<h2 id="s8">8. 開ループと閉ループの周波数応答</h2>
+<p>制御器 C と制御対象 P をつないだ<b>開ループ伝達関数 L = CP</b> から、フィードバックしたときの性質が分かります。</p>
+<div class="eq" style="white-space:normal">目標値 → 出力：T = L/(1＋L)（相補感度関数）　，　外乱 → 出力（の割合）：S = 1/(1＋L)（感度関数）　，　S ＋ T = 1 <span class="c">|L| ≫ 1 の低い周波数では T ≈ 1（目標によく追従）・S ≈ 0（外乱を抑える）。|L| ≪ 1 の高い周波数では T ≈ L（センサーの雑音を通さない）</span></div>
+<p>|L| = 1（0 dB）になる周波数を<b>ゲイン交差周波数 ω<sub>c</sub></b> と呼び、閉ループの帯域幅の目安になります。|S| の山（<b>M<sub>s</sub></b>）が大きいと、その周波数の外乱がかえって大きくなります（目安 M<sub>s</sub> &lt; 2 = 6 dB）。</p>
+<div class="calc">
+<div><label>開ループ L = K / (s(τs＋1)) の K</label><input id="sK" type="number" step="0.5" value="4"></div>
+<div><label>τ [s]</label><input id="sT" type="number" step="0.05" value="0.25"></div>
+</div>
+<div class="kpi" id="sKpi"></div>
+<div class="chart"><h4>|L|（開ループ）・|T|（閉ループ）・|S|（感度）[dB]</h4><canvas id="cS" height="260"></canvas><div class="tip"></div><div class="legend"><span><i style="border-top:2.5px solid var(--muted)"></i>|L|</span><span><i style="border-top:2.5px solid var(--acc)"></i>|T|：目標 → 出力</span><span><i style="border-top:2.5px solid var(--acc2)"></i>|S|：外乱の残る割合</span></div></div>
+
+<!-- ================= 9 ================= -->
+<h2 id="s9">9. クルマの例：センサーのフィルタ</h2>
+<div class="tbl"><table>
+<tr><th>場面</th><th>周波数応答で見ること</th></tr>
+<tr><td>サスペンション</td><td>ばね上（車体）の共振 1〜1.5 Hz、ばね下（タイヤ）の共振 10〜15 Hz。人が上下の揺れを強く感じるのは 4〜8 Hz（A5 振動工学）</td></tr>
+<tr><td>ステアリングの応答</td><td>ハンドル角 → ヨーレート（車が回る速さ）の周波数応答。高い周波数まで位相が遅れない車は、操作に素直に感じる</td></tr>
+<tr><td>エンジン・駆動系</td><td>エンジンの回転の脈動（次数）とドライブシャフトのねじり共振。共振でガクガク振動（ジャダー）が出ないようにする</td></tr>
+<tr><td><b>センサーのフィルタ</b></td><td>雑音を取る<b>ローパスフィルタ</b>（低い周波数だけ通す）。強くかけると雑音は減るが、<b>位相が遅れ</b>、制御が不安定になりやすい（B5）</td></tr>
+<tr><td>制御周期</td><td>周期 T でサンプリングすると、<b>1/(2T) [Hz]（ナイキスト周波数）</b>より速い変化は正しく捉えられない（B8）</td></tr>
+</table></div>
+<p>加速度センサーの信号（0.5 Hz のゆっくりした変化）に、30 Hz の振動の雑音が乗っているとします。ローパスフィルタの<b>カットオフ周波数 f<sub>c</sub></b>（折れ点）を変えて、雑音の減り方と信号の遅れのバランスを確かめましょう。</p>
+<div class="calc">
+<div><label>フィルタ</label><select id="fO"><option value="1">1 次 1/(τs＋1)</option><option value="2" selected>2 次（ζ = 0.707、バターワース）</option></select></div>
+<div><label>カットオフ周波数 f<sub>c</sub> [Hz]</label><input id="fC" type="number" step="0.5" value="5"></div>
+</div>
+<div class="kpi" id="fKpi"></div>
+<div class="chart"><h4>センサーの信号（灰）とフィルタの出力（青）、本当の値（点線）</h4><canvas id="cF" height="240"></canvas><div class="tip"></div></div>
+
+<!-- ================= 10 ================= -->
+<h2 id="s10">10. 計算ツール：ボード線図・ナイキスト線図</h2>
+<p>伝達関数の分子と分母の係数を、<b>s の高い次数から順に</b>スペースで区切って入れてください（例：分母「1 2 5」は s² ＋ 2s ＋ 5）。むだ時間も入れられます。位相は、極と零点の角度を足し合わせて連続になるように計算します。これを開ループ伝達関数 L とみたときの<b>ゲイン余裕・位相余裕</b>（B5）も表示します。</p>
+<div class="calc">
+<div><label>例を選ぶ</label><select id="tPre"><option value="">（自分で入力）</option><option value="10|0.1 1">1 次遅れ 10/(0.1s＋1)</option><option value="100|1 4 100" selected>2 次 ζ = 0.2</option><option value="10|1 3 2 0">積分 ＋ 2 つの遅れ</option><option value="1 1|0.1 1 0 0">位相進み (s＋1)/(s²(0.1s＋1))</option><option value="-1 2|1 3 2">右半分の零点（逆応答）</option></select></div>
+<div><label>分子の係数</label><input id="tN" type="text" value="100"></div>
+<div><label>分母の係数</label><input id="tD" type="text" value="1 4 100"></div>
+<div><label>むだ時間 L [s]</label><input id="tL" type="number" step="0.01" value="0"></div>
+<div><label>周波数の範囲 10<sup>a</sup>〜10<sup>b</sup> rad/s（a b）</label><input id="tW" type="text" value="-1 3"></div>
+</div>
+<div class="kpi" id="tKpi"></div>
+<div class="chart"><h4>ゲイン [dB]</h4><canvas id="cT1" height="240"></canvas><div class="tip"></div></div>
+<div class="chart"><h4>位相 [°]</h4><canvas id="cT2" height="220"></canvas><div class="tip"></div></div>
+<div class="chart"><h4>ナイキスト線図</h4><canvas id="cT3" height="300"></canvas><div class="tip"></div></div>
+</div>
+
+<script>
+const $=id=>document.getElementById(id);
+const dark=matchMedia('(prefers-color-scheme: dark)');
+const css=n=>getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+const G=9.81;
+function prep(cv){const dpr=window.devicePixelRatio||1,w=cv.clientWidth,h=+cv.getAttribute('height');cv.width=w*dpr;cv.height=h*dpr;cv.style.height=h+'px';const c=cv.getContext('2d');c.setTransform(dpr,0,0,dpr,0,0);c.clearRect(0,0,w,h);c.font='12px "Yu Gothic UI",sans-serif';return {c,w,h};}
+const ticks=(lo,hi,n)=>{const st=Math.pow(10,Math.floor(Math.log10((hi-lo)/n)));const s=[1,2,2.5,5,10].map(m=>m*st).find(s=>(hi-lo)/s<=n)||st*10;const a=[];for(let x=Math.ceil(lo/s)*s;x<=hi+1e-9;x+=s)a.push(+x.toFixed(6));return a;};
+function frame(c,box,xr,yr,xl,yl,noGrid){
+  const {l,t,r,b}=box,X=x=>l+(x-xr[0])/(xr[1]-xr[0])*(r-l),Y=y=>b-(y-yr[0])/(yr[1]-yr[0])*(b-t);
+  c.strokeStyle=css('--grid');c.lineWidth=1;c.fillStyle=css('--muted');c.textAlign='right';c.textBaseline='middle';
+  ticks(yr[0],yr[1],5).forEach(y=>{if(!noGrid){c.beginPath();c.moveTo(l,Y(y));c.lineTo(r,Y(y));c.stroke();}c.fillText(y,l-5,Y(y));});
+  c.textAlign='center';c.textBaseline='top';ticks(xr[0],xr[1],7).forEach(x=>c.fillText(x,X(x),b+5));
+  c.strokeStyle=css('--muted');c.beginPath();c.moveTo(l,b);c.lineTo(r,b);c.stroke();
+  c.fillText(xl,(l+r)/2,b+20);c.save();c.translate(12,(t+b)/2);c.rotate(-Math.PI/2);c.fillText(yl,0,-6);c.restore();
+  return {X,Y};
+}
+function tip(cv,html,x,y){const t=cv.parentNode.querySelector('.tip');if(!html){t.style.display='none';return;}t.innerHTML=html;t.style.display='block';const pw=cv.parentNode.clientWidth;t.style.left=Math.max(4,Math.min(x+14,pw-t.offsetWidth-4))+'px';t.style.top=(y+10)+'px';}
+function line(c,pts,X,Y,col,w,dash){c.strokeStyle=col;c.lineWidth=w;c.lineJoin='round';c.setLineDash(dash||[]);c.beginPath();pts.forEach(([x,y],k)=>k?c.lineTo(X(x),Y(y)):c.moveTo(X(x),Y(y)));c.stroke();c.setLineDash([]);}
+function dot(c,x,y,col){c.fillStyle=col;c.strokeStyle=css('--bg');c.lineWidth=2;c.beginPath();c.arc(x,y,5,0,7);c.fill();c.stroke();}
+const num=id=>parseFloat($(id).value);
+function hover(cv,box,pick,draw){const c=cv.getContext('2d'),snap=c.getImageData(0,0,cv.width,cv.height);
+  cv.onmousemove=e=>{const rc=cv.getBoundingClientRect(),mx=e.clientX-rc.left,my=e.clientY-rc.top;if(mx<box.l||mx>box.r){c.putImageData(snap,0,0);tip(cv);return;}
+    c.putImageData(snap,0,0);const h=draw(c,pick(mx,my),mx,my);tip(cv,h,mx,my);};
+  cv.onmouseleave=()=>{c.putImageData(snap,0,0);tip(cv);};}
+const rpm=w=>w*60/(2*Math.PI);
+const ok=x=>Number.isFinite(x),TAU=2*Math.PI;
+// ---- 多項式・複素数・伝達関数 ----
+const pm=(a,b)=>{const r=new Array(a.length+b.length-1).fill(0);a.forEach((x,i)=>b.forEach((y,j)=>r[i+j]+=x*y));return r};
+const cmul=(a,b)=>[a[0]*b[0]-a[1]*b[1],a[0]*b[1]+a[1]*b[0]],cdiv=(a,b)=>{const d=b[0]*b[0]+b[1]*b[1];return[(a[0]*b[0]+a[1]*b[1])/d,(a[1]*b[0]-a[0]*b[1])/d]};
+function roots(c){let a=c.slice();while(a.length&&Math.abs(a[0])<1e-14)a.shift();const n=a.length-1;if(n<1)return[];a=a.map(x=>x/a[0]);let z=[];for(let i=0;i<n;i++){const ang=TAU*i/n+0.4,r=1+Math.max(...a.map(Math.abs));z.push([r*0.5*Math.cos(ang),r*0.5*Math.sin(ang)])}
+ for(let it=0;it<800;it++){let mx=0;for(let i=0;i<n;i++){let p=[1,0];for(let k=1;k<=n;k++){p=cmul(p,z[i]);p[0]+=a[k]}let q=[1,0];for(let j=0;j<n;j++)if(j!==i)q=cmul(q,[z[i][0]-z[j][0],z[i][1]-z[j][1]]);const d=cdiv(p,q);z[i]=[z[i][0]-d[0],z[i][1]-d[1]];mx=Math.max(mx,Math.hypot(d[0],d[1]))}if(mx<1e-12)break}
+ return z.map(([x,y])=>[Math.abs(x)<1e-9?0:x,Math.abs(y)<1e-7?0:y])}
+// 可制御正準形で数値積分。u(t) 関数、むだ時間 L、インパルスは初期状態で
+function tfSim(num,den,uf,T,opt){opt=opt||{};let a=den.slice();while(a.length&&Math.abs(a[0])<1e-14)a.shift();const n=a.length-1,a0=a[0];a=a.map(x=>x/a0);let b=num.map(x=>x/a0);while(b.length<n+1)b.unshift(0);if(b.length>n+1)return null;
+ const D=b[0],C=[];for(let i=1;i<=n;i++)C.push(b[n-i+1]-a[n-i+1]*D);const L=opt.L||0,N=opt.N||4000,dt=T/N,sub=Math.max(1,Math.ceil(dt*Math.max(1,...roots(den).map(p=>Math.hypot(p[0],p[1])))/0.05)),h=dt/sub;
+ const f=(x,u)=>{const d=new Array(n);for(let i=0;i<n-1;i++)d[i]=x[i+1];let s=u;for(let i=0;i<n;i++)s-=a[n-i]*x[i];d[n-1]=s;return d};
+ let x=new Array(n).fill(0);const ud=t=>t<L?0:uf(t-L);if(opt.imp){if(n===0)return null;if(L===0)x[n-1]=1}let impDone=!opt.imp||L===0;const out=[];
+ for(let k=0;k<=N;k++){const t=k*dt;if(!impDone&&t>=L){x[n-1]+=1;impDone=true}const u=opt.imp?0:ud(t);let y=D*u;for(let i=0;i<n;i++)y+=C[i]*x[i];out.push([t,y,opt.imp?(Math.abs(t-L)<dt/2?1:0):u]);if(!ok(y)||Math.abs(y)>1e9)break;
+  for(let s=0;s<sub;s++){const tt=t+s*h,u1=opt.imp?0:ud(tt),u2=opt.imp?0:ud(tt+h/2),u3=opt.imp?0:ud(tt+h);const k1=f(x,u1),x2=x.map((v,i)=>v+k1[i]*h/2),k2=f(x2,u2),x3=x.map((v,i)=>v+k2[i]*h/2),k3=f(x3,u2),x4=x.map((v,i)=>v+k3[i]*h),k4=f(x4,u3);x=x.map((v,i)=>v+h/6*(k1[i]+2*k2[i]+2*k3[i]+k4[i]))}}
+ return out}
+function stepInfo(d,fv){let mx=-1e9,tp=0,ts=0,t10=null,t90=null;d.forEach(([t,y])=>{if(y>mx){mx=y;tp=t}if(t10===null&&y>=0.1*fv)t10=t;if(t90===null&&y>=0.9*fv)t90=t;if(Math.abs(y-fv)>0.02*Math.abs(fv))ts=t});return{os:fv?Math.max(0,(mx-fv)/Math.abs(fv)*100):0,tp,ts,tr:t90!==null&&t10!==null?t90-t10:NaN,settled:ts<d[d.length-1][0]*0.97,mn:Math.min(...d.map(p=>p[1]))}}
+function plotT(id,series,T,xl,yl,yr,extra){const cv=$(id),{c,w,h}=prep(cv),box={l:46,t:12,r:w-12,b:h-38};let lo=Infinity,hi=-Infinity;series.forEach(s=>s.d.forEach(p=>{if(ok(p[1])){lo=Math.min(lo,p[1]);hi=Math.max(hi,p[1])}}));
+ if(yr){lo=yr[0];hi=yr[1]}else{const m=(hi-lo)*0.08||0.5;lo-=m;hi+=m}const {X,Y}=frame(c,box,[0,T],[lo,hi],xl,yl);c.save();c.beginPath();c.rect(box.l,box.t,box.r-box.l,box.b-box.t);c.clip();if(extra)extra(c,X,Y);
+ series.forEach(s=>line(c,s.d.map(p=>[p[0],Math.max(lo-1e3,Math.min(hi+1e3,p[1]))]),X,Y,s.col,s.w||2.5,s.dash));c.restore();
+ hover(cv,box,mx=>Math.max(0,Math.min(T,(mx-box.l)/(box.r-box.l)*T)),(cc,t)=>{let html=`<b>${t.toFixed(2)} s</b>`;series.forEach(s=>{if(!s.name)return;const i=Math.min(s.d.length-1,Math.max(0,Math.round(t/T*(s.d.length-1))));const p=s.d[i];if(!p)return;if(p[1]>=lo&&p[1]<=hi)dot(cc,X(p[0]),Y(p[1]),s.col);html+=`<br>${s.name} ${p[1].toFixed(3)}`});return html});return{X,Y,box,c}}
+const C=n=>css(n);
+// s 平面の描画
+function splane(id,poles,zeros,opt){opt=opt||{};const cv=$(id),{c,w,h}=prep(cv),box={l:46,t:12,r:w-12,b:h-30};const all=poles.concat(zeros||[]),R=opt.R||Math.max(2,...all.map(p=>Math.max(Math.abs(p[0]),Math.abs(p[1]))))*1.25;
+ const xr=[-R*1.7,R*0.45],yr=[-R,R];const X=x=>box.l+(x-xr[0])/(xr[1]-xr[0])*(box.r-box.l),Y=y=>box.b-(y-yr[0])/(yr[1]-yr[0])*(box.b-box.t);
+ if(opt.region)opt.region(c,X,Y,xr,yr,box);
+ c.fillStyle=css('--acc2');c.globalAlpha=0.07;c.fillRect(X(0),box.t,box.r-X(0),box.b-box.t);c.globalAlpha=1;
+ c.strokeStyle=css('--grid');c.lineWidth=1;c.fillStyle=css('--muted');c.textAlign='center';c.textBaseline='top';ticks(xr[0],xr[1],8).forEach(x=>{c.beginPath();c.moveTo(X(x),box.t);c.lineTo(X(x),box.b);c.stroke();c.fillText(x,X(x),box.b+3)});
+ c.textAlign='right';c.textBaseline='middle';ticks(yr[0],yr[1],6).forEach(y=>{c.beginPath();c.moveTo(box.l,Y(y));c.lineTo(box.r,Y(y));c.stroke();c.fillText(y,box.l-4,Y(y))});
+ c.strokeStyle=css('--fg');c.lineWidth=1.4;c.beginPath();c.moveTo(box.l,Y(0));c.lineTo(box.r,Y(0));c.moveTo(X(0),box.t);c.lineTo(X(0),box.b);c.stroke();
+ c.fillStyle=css('--muted');c.textAlign='right';c.textBaseline='top';c.fillText('虚部 jω',X(0)-4,box.t+2);c.textAlign='right';c.fillText('実部 σ',box.r-2,Y(0)+3);c.fillStyle=css('--acc2');c.fillText('不安定（右半分）',box.r-2,box.t+2);c.fillStyle=css('--acc3');c.textAlign='left';c.fillText('安定（左半分）',box.l+4,box.t+2);
+ c.lineWidth=2.5;poles.forEach(([x,y])=>{const px=X(x),py=Y(y),s=6;c.strokeStyle=x>1e-9?css('--acc2'):css('--acc');c.beginPath();c.moveTo(px-s,py-s);c.lineTo(px+s,py+s);c.moveTo(px+s,py-s);c.lineTo(px-s,py+s);c.stroke()});
+ (zeros||[]).forEach(([x,y])=>{c.strokeStyle=css('--acc4');c.beginPath();c.arc(X(x),Y(y),6,0,7);c.stroke()});
+ hover(cv,box,(mx,my)=>[xr[0]+(mx-box.l)/(box.r-box.l)*(xr[1]-xr[0]),yr[0]+(box.b-my)/(box.b-box.t)*(yr[1]-yr[0])],(cc,p)=>`σ = ${p[0].toFixed(2)}、ω = ${p[1].toFixed(2)}`);return{X,Y}}
+// ---- 周波数応答（B4・B5 共通） ----
+const DEGR=180/Math.PI;
+const logspace=(a,b,n)=>Array.from({length:n},(_,i)=>Math.pow(10,a+(b-a)*i/(n-1)));
+const trim=p=>{let a=p.slice();while(a.length>1&&Math.abs(a[0])<1e-14)a.shift();return a};
+const padd=(a,b)=>{const n=Math.max(a.length,b.length),r=new Array(n).fill(0);a.forEach((x,i)=>r[n-a.length+i]+=x);b.forEach((x,i)=>r[n-b.length+i]+=x);return r};
+function cpv(p,w){let r=[0,0];for(const c of p){r=cmul(r,[0,w]);r[0]+=c}return r}
+// G(jω)：位相は根ごとの角度の和で求めるので、連続につながる
+function fr(num,den,ws,L){num=trim(num);den=trim(den);const Z=roots(num),P=roots(den),k=num[0]/den[0];L=L||0;
+ return ws.map(w=>{const g=cdiv(cpv(num,w),cpv(den,w)),m=Math.hypot(g[0],g[1]);let ph=k<0?-180:0;
+  Z.forEach(z=>ph+=Math.atan2(w-z[1],-z[0])*DEGR);P.forEach(p=>ph-=Math.atan2(w-p[1],-p[0])*DEGR);ph-=w*L*DEGR;
+  return{w,m,db:20*Math.log10(m),ph,re:m*Math.cos(ph/DEGR),im:m*Math.sin(ph/DEGR)}})}
+const wrap180=x=>((x+180)%360+360)%360-180;
+// ゲイン余裕・位相余裕（最初の交差を使う）
+function margins(F){let gm=null,pm=null,wc=null,wp=null;
+ for(let i=1;i<F.length;i++){const a=F[i-1],b=F[i];
+  if(pm===null&&a.db>=0&&b.db<0){const t=a.db/(a.db-b.db);wc=a.w*Math.pow(b.w/a.w,t);pm=wrap180(a.ph+(b.ph-a.ph)*t+180)}
+  const ka=Math.floor((a.ph+180)/360),kb=Math.floor((b.ph+180)/360);
+  if(gm===null&&kb<ka){const lv=kb*360+180,t=(a.ph-lv)/(a.ph-b.ph);wp=a.w*Math.pow(b.w/a.w,t);gm=-(a.db+(b.db-a.db)*t)}}
+ return{gm,pm,wc,wp,dm:pm!==null&&wc?pm/DEGR/wc:null}}
+const fmtW=x=>x>=1?String(+x.toPrecision(3)):String(+x.toPrecision(2));
+// 横軸が対数のグラフ
+function plotF(id,series,wr,yr,yl,opt){opt=opt||{};const cv=$(id),{c,w,h}=prep(cv),box={l:50,t:12,r:w-12,b:h-38};
+ const X=x=>box.l+(Math.log10(x)-wr[0])/(wr[1]-wr[0])*(box.r-box.l),Y=y=>box.b-(y-yr[0])/(yr[1]-yr[0])*(box.b-box.t);
+ c.lineWidth=1;for(let e=Math.floor(wr[0]);e<=Math.ceil(wr[1]);e++)for(let m=1;m<10;m++){const x=m*Math.pow(10,e),lx=Math.log10(x);if(lx<wr[0]-1e-9||lx>wr[1]+1e-9)continue;
+  c.strokeStyle=css('--grid');c.globalAlpha=m===1?1:0.4;c.beginPath();c.moveTo(X(x),box.t);c.lineTo(X(x),box.b);c.stroke();c.globalAlpha=1;
+  if(m===1){c.fillStyle=css('--muted');c.textAlign='center';c.textBaseline='top';c.fillText(fmtW(x),X(x),box.b+5)}}
+ c.textAlign='right';c.textBaseline='middle';(opt.yt||ticks(yr[0],yr[1],6)).forEach(y=>{c.strokeStyle=css('--grid');c.beginPath();c.moveTo(box.l,Y(y));c.lineTo(box.r,Y(y));c.stroke();c.fillStyle=css('--muted');c.fillText(y,box.l-5,Y(y))});
+ c.strokeStyle=css('--muted');c.beginPath();c.moveTo(box.l,box.b);c.lineTo(box.r,box.b);c.stroke();c.textAlign='center';c.textBaseline='top';c.fillText(opt.xl||'角周波数 ω [rad/s]（対数目盛）',(box.l+box.r)/2,box.b+20);
+ c.save();c.translate(12,(box.t+box.b)/2);c.rotate(-Math.PI/2);c.fillText(yl,0,-6);c.restore();
+ c.save();c.beginPath();c.rect(box.l,box.t,box.r-box.l,box.b-box.t);c.clip();if(opt.extra)opt.extra(c,X,Y,box);
+ series.forEach(s=>line(c,s.d.filter(p=>p[0]>0&&ok(p[1])).map(p=>[p[0],Math.max(yr[0]-1e3,Math.min(yr[1]+1e3,p[1]))]),X,Y,s.col,s.w||2.5,s.dash));c.restore();
+ hover(cv,box,mx=>Math.pow(10,wr[0]+(mx-box.l)/(box.r-box.l)*(wr[1]-wr[0])),(cc,wv)=>{let html=`<b>ω = ${fmtW(wv)} rad/s</b>（${fmtW(wv/TAU)} Hz）`;
+  series.forEach(s=>{if(!s.name||!s.d.length)return;let bi=0,bd=1e9;s.d.forEach((p,i)=>{const d=Math.abs(Math.log10(p[0]/wv));if(d<bd){bd=d;bi=i}});const p=s.d[bi];if(p[1]>=yr[0]&&p[1]<=yr[1])dot(cc,X(p[0]),Y(p[1]),s.col);html+=`<br>${s.name} ${p[1].toFixed(2)}${opt.unit||''}`});return html});return{X,Y,box,c}}
+// ナイキスト線図（ω > 0 は実線、ω < 0 は点線）
+function plotN(id,list,opt){opt=opt||{};const cv=$(id),{c,w,h}=prep(cv),box={l:50,t:12,r:w-12,b:h-34},Rm=opt.R||8;
+ let x0=-1.4,x1=1.2,y0=-1.2,y1=1.2;list.forEach(s=>s.F.forEach(p=>{if(Math.hypot(p.re,p.im)<Rm){x0=Math.min(x0,p.re);x1=Math.max(x1,p.re);y0=Math.min(y0,p.im,-p.im);y1=Math.max(y1,p.im,-p.im)}}));
+ const mx_=(x1-x0)*0.08,my_=(y1-y0)*0.08;x0-=mx_;x1+=mx_;y0-=my_;y1+=my_;const sx=(box.r-box.l)/(x1-x0),sy=(box.b-box.t)/(y1-y0),k=Math.min(sx,sy),cx=(x0+x1)/2,cy=(y0+y1)/2;
+ const X=x=>(box.l+box.r)/2+(x-cx)*k,Y=y=>(box.t+box.b)/2-(y-cy)*k,iX=px=>cx+(px-(box.l+box.r)/2)/k,iY=py=>cy-(py-(box.t+box.b)/2)/k;
+ c.strokeStyle=css('--grid');c.lineWidth=1;c.fillStyle=css('--muted');c.textAlign='center';c.textBaseline='top';ticks(iX(box.l),iX(box.r),8).forEach(x=>{c.beginPath();c.moveTo(X(x),box.t);c.lineTo(X(x),box.b);c.stroke();c.fillText(x,X(x),box.b+3)});
+ c.textAlign='right';c.textBaseline='middle';ticks(iY(box.b),iY(box.t),6).forEach(y=>{c.beginPath();c.moveTo(box.l,Y(y));c.lineTo(box.r,Y(y));c.stroke();c.fillText(y,box.l-4,Y(y))});
+ c.save();c.beginPath();c.rect(box.l,box.t,box.r-box.l,box.b-box.t);c.clip();
+ c.strokeStyle=css('--fg');c.lineWidth=1.3;c.beginPath();c.moveTo(box.l,Y(0));c.lineTo(box.r,Y(0));c.moveTo(X(0),box.t);c.lineTo(X(0),box.b);c.stroke();
+ c.strokeStyle=css('--muted');c.setLineDash([3,4]);c.beginPath();c.arc(X(0),Y(0),k,0,7);c.stroke();c.setLineDash([]);
+ if(opt.extra)opt.extra(c,X,Y,k);
+ list.forEach(s=>{const pts=s.F.filter(p=>Math.hypot(p.re,p.im)<Rm*4).map(p=>[p.re,p.im]);line(c,pts,X,Y,s.col,s.w||2.5);line(c,pts.map(p=>[p[0],-p[1]]),X,Y,s.col,1.2,[5,4]);
+  for(let i=Math.floor(pts.length*0.3);i<pts.length-2;i+=Math.floor(pts.length/4)){const a=pts[i],b=pts[i+2],ax=X(b[0]),ay=Y(b[1]),an=Math.atan2(ay-Y(a[1]),ax-X(a[0]));if(!ok(an))continue;c.fillStyle=s.col;c.beginPath();c.moveTo(ax,ay);c.lineTo(ax-9*Math.cos(an-0.4),ay-9*Math.sin(an-0.4));c.lineTo(ax-9*Math.cos(an+0.4),ay-9*Math.sin(an+0.4));c.fill()}});
+ c.restore();c.strokeStyle=css('--acc2');c.lineWidth=2.5;const px=X(-1),py=Y(0);c.beginPath();c.moveTo(px-7,py);c.lineTo(px+7,py);c.moveTo(px,py-7);c.lineTo(px,py+7);c.stroke();c.fillStyle=css('--acc2');c.textAlign='center';c.textBaseline='bottom';c.fillText('−1',px,py-8);
+ c.fillStyle=css('--muted');c.textAlign='right';c.textBaseline='top';c.fillText('実部',box.r-2,Y(0)+3);c.textAlign='left';c.fillText('虚部',X(0)+4,box.t+2);
+ hover(cv,box,(mx,my)=>[mx,my],(cc,p)=>{let best=null,bd=1e9;list.forEach(s=>s.F.forEach(q=>{const d=Math.hypot(X(q.re)-p[0],Y(q.im)-p[1]);if(d<bd){bd=d;best=[q,s]}}));if(!best||bd>30)return`実部 ${iX(p[0]).toFixed(2)}、虚部 ${iY(p[1]).toFixed(2)}`;const q=best[0];dot(cc,X(q.re),Y(q.im),best[1].col);return`<b>ω = ${fmtW(q.w)} rad/s</b><br>大きさ ${q.m.toFixed(3)}（${q.db.toFixed(1)} dB）<br>位相 ${q.ph.toFixed(1)}°`});return{X,Y}}
+// 単位フィードバック u = K(r − y(t−L))、r はステップ 1。むだ時間はループの中
+function clSim(num,den,K,L,T,N){let a=trim(den);const n=a.length-1,a0=a[0];a=a.map(x=>x/a0);let b=trim(num).map(x=>x/a0);while(b.length<n+1)b.unshift(0);if(b.length>n+1||n<1)return null;
+ const D=b[0],C=[];for(let i=1;i<=n;i++)C.push(b[n-i+1]-a[n-i+1]*D);N=N||2000;const dt=T/N,cp=roots(padd(den,trim(num).map(x=>x*K))),fast=Math.max(1,...cp.map(p=>Math.hypot(p[0],p[1])),...roots(den).map(p=>Math.hypot(p[0],p[1]))),sub=Math.max(1,Math.ceil(dt*fast/0.03)),h=dt/sub,lag=Math.round((L||0)/h);
+ const f=(x,u)=>{const d=new Array(n);for(let i=0;i<n-1;i++)d[i]=x[i+1];let s=u;for(let i=0;i<n;i++)s-=a[n-i]*x[i];d[n-1]=s;return d};
+ let x=new Array(n).fill(0),yo=0;const hist=[],out=[];
+ for(let k=0;k<=N;k++){let y=0;for(let i=0;i<n;i++)y+=C[i]*x[i];y+=D*K*(1-(hist.length>lag?hist[hist.length-1-lag]:0));out.push([k*dt,y,1]);if(!ok(y)||Math.abs(y)>1e6)break;
+  for(let s=0;s<sub;s++){let ys=0;for(let i=0;i<n;i++)ys+=C[i]*x[i];hist.push(ys+D*yo);const yd=hist.length>lag?hist[hist.length-1-lag]:0,u=K*(1-yd);yo=u;
+   const k1=f(x,u),k2=f(x.map((v,i)=>v+k1[i]*h/2),u),k3=f(x.map((v,i)=>v+k2[i]*h/2),u),k4=f(x.map((v,i)=>v+k3[i]*h),u);x=x.map((v,i)=>v+h/6*(k1[i]+2*k2[i]+2*k3[i]+k4[i]))}}
+ return out}
+// ラウス表
+function routh(a0){const a=trim(a0),n=a.length-1,w=Math.ceil((n+1)/2),rows=[[],[]],note=[];a.forEach((c,i)=>rows[i%2].push(c));rows.forEach(r=>{while(r.length<w)r.push(0)});
+ for(let i=2;i<=n;i++){const p=rows[i-2];
+  if(rows[i-1].every(x=>Math.abs(x)<1e-12)){const deg=n-(i-2);rows[i-1]=p.map((c,j)=>c*(deg-2*j));rows[i-1].fakeAux=true;note.push(`s<sup>${deg-1}</sup> の行がすべて 0 → 1 つ上の行の補助方程式を微分した係数で置き換え（虚軸の上か、原点対称の極がある）`)}
+  const q=rows[i-1];if(Math.abs(q[0])<1e-12){q[0]=1e-6;note.push(`s<sup>${n-i+1}</sup> の行の先頭が 0 → 小さな正の数 ε で置き換え`)}
+  const r=[];for(let j=0;j<w;j++)r.push((q[0]*(p[j+1]||0)-p[0]*(q[j+1]||0))/q[0]);rows.push(r)}
+ const col=rows.slice(0,n+1).map(r=>r[0]);let ch=0;for(let i=1;i<col.length;i++)if(Math.sign(col[i])*Math.sign(col[i-1])<0)ch++;return{rows:rows.slice(0,n+1),col,ch,note,n}}
+const fmtP=p=>Math.abs(p[1])<1e-9?p[0].toFixed(3):`${p[0].toFixed(3)} ${p[1]>0?'+':'−'} j${Math.abs(p[1]).toFixed(3)}`;
+const polyStr=a=>{a=trim(a);const n=a.length-1;let s='';a.forEach((c,i)=>{if(Math.abs(c)<1e-12)return;const e=n-i,ac=Math.abs(c),cs=(ac===1&&e>0)?'':String(+ac.toPrecision(4));s+=(s?(c<0?' − ':' ＋ '):(c<0?'−':''))+cs+(e>1?`s<sup>${e}</sup>`:e===1?'s':'')});return s||'0'};
+// ---- B4 ----
+const phT=(lo,hi)=>{const st=hi-lo<=200?45:hi-lo<=450?90:hi-lo<=1000?180:360,a=[];for(let x=Math.ceil(lo/st)*st;x<=hi+1e-9;x+=st)a.push(x);return a};
+const rngOf=(arr,lo,hi,pad)=>{let a=Math.min(...arr),b=Math.max(...arr);a=Math.max(lo,a);b=Math.min(hi,b);if(b-a<1){a-=1;b+=1}const m=(b-a)*(pad||0.08);return[a-m,b+m]};
+function bode(idG,idP,list,wr,opt){opt=opt||{};const dbs=[],phs=[];list.forEach(s=>s.F.forEach(p=>{if(ok(p.db))dbs.push(p.db);if(ok(p.ph))phs.push(p.ph)}));
+ const gy=opt.gy||rngOf(dbs,-120,120),py=opt.py||(()=>{const r=rngOf(phs,-1080,360,0.05);return[Math.floor(r[0]/45)*45,Math.ceil(r[1]/45)*45]})();
+ plotF(idG,list.map(s=>({d:s.F.map(p=>[p.w,p.db]),col:s.col,w:s.w,dash:s.dash,name:s.name})),wr,gy,'ゲイン [dB]',{unit:' dB',extra:(c,X,Y)=>{line(c,[[1e-9,0],[1e9,0]],X,Y,css('--muted'),1.2,[4,4]);if(opt.exG)opt.exG(c,X,Y)}});
+ plotF(idP,list.map(s=>({d:s.F.map(p=>[p.w,p.ph]),col:s.col,w:s.w,dash:s.dash,name:s.name})),wr,py,'位相 [°]',{unit:'°',yt:phT(py[0],py[1]),extra:(c,X,Y)=>{[-180,-90].forEach(v=>line(c,[[1e-9,v],[1e9,v]],X,Y,css('--muted'),1.2,[4,4]));if(opt.exP)opt.exP(c,X,Y)}})}
+const bw3=F=>{const d0=F[0].db;for(let i=1;i<F.length;i++)if(F[i].db<d0-3){const a=F[i-1],b=F[i],t=(a.db-(d0-3))/(a.db-b.db);return a.w*Math.pow(b.w/a.w,t)}return null};
+// 1章
+function aRun(){const S=$('aS').value,f=num('aF');if(!ok(f)||f<=0)return;const wn=TAU,nm=S==='1'?[1]:[wn*wn],dn=S==='1'?[0.5,1]:[1,0.4*wn,wn*wn],w=TAU*f,Tm=Math.min(40,Math.max(5,6/f));
+ const d=tfSim(nm,dn,t=>Math.sin(w*t),Tm,{N:3000}),p=fr(nm,dn,[w])[0];
+ $('aKpi').innerHTML=`<div><small>角周波数 ω = 2πf</small><b>${w.toFixed(2)} rad/s</b></div><div><small>ゲイン |G(jω)|</small><b class="${p.m>1.5?'warn':''}">${p.m.toFixed(3)} 倍</b><small>${p.db.toFixed(1)} dB</small></div><div><small>位相 ∠G(jω)</small><b>${p.ph.toFixed(1)}°</b></div><div><small>時間の遅れ</small><b>${(-p.ph/DEGR/w).toFixed(3)} s</b><small>周期 ${(1/f).toFixed(2)} s の ${(-p.ph/360*100).toFixed(0)}%</small></div>`;
+ plotT('cA',[{d:d.map(q=>[q[0],q[2]]),col:C('--acc2'),w:1.6,dash:[6,4],name:'入力'},{d,col:C('--acc'),name:'出力'}],Tm,'時間 [s]','値',[-Math.max(1.2,p.m*1.25),Math.max(1.2,p.m*1.25)],(c,X,Y)=>{[1,-1].forEach(s=>line(c,[[0,s*p.m],[Tm,s*p.m]],X,Y,C('--acc3'),1,[3,3]))})}
+// 3章
+function bRun(){const T=num('bT');if(!ok(T)||T<=0)return;const wc=1/T,lo=Math.log10(wc)-2,hi=Math.log10(wc)+2,ws=logspace(lo,hi,300),F=fr([1],[T,1],ws);
+ const asG=ws.map(w=>({w,db:w<wc?0:-20*Math.log10(w*T),ph:w<wc/10?0:w>wc*10?-90:-45*(Math.log10(w*T)+1)}));
+ $('bKpi').innerHTML=`<div><small>折れ点周波数 ω<sub>c</sub> = 1/τ</small><b>${wc.toFixed(2)} rad/s</b><small>${(wc/TAU).toFixed(2)} Hz</small></div><div><small>ω<sub>c</sub> でのゲイン・位相</small><b>−3.0 dB・−45°</b></div><div><small>10ω<sub>c</sub> でのゲイン</small><b>${F[F.length*3/4|0].db.toFixed(1)} dB</b><small>位相 ${F[F.length*3/4|0].ph.toFixed(1)}°</small></div>`;
+ const mk=(c,X,Y)=>line(c,[[wc,-1e3],[wc,1e3]],X,Y,C('--acc2'),1,[3,3]);
+ plotF('cB1',[{d:asG.map(p=>[p.w,p.db]),col:C('--acc3'),w:1.6,dash:[6,4],name:'近似'},{d:F.map(p=>[p.w,p.db]),col:C('--acc'),name:'正確'}],[lo,hi],[-45,5],'ゲイン [dB]',{unit:' dB',extra:mk});
+ plotF('cB2',[{d:asG.map(p=>[p.w,p.ph]),col:C('--acc3'),w:1.6,dash:[6,4],name:'近似'},{d:F.map(p=>[p.w,p.ph]),col:C('--acc'),name:'正確'}],[lo,hi],[-100,10],'位相 [°]',{unit:'°',yt:[-90,-45,0],extra:mk})}
+// 4章
+function eRun(){const E=$('eE').value,P=num('eP');if(!ok(P)||P<=0)return;const ws=logspace(-2,2,400);
+ const m={k:[[P],[1],0],i:[[1],[1,0],0],d:[[1,0],[1],0],lag:[[1],[P,1],0],lead:[[P,1],[1],0],o2:[[1],[1,2*P,1],0],dl:[[1],[1],P],lagdl:[[1],[1,1],P]}[E];
+ const F=fr(m[0],m[1],ws,m[2]);bode('cE1','cE2',[{F,col:C('--acc'),name:'要素'}],[-2,2],{py:E==='dl'||E==='lagdl'?[-720,10]:null,gy:E==='dl'?[-10,10]:null})}
+// 5章
+const RZ=[0.05,0.1,0.3,0.5,0.707,1],RC=['--acc2','--acc4','--acc3','--muted','--fg','--acc2'];
+function rRun(){const z=num('rZ'),f=num('rF');if(![z,f].every(ok)||z<=0||f<=0)return;const wn=TAU*f,lo=Math.log10(wn)-1.5,hi=Math.log10(wn)+1.2,ws=logspace(lo,hi,500),g=zz=>fr([wn*wn],[1,2*zz*wn,wn*wn],ws);
+ const F=g(z),Mr=z<0.707?1/(2*z*Math.sqrt(1-z*z)):1,wr=z<0.707?wn*Math.sqrt(1-2*z*z):null,b=bw3(F);
+ $('rKpi').innerHTML=`<div><small>共振ピーク M<sub>r</sub></small><b class="${Mr>2?'warn':''}">${Mr.toFixed(2)} 倍</b><small>${(20*Math.log10(Mr)).toFixed(1)} dB</small></div><div><small>共振周波数 ω<sub>r</sub></small><b>${wr?wr.toFixed(2)+' rad/s':'山なし'}</b><small>${wr?(wr/TAU).toFixed(2)+' Hz':'ζ ≧ 0.707'}</small></div><div><small>帯域幅（−3 dB）</small><b>${b?(b/TAU).toFixed(2)+' Hz':'—'}</b><small>ω<sub>b</sub> / ω<sub>n</sub> = ${b?(b/wn).toFixed(2):'—'}</small></div><div><small>B3 のオーバーシュート</small><b>${(Math.exp(-z*Math.PI/Math.sqrt(1-Math.min(z*z,0.9999)))*100*(z<1)).toFixed(1)}%</b></div>`;
+ const L=RZ.map((zz,i)=>({F:g(zz),col:C(RC[i]),w:1.2,dash:i>4?[6,4]:null}));L.push({F,col:C('--acc'),w:3,name:'今の ζ'});
+ bode('cR1','cR2',L,[lo,hi],{gy:[-40,Math.max(10,20*Math.log10(Mr)+4)],py:[-180,0],exG:(c,X,Y)=>line(c,[[wn,-1e3],[wn,1e3]],X,Y,C('--muted'),1,[3,3])});
+ $('rLeg').innerHTML=RZ.map((zz,i)=>`<span><i style="border-top:1.5px ${i>4?'dashed':'solid'} var(${RC[i]})"></i>ζ = ${zz}</span>`).join('')+`<span><i style="border-top:3px solid var(--acc)"></i>今の ζ = ${z}</span>`}
+// 7章
+function nRun(){const [a,b,l]=$('nS').value.split('|'),nm=parse(a),dn=parse(b),L=+(l||0),F=fr(nm,dn,logspace(-2,2.5,1500),L),mg=margins(F),dc=dn[dn.length-1]?nm[nm.length-1]/dn[dn.length-1]:Infinity;
+ $('nKpi').innerHTML=`<div><small>ω = 0 の点</small><b>${ok(dc)?dc.toFixed(2):'∞（積分）'}</b></div><div><small>負の実軸を横切る点</small><b>${mg.gm!==null?(-Math.pow(10,-mg.gm/20)).toFixed(3):'横切らない'}</b><small>${mg.wp?'ω = '+mg.wp.toFixed(2)+' rad/s（位相 −180°）':''}</small></div><div><small>ω → ∞</small><b>原点へ</b><small>${L?'むだ時間で渦巻き':'位相 '+F[F.length-1].ph.toFixed(0)+'° の向きから'}</small></div>`;
+ plotN('cN',[{F,col:C('--acc')}],{R:ok(dc)?Math.max(3,Math.abs(dc)*1.5):3})}
+// 8章
+function sRun(){const K=num('sK'),T=num('sT');if(![K,T].every(ok)||K<=0||T<=0)return;const ws=logspace(-2,3,500),Lf=fr([K],[T,1,0],ws),Tf=fr([K],[T,1,K],ws),Sf=fr([T,1,0],[T,1,K],ws),mg=margins(Lf),b=bw3(Tf),Ms=Math.max(...Sf.map(p=>p.m)),Mt=Math.max(...Tf.map(p=>p.m));
+ $('sKpi').innerHTML=`<div><small>ゲイン交差周波数 ω<sub>c</sub></small><b>${mg.wc?mg.wc.toFixed(2)+' rad/s':'—'}</b></div><div><small>閉ループの帯域幅</small><b>${b?b.toFixed(2)+' rad/s':'—'}</b><small>${b?(b/TAU).toFixed(2)+' Hz':''}</small></div><div><small>感度の山 M<sub>s</sub></small><b class="${Ms>2?'warn':''}">${Ms.toFixed(2)}</b><small>${(20*Math.log10(Ms)).toFixed(1)} dB（目安 &lt; 6 dB）</small></div><div><small>|T| の山（共振）</small><b>${Mt.toFixed(2)}</b><small>閉ループの ζ = ${(1/(2*Math.sqrt(K*T))).toFixed(2)}</small></div>`;
+ plotF('cS',[{d:Lf.map(p=>[p.w,p.db]),col:C('--muted'),name:'|L|'},{d:Tf.map(p=>[p.w,p.db]),col:C('--acc'),name:'|T|'},{d:Sf.map(p=>[p.w,p.db]),col:C('--acc2'),name:'|S|'}],[-2,3],[-50,30],'ゲイン [dB]',{unit:' dB',extra:(c,X,Y)=>{line(c,[[1e-9,0],[1e9,0]],X,Y,C('--muted'),1.2,[4,4]);if(mg.wc)line(c,[[mg.wc,-1e3],[mg.wc,1e3]],X,Y,C('--acc3'),1,[3,3])}})}
+// 9章
+function fRun(){const O=$('fO').value,fc=num('fC');if(!ok(fc)||fc<=0)return;const wc=TAU*fc,nm=O==='1'?[1]:[wc*wc],dn=O==='1'?[1/wc,1]:[1,Math.SQRT2*wc,wc*wc],sig=t=>Math.sin(TAU*0.5*t),u=t=>sig(t)+0.3*Math.sin(TAU*30*t),Tm=3;
+ const d=tfSim(nm,dn,u,Tm,{N:4000}),pn=fr(nm,dn,[TAU*30])[0],ps=fr(nm,dn,[TAU*0.5])[0];
+ $('fKpi').innerHTML=`<div><small>30 Hz の雑音が残る割合</small><b>${(pn.m*100).toFixed(1)}%</b><small>${pn.db.toFixed(1)} dB</small></div><div><small>0.5 Hz の信号の遅れ</small><b class="${-ps.ph/DEGR/(TAU*0.5)>0.05?'warn':''}">${(-ps.ph/DEGR/(TAU*0.5)*1000).toFixed(0)} ms</b><small>位相 ${ps.ph.toFixed(1)}°</small></div><div><small>0.5 Hz の信号の大きさ</small><b>${(ps.m*100).toFixed(1)}%</b></div>`;
+ plotT('cF',[{d:d.map(q=>[q[0],q[2]]),col:C('--muted'),w:1,name:'センサー'},{d:d.map(q=>[q[0],sig(q[0])]),col:C('--acc3'),w:1.6,dash:[6,4],name:'本当の値'},{d,col:C('--acc'),name:'フィルタ後'}],Tm,'時間 [s]','加速度（相対値）',[-1.5,1.5])}
+// 10章
+const parse=s=>s.trim().split(/[\s,]+/).filter(x=>x!=='').map(Number);
+function tRun(){const nm=parse($('tN').value),dn=parse($('tD').value),L=Math.max(0,num('tL')||0),wr=parse($('tW').value),err=m=>$('tKpi').innerHTML=`<div><small>入力</small><b class="warn">${m}</b></div>`;
+ if(!nm.length||!dn.length||![...nm,...dn].every(ok))return err('係数を数字で入れてください');const dd=trim(dn),nn=trim(nm);if(dd.length<2&&nn.length<2&&!L)return err('分母か分子に s を含めてください');
+ const lo=ok(wr[0])?wr[0]:-1,hi=ok(wr[1])&&wr[1]>lo?wr[1]:lo+4,F=fr(nn,dd,logspace(lo,hi,800),L),mg=margins(F),P=roots(dd),st=P.every(p=>p[0]<-1e-9),dc=dd[dd.length-1]?nn[nn.length-1]/dd[dd.length-1]:Infinity;
+ let pk=F[0];F.forEach(p=>{if(p.db>pk.db)pk=p});const b=ok(dc)?bw3(F):null,f=x=>x===null?'—':x;
+ $('tKpi').innerHTML=`<div><small>直流ゲイン G(0)</small><b>${ok(dc)?dc.toFixed(3):'∞（積分を含む）'}</b><small>${ok(dc)&&dc?(20*Math.log10(Math.abs(dc))).toFixed(1)+' dB':''}</small></div><div><small>ゲインの最大（範囲内）</small><b>${pk.db.toFixed(1)} dB</b><small>ω = ${fmtW(pk.w)} rad/s</small></div><div><small>帯域幅（−3 dB）</small><b>${b?fmtW(b)+' rad/s':'—'}</b><small>${b?fmtW(b/TAU)+' Hz':''}</small></div><div><small>G 自身の安定性</small><b class="${st?'':'warn'}">${st?'安定':'不安定・安定限界'}</b><small>${st?'':'周波数応答は理論上の値'}</small></div>
+ <div><small>L とみたゲイン余裕</small><b class="${mg.gm!==null&&mg.gm<6?'warn':''}">${mg.gm!==null?mg.gm.toFixed(1)+' dB':'∞'}</b><small>${mg.wp?'ω = '+fmtW(mg.wp)+' rad/s':'位相が −180° にならない'}</small></div><div><small>L とみた位相余裕</small><b class="${mg.pm!==null&&mg.pm<30?'warn':''}">${mg.pm!==null?mg.pm.toFixed(1)+'°':'—'}</b><small>${mg.wc?'ω<sub>c</sub> = '+fmtW(mg.wc)+' rad/s':'0 dB を横切らない'}</small></div>`;
+ bode('cT1','cT2',[{F,col:C('--acc'),name:'G'}],[lo,hi],{exG:(c,X,Y)=>{if(mg.wc)line(c,[[mg.wc,-1e3],[mg.wc,1e3]],X,Y,C('--acc3'),1,[3,3])},exP:(c,X,Y)=>{if(mg.wp)line(c,[[mg.wp,-1e4],[mg.wp,1e4]],X,Y,C('--acc2'),1,[3,3])}});
+ plotN('cT3',[{F,col:C('--acc')}],{R:ok(dc)?Math.max(3,Math.abs(dc)*1.3,Math.pow(10,pk.db/20)*1.1):4})}
+
+$('tPre').onchange=()=>{const v=$('tPre').value;if(v){const [a,b]=v.split('|');$('tN').value=a;$('tD').value=b}tRun()};
+let tmr=null;const later=f=>{clearTimeout(tmr);tmr=setTimeout(f,150)};
+function all(){aRun();bRun();eRun();rRun();nRun();sRun();fRun();tRun();}
+document.querySelectorAll('input,select').forEach(e=>e.addEventListener('input',()=>{if(e.id==='tN'||e.id==='tD')$('tPre').value='';later(all)}));
+addEventListener('resize',()=>later(all));dark.addEventListener('change',all);
+all();
+</script>
+</body>
+</html>
