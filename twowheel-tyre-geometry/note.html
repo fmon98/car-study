@@ -1,0 +1,413 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>二輪のタイヤとジオメトリ学習ノート</title>
+<style>
+:root{--bg:#fbfaf7;--fg:#1f2328;--muted:#5b6470;--line:#d9d5cc;--acc:#1f5fa8;--acc2:#b8561d;--acc3:#2f7d4a;--acc4:#7a4fb0;--box:#f1eee7;--eq:#eef3fa;--grid:#e4e0d8;--band:rgba(184,86,29,.13)}
+@media (prefers-color-scheme:dark){:root{--bg:#17191c;--fg:#e6e6e3;--muted:#a3a9b1;--line:#3a3d42;--acc:#79aef0;--acc2:#f0a06b;--acc3:#6cc58a;--acc4:#b896e8;--box:#212328;--eq:#1d2633;--grid:#2c2f34;--band:rgba(240,160,107,.16)}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.8 "Yu Gothic UI","Meiryo",sans-serif}
+.wrap{max-width:920px;margin:0 auto;padding:24px 16px 80px}
+h1{font-size:1.9em;margin:.2em 0 .1em}
+h2{font-size:1.4em;margin:2.2em 0 .6em;padding-bottom:.2em;border-bottom:2px solid var(--acc)}
+h3{font-size:1.12em;margin:1.6em 0 .4em;color:var(--acc)}
+.lead{color:var(--muted)}
+nav{background:var(--box);border:1px solid var(--line);border-radius:8px;padding:12px 18px;margin:20px 0}
+nav ol{margin:0;padding-left:1.4em;columns:2}
+nav a,.lead a{color:var(--acc);text-decoration:none}
+.eq{background:var(--eq);border-left:4px solid var(--acc);padding:10px 16px;margin:12px 0;font-family:"Cambria Math","Cambria","Times New Roman",serif;font-size:1.12em;overflow-x:auto;white-space:nowrap}
+.eq .c{font-family:"Yu Gothic UI",sans-serif;font-size:.8em;color:var(--muted);margin-left:1.2em}
+.var{font-size:.92em;color:var(--muted);margin:-4px 0 12px 4px}
+.ex{background:var(--box);border:1px solid var(--line);border-left:4px solid var(--acc2);border-radius:6px;padding:10px 16px;margin:14px 0}
+.ex b.t{color:var(--acc2)}
+table{border-collapse:collapse;width:100%;margin:10px 0;font-size:.95em}
+th,td{border:1px solid var(--line);padding:6px 10px;text-align:left;vertical-align:top}
+th{background:var(--box)}
+.tbl{overflow-x:auto}
+figure{margin:16px 0;text-align:center}
+figure svg{max-width:100%;height:auto}
+figcaption{font-size:.9em;color:var(--muted)}
+svg text{fill:var(--fg);font-family:"Yu Gothic UI",sans-serif}
+.s{stroke:var(--fg);fill:none;stroke-width:2}
+.f1{fill:var(--acc);opacity:.25;stroke:var(--acc);stroke-width:2}
+.f2{fill:var(--acc2);opacity:.25;stroke:var(--acc2);stroke-width:2}
+.f3{fill:var(--acc3);opacity:.25;stroke:var(--acc3);stroke-width:2}
+.f4{fill:var(--acc4);opacity:.25;stroke:var(--acc4);stroke-width:2}
+.calc{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px;background:var(--box);padding:14px;border-radius:8px;border:1px solid var(--line)}
+.calc label{font-size:.9em;color:var(--muted);display:block}
+.calc input,.calc select{width:100%;padding:5px 8px;font-size:1em;border:1px solid var(--line);border-radius:4px;background:var(--bg);color:var(--fg)}
+.num td:nth-child(n+2){text-align:right;font-variant-numeric:tabular-nums}
+.note{font-size:.9em;color:var(--muted)}
+.chart{position:relative;background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:8px;margin:12px 0}
+.chart h4{margin:0 0 4px;font-size:.95em}
+.chart canvas{width:100%;display:block}
+.tip{position:absolute;pointer-events:none;background:var(--box);border:1px solid var(--line);border-radius:6px;padding:4px 8px;font-size:.82em;line-height:1.5;display:none;white-space:nowrap;box-shadow:0 2px 6px rgba(0,0,0,.15);z-index:2}
+.legend{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:.82em;color:var(--muted);margin-top:4px;align-items:center}
+.legend i{display:inline-block;width:20px;height:0;margin-right:4px;vertical-align:middle}
+.legend b.sw{display:inline-block;width:12px;height:12px;border-radius:2px;margin-right:4px;vertical-align:-1px}
+.kpi{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin:12px 0}
+.kpi div{background:var(--box);border:1px solid var(--line);border-radius:8px;padding:8px 12px}
+.kpi small{display:block;color:var(--muted);font-size:.82em}
+.kpi b{font-size:1.5em;font-variant-numeric:tabular-nums}
+.warn{color:#d0402c;font-weight:bold}
+.eq .c{display:block;margin:4px 0 0;white-space:normal}
+</style>
+
+</head>
+<body>
+<div class="wrap">
+<div style="font-size:.9em;margin:0 0 4px"><a href="../index.html" style="color:var(--acc);text-decoration:none">← トップ（目次）へ戻る</a></div>
+<h1>二輪編 C1：二輪のタイヤとジオメトリ 学習ノート</h1>
+<p class="lead">二輪車は、四輪車のように「タイヤを切って曲がる」のではなく、<b>車体を傾けて曲がります</b>。そのとき横向きの力を主に生むのは、傾けたタイヤが出す<b>キャンバースラスト</b>です。また、ハンドルは自由に回るので、<b>ジオメトリ</b>（ハンドル軸の角度やトレールなどの寸法）によって、車体が傾くと前輪がひとりでに切れます。このノートでは、二輪車のジオメトリ、セルフステア、傾けたときの舵角、キャンバースラストとタイヤのモデル、緩和長、バンク中の摩擦円を学びます。最後に、<b>定常旋回で前後のタイヤがどう横力を出しているかを計算するツール</b>があります。<br>
+<b>▶ <a href="3d.html">3Dビューア</a></b>（キャスター角とトレール、傾けると前輪が切れるセルフステア、傾けたタイヤのキャンバースラストを立体的に動かして見られます）<br>
+前に読む：<b><a href="../basics-rigid-body/note.html">A7 剛体の 3 次元運動</a></b>・<b><a href="../vehicle-dynamics/note.html">タイヤと車両運動</a></b>・<b><a href="../suspension-steering/note.html">サスペンションとステアリング</a></b>　このあと：C2 二輪の運動と安定性（作成予定）</p>
+
+<nav><b>目次</b>
+<ol>
+<li><a href="#s1">二輪と四輪の違い</a></li>
+<li><a href="#s2">二輪のジオメトリ：キャスター角とトレール</a></li>
+<li><a href="#s3">セルフステア：傾くと前輪が切れる</a></li>
+<li><a href="#s4">ハンドル軸まわりのモーメント</a></li>
+<li><a href="#s5">傾けたときの舵角</a></li>
+<li><a href="#s6">キャンバースラスト</a></li>
+<li><a href="#s7">タイヤの横力のモデル</a></li>
+<li><a href="#s8">緩和長：横力の遅れ</a></li>
+<li><a href="#s9">バンク中の摩擦円</a></li>
+<li><a href="#s10">計算ツール：定常旋回のタイヤの力</a></li>
+</ol></nav>
+
+<!-- ================= 1 ================= -->
+<h2 id="s1">1. 二輪と四輪の違い</h2>
+<p>二輪車も四輪車も、曲がるにはタイヤが横向きの力（横力）を出す必要があります。ただし、横力の出し方と、車体の支え方が大きく違います。</p>
+<div class="tbl"><table>
+<tr><th>項目</th><th>四輪車</th><th>二輪車</th></tr>
+<tr><td>曲がり方</td><td>前輪を切り、タイヤが少し横すべりして横力を出す</td><td><b>車体を傾ける</b>。傾けたタイヤが出すキャンバースラストが横力の主役</td></tr>
+<tr><td>車体の支え</td><td>4 点で支えるので、止まっていても倒れない</td><td>2 点（一直線）なので、止まると倒れる。走っていると、自分で立て直す性質がある</td></tr>
+<tr><td>タイヤの断面</td><td>平ら（接地面が広い）</td><td><b>丸い</b>。傾けても接地できる。傾けると接地点が内側へずれる</td></tr>
+<tr><td>ハンドル</td><td>運転者が舵角を決める</td><td>ハンドルは<b>自由に回る</b>。ジオメトリで自然に切れ、ライダーはハンドルを回す力（操舵トルク）で操る</td></tr>
+<tr><td>旋回中の傾き</td><td>外側へ数度ロールするだけ</td><td>内側へ 30〜50° 傾ける（横加速度が大きいほど深い）</td></tr>
+</table></div>
+<p>このノートでは「ハンドルがどう切れるか」（ジオメトリ）と「タイヤがどう横力を出すか」（キャンバースラスト）を学びます。両方を組み合わせた運動方程式と安定性は C2 で扱います。</p>
+
+<!-- ================= 2 ================= -->
+<h2 id="s2">2. 二輪のジオメトリ：キャスター角とトレール</h2>
+<p>ハンドルは、斜めに傾いた<b>ハンドル軸</b>（ステアリング軸）のまわりに回ります。この軸の寸法が、二輪車の性格を大きく決めます。</p>
+<figure><svg viewBox="0 0 560 270" width="560">
+<line x1="20" y1="240" x2="540" y2="240" class="s"/>
+<circle cx="270" cy="150" r="90" class="f1" style="opacity:.18"/><circle cx="270" cy="150" r="4" fill="var(--fg)"/>
+<line x1="341" y1="240" x2="225" y2="20" stroke="var(--acc2)" stroke-width="2.5" stroke-dasharray="8 5"/>
+<line x1="270" y1="150" x2="288" y2="140" stroke="var(--acc4)" stroke-width="3"/>
+<line x1="270" y1="240" x2="341" y2="240" stroke="var(--acc3)" stroke-width="6"/>
+<circle cx="270" cy="240" r="5" fill="#d0402c"/>
+<line x1="341" y1="240" x2="341" y2="150" class="s" stroke-dasharray="3 3"/>
+<path d="M341,180 A60,60 0 0,0 326,183" class="s"/>
+<text x="312" y="172" font-size="13">ε</text>
+<text x="205" y="16">ハンドル軸</text>
+<text x="300" y="128" font-size="13" fill="var(--acc4)">オフセット d</text>
+<text x="275" y="262" font-size="13">トレール a</text>
+<text x="160" y="262" font-size="13">接地点</text>
+<text x="350" y="236" font-size="13">ハンドル軸と地面の交点</text>
+<text x="230" y="146" font-size="13">車軸</text>
+<text x="352" y="170" font-size="13">ε：キャスター角</text>
+</svg><figcaption>図1　前輪のジオメトリ（横から見た図。右が前）。トレールは接地点がハンドル軸より後ろにある長さ</figcaption></figure>
+<div class="eq">a = ( R<sub>f</sub> sin ε − d ) / cos ε　　a<sub>n</sub> = a cos ε = R<sub>f</sub> sin ε − d<span class="c">a：<b>トレール</b>（地面の上で、ハンドル軸と地面の交点から接地点までの距離）、a<sub>n</sub>：ノーマルトレール（接地点からハンドル軸までの垂直な距離）、ε：<b>キャスター角</b>（ハンドル軸が鉛直から後ろへ傾いた角度）、R<sub>f</sub>：前輪の半径、d：<b>オフセット</b>（ハンドル軸と前輪の車軸のずれ）</span></div>
+<div class="tbl"><table>
+<tr><th>車種</th><th>キャスター角 ε</th><th>トレール a</th><th>ホイールベース</th><th>性格</th></tr>
+<tr><td>スーパースポーツ</td><td>23〜25°</td><td>90〜105 mm</td><td>1.38〜1.42 m</td><td>向きを変えやすい（軽快）</td></tr>
+<tr><td>ツアラー</td><td>25〜27°</td><td>100〜115 mm</td><td>1.45〜1.55 m</td><td>直進が安定、疲れにくい</td></tr>
+<tr><td>クルーザー</td><td>28〜33°</td><td>110〜150 mm</td><td>1.6〜1.75 m</td><td>非常に安定、ハンドルは重い</td></tr>
+<tr><td>スクーター</td><td>25〜28°</td><td>75〜95 mm</td><td>1.25〜1.4 m</td><td>小回りがきく</td></tr>
+<tr><td>自転車（ロード）</td><td>17〜20°</td><td>50〜65 mm</td><td>約 1.0 m</td><td>軽い操作で向きを変えられる</td></tr>
+</table></div>
+<p class="note">値は目安です。トレールが長いほど直進は安定しますが、ハンドルは重く、向きを変えにくくなります。</p>
+<h3>ツール：寸法からトレールを求める</h3>
+<div class="calc">
+<div><label>キャスター角 ε [°]</label><input id="aE" type="number" step="1" value="24"></div>
+<div><label>前輪の半径 R<sub>f</sub> [m]</label><input id="aR" type="number" step="0.01" value="0.3"></div>
+<div><label>オフセット d [mm]</label><input id="aD" type="number" step="5" value="30"></div>
+</div>
+<div class="kpi" id="aKpi"></div>
+<div class="chart"><h4>トレールとキャスター角（オフセットごと）</h4><canvas id="cA" height="220"></canvas><div class="tip"></div><div class="legend"><span><i style="border-top:3px solid var(--acc3)"></i>d = 0 mm</span><span><i style="border-top:3px solid var(--acc)"></i>入力した d</span><span><i style="border-top:3px solid var(--acc2)"></i>d = 60 mm</span></div></div>
+
+<!-- ================= 3 ================= -->
+<h2 id="s3">3. セルフステア：傾くと前輪が切れる</h2>
+<p>止まった二輪車のハンドルから手を離して車体を傾けると、前輪が<b>傾いた側へ</b>ひとりでに切れます（フロップ）。走っているときも同じで、車体が右に倒れかけると前輪が右に切れ、車体の下に前輪がもぐり込んで起き上がります。この<b>セルフステア</b>が、二輪車が走っていると倒れにくい理由の中心です。ハンドル軸まわりに、次の 3 つのモーメントが働きます。</p>
+<div class="eq">M<sub>s</sub> ≈ F<sub>zf</sub> a<sub>n</sub> sin φ ＋ m<sub>f</sub> g e sin φ ＋ I<sub>f</sub> (V / R<sub>f</sub>) φ′<span class="c">1 項目：前輪の荷重 F<sub>zf</sub> とトレール。2 項目：ハンドル軸より前にある前まわりの部品（質量 m<sub>f</sub>、軸からの距離 e）の重さ。3 項目：前輪のジャイロ効果（A7 の 6 章。I<sub>f</sub>：前輪の回転軸まわりの慣性モーメント、φ′：ロール角速度）。φ：車体の傾き（バンク角）</span></div>
+<p>1 項目と 2 項目は、止まっていても傾くだけで働きます。3 項目は走っているときだけ働き、速いほど大きくなります。トレールが<b>マイナス</b>（接地点がハンドル軸より前）だと 1 項目の向きが逆になり、前輪は傾きと逆に切れて、車体を立て直せなくなります。</p>
+<h3>ツール：セルフステアのモーメント</h3>
+<div class="calc">
+<div><label>前輪の荷重 F<sub>zf</sub> [N]</label><input id="bF" type="number" step="100" value="1300"></div>
+<div><label>ノーマルトレール a<sub>n</sub> [mm]</label><input id="bA" type="number" step="5" value="92"></div>
+<div><label>前まわりの質量 m<sub>f</sub> [kg]</label><input id="bM" type="number" step="1" value="25"></div>
+<div><label>その重心とハンドル軸の距離 e [mm]</label><input id="bE" type="number" step="5" value="25"></div>
+<div><label>前輪の I<sub>f</sub> [kg·m²]</label><input id="bI" type="number" step="0.1" value="0.6"></div>
+<div><label>車速 [km/h]</label><input id="bV" type="number" step="10" value="30"></div>
+<div><label>ロール角速度 φ′ [°/s]</label><input id="bP" type="number" step="5" value="20"></div>
+<div><label>バンク角 φ [°]</label><input id="bL" type="number" step="5" value="10"></div>
+</div>
+<div class="kpi" id="bKpi"></div>
+<div class="chart"><h4>ハンドル軸まわりのモーメントとバンク角</h4><canvas id="cB" height="220"></canvas><div class="tip"></div><div class="legend"><span><i style="border-top:3px solid var(--acc)"></i>荷重とトレール</span><span><i style="border-top:3px solid var(--acc3)"></i>前まわりの重さ</span><span><i style="border-top:3px solid var(--acc2)"></i>合計（ジャイロは除く）</span></div></div>
+
+<!-- ================= 4 ================= -->
+<h2 id="s4">4. ハンドル軸まわりのモーメント</h2>
+<p>旋回中、前輪のタイヤは横力 F<sub>yf</sub> を出しています。この力はハンドル軸より後ろ（トレールの分）にかかるので、<b>ハンドルを戻す向き</b>のモーメントになります。これを<b>セルフアライニングトルク</b>（タイヤがまっすぐに戻ろうとするトルク）といいます。</p>
+<div class="eq">M<sub>a</sub> = F<sub>yf</sub> ( a<sub>n</sub> + t<sub>p</sub> )<span class="c">t<sub>p</sub>：<b>ニューマチックトレール</b>（接地面の中で横力がかかる点が、接地点の中心より後ろにずれる長さ。数 cm で、横すべりが大きくなると小さくなる）</span></div>
+<p>3 章のセルフステアのモーメント（切る向き）と、このモーメント（戻す向き）、ライダーがハンドルに加える<b>操舵トルク</b>がつり合って、ハンドルの角度が決まります。</p>
+<div class="tbl"><table>
+<tr><th>変えるもの</th><th>直進の安定</th><th>向きの変えやすさ</th><th>ハンドルの重さ</th></tr>
+<tr><td>トレールを長く</td><td>上がる</td><td>下がる</td><td>重くなる</td></tr>
+<tr><td>キャスター角を大きく（寝かせる）</td><td>上がる</td><td>下がる</td><td>低速では重くなる</td></tr>
+<tr><td>ホイールベースを長く</td><td>上がる</td><td>下がる</td><td>—</td></tr>
+<tr><td>前輪を大きく・重く</td><td>上がる（ジャイロ）</td><td>下がる</td><td>—</td></tr>
+</table></div>
+
+<!-- ================= 5 ================= -->
+<h2 id="s5">5. 傾けたときの舵角</h2>
+<p>ハンドル軸は傾いているので、<b>ハンドルを切った角度 δ</b> と、<b>地面の上で前輪が向く角度 Δ</b>（実舵角）は一致しません。さらに車体が傾くと、関係が変わります。</p>
+<div class="eq">tan Δ = sin δ cos ε / ( cos φ cos δ − sin φ sin δ sin ε )　　小さな角度では　Δ ≈ δ cos ε / cos φ<span class="c">δ：ハンドルの角度（操舵角）、Δ：地面の上の前輪の向き（実舵角）、ε：キャスター角、φ：バンク角</span></div>
+<p>半径 R を回るのに必要な実舵角は、およそ <b>Δ ≈ p / R</b>（p：ホイールベース）です（タイヤの横すべりは 10 章で加えます）。深く傾けるほど cos φ が小さくなるので、<b>ハンドルはわずかしか切りません</b>。速いコーナーでハンドルがほとんど切れていないように見えるのはこのためです。</p>
+<h3>ツール：必要なハンドルの角度</h3>
+<div class="calc">
+<div><label>ホイールベース p [m]</label><input id="cP" type="number" step="0.05" value="1.4"></div>
+<div><label>旋回半径 R [m]</label><input id="cR" type="number" step="5" value="20"></div>
+<div><label>キャスター角 ε [°]</label><input id="cE" type="number" step="1" value="24"></div>
+<div><label>バンク角 φ [°]</label><input id="cL" type="number" step="5" value="30"></div>
+</div>
+<div class="kpi" id="cKpi"></div>
+<div class="chart"><h4>必要なハンドルの角度 δ とバンク角（同じ半径を回るとき）</h4><canvas id="cC" height="220"></canvas><div class="tip"></div><div class="legend"><span><i style="border-top:3px solid var(--acc)"></i>正確な式</span><span><i style="border-top:3px dashed var(--acc2)"></i>近似式 δ ≈ Δ cos φ / cos ε</span></div></div>
+
+<!-- ================= 6 ================= -->
+<h2 id="s6">6. キャンバースラスト</h2>
+<p>タイヤを傾ける（<b>キャンバー角</b> γ をつける）と、横すべりしていなくても、傾けた側へ横力が出ます。これを<b>キャンバースラスト</b>といいます。傾けた円すいを転がすと内側へ曲がっていくのと同じで、丸い断面のタイヤは傾けると接地面の形がゆがみ、内側へ向かう力を出します。</p>
+<div class="eq">F<sub>y</sub> = k<sub>α</sub> F<sub>z</sub> α ＋ k<sub>γ</sub> F<sub>z</sub> γ<span class="c">小さな角度での線形モデル。α：<b>スリップ角</b>（タイヤの向きと進む向きのずれ）、γ：キャンバー角、F<sub>z</sub>：荷重。k<sub>α</sub>：コーナリングスティフネス（荷重 1 N・1 rad あたり）、k<sub>γ</sub>：キャンバースティフネス</span></div>
+<p>二輪車のタイヤでは、およそ <b>k<sub>α</sub> ≈ 10〜16 /rad、k<sub>γ</sub> ≈ 0.8〜1.0 /rad</b> です。k<sub>γ</sub> は小さく見えますが、二輪車は 30〜50° も傾けるので、キャンバースラストが大きくなります。</p>
+<p>定常旋回では、タイヤが出す横力は F<sub>y</sub> / F<sub>z</sub> = tan φ が必要です（A7 の 8 章。重力と遠心力の合力が接地点を通る）。車体の傾き φ とタイヤのキャンバー角 γ はほぼ同じなので、残りを横すべりで補います。</p>
+<div class="eq">α = ( tan φ − k<sub>γ</sub> φ ) / k<sub>α</sub><span class="c">定常旋回で必要なスリップ角（線形モデル）</span></div>
+<div class="ex"><b class="t">例：バンク角 30° の旋回</b>　必要な横力は tan 30° = 0.577（荷重の 58%）。k<sub>γ</sub> = 0.9 /rad なら、キャンバースラストが 0.9 × 0.524 = 0.471 で、<b>必要な横力の 82% をまかないます</b>。残りの 0.106 を k<sub>α</sub> = 14 /rad のスリップで出すので、α = 0.106 / 14 = 0.0076 rad ≈ <b>0.43°</b>。四輪車の旋回（数度のスリップ角）よりずっと小さな横すべりで曲がっています。</div>
+
+<!-- ================= 7 ================= -->
+<h2 id="s7">7. タイヤの横力のモデル</h2>
+<p>線形モデルは、角度が大きくなると合わなくなります。実際のタイヤの力は、<b>マジックフォーミュラ</b>（Pacejka が考えた、タイヤの試験結果によく合う実験式）で表すのが一般的です。ここでは、スリップ角とキャンバー角の効果を足し合わせた簡単な形を使います。</p>
+<div class="eq">F<sub>y</sub> / F<sub>z</sub> = μ sin( C<sub>α</sub> arctan(B<sub>α</sub> α) ＋ C<sub>γ</sub> arctan(B<sub>γ</sub> γ) )<span class="c">μ：最大の摩擦係数。C<sub>α</sub> = 1.6、C<sub>γ</sub> = 0.6 とし、小さな角度で k<sub>α</sub> = μ C<sub>α</sub> B<sub>α</sub>、k<sub>γ</sub> = μ C<sub>γ</sub> B<sub>γ</sub> になるように B<sub>α</sub>・B<sub>γ</sub> を決める（説明用に簡単にした形）</span></div>
+<p>キャンバー角が大きくなると、キャンバースラストは線形モデル（k<sub>γ</sub> γ）より小さくなります。そのぶん、必要なスリップ角が増えます（下のグラフ。30° では、必要な横力に対してキャンバースラストがまかなう割合が、線形モデルの 82% から 69% に下がる）。</p>
+<h3>ツール：スリップ角・キャンバー角と横力</h3>
+<div class="calc">
+<div><label>最大の摩擦係数 μ</label><input id="dU" type="number" step="0.1" value="1.1"></div>
+<div><label>k<sub>α</sub> [1/rad]</label><input id="dKa" type="number" step="1" value="14"></div>
+<div><label>k<sub>γ</sub> [1/rad]</label><input id="dKg" type="number" step="0.1" value="0.9"></div>
+</div>
+<div class="kpi" id="dKpi"></div>
+<div class="chart"><h4>横力とスリップ角（キャンバー角ごと）</h4><canvas id="cD1" height="230"></canvas><div class="tip"></div><div class="legend"><span><i style="border-top:3px solid var(--muted)"></i>γ = 0°</span><span><i style="border-top:3px solid var(--acc3)"></i>15°</span><span><i style="border-top:3px solid var(--acc)"></i>30°</span><span><i style="border-top:3px solid var(--acc2)"></i>45°</span></div></div>
+<div class="chart"><h4>横力とキャンバー角（スリップ角 0）と、旋回に必要な横力 tan γ</h4><canvas id="cD2" height="220"></canvas><div class="tip"></div><div class="legend"><span><i style="border-top:3px solid var(--acc)"></i>キャンバースラスト（マジックフォーミュラ）</span><span><i style="border-top:3px dashed var(--acc3)"></i>線形 k<sub>γ</sub> γ</span><span><i style="border-top:3px solid var(--acc2)"></i>必要な横力 tan γ</span></div></div>
+
+<!-- ================= 8 ================= -->
+<h2 id="s8">8. 緩和長：横力の遅れ</h2>
+<p>スリップ角やキャンバー角を急に変えても、横力はすぐには出ません。接地面のゴムが横にゆがむまで、タイヤが少し転がる必要があるからです。この転がる距離を<b>緩和長</b> σ といい、二輪車のタイヤで 0.1〜0.3 m 程度です。横力は、次の 1 次遅れ（B2）で立ち上がります。</p>
+<div class="eq">(σ / V) F<sub>y</sub>′ + F<sub>y</sub> = F<sub>y,定常</sub>　　時定数 τ = σ / V<span class="c">距離で決まる遅れなので、時間で見ると<b>速いほど遅れが小さく、遅いほど大きい</b></span></div>
+<p>この遅れは、ハンドルが小刻みに振れる<b>ウォブル</b>（C2）の原因の一つです。遅れがあると、横力がハンドルの振れに対して遅れて働き、振動を大きくする向きになることがあります（B5 の位相の遅れと同じ考え方）。</p>
+<h3>ツール：横力の立ち上がり</h3>
+<div class="calc">
+<div><label>緩和長 σ [m]</label><input id="eS" type="number" step="0.05" value="0.2"></div>
+<div><label>車速 [km/h]</label><input id="eV" type="number" step="10" value="30"></div>
+</div>
+<div class="kpi" id="eKpi"></div>
+<div class="chart"><h4>スリップ角を急に変えたときの横力（定常値 = 1）</h4><canvas id="cE1" height="200"></canvas><div class="tip"></div><div class="legend"><span><i style="border-top:3px solid var(--acc)"></i>入力した車速</span><span><i style="border-top:3px solid var(--acc3)"></i>2 倍の車速</span><span><i style="border-top:3px solid var(--acc2)"></i>半分の車速</span></div></div>
+<div class="chart"><h4>時定数 σ/V と車速</h4><canvas id="cE2" height="200"></canvas><div class="tip"></div></div>
+
+<!-- ================= 9 ================= -->
+<h2 id="s9">9. バンク中の摩擦円</h2>
+<p>タイヤが出せる力は、前後・横を合わせて μ F<sub>z</sub> まで（摩擦円）です。旋回中は横に tan φ だけ使っているので、ブレーキや加速に使える分は残りだけになります。</p>
+<div class="eq">a<sub>x,最大</sub> = g √( μ² − tan² φ )<span class="c">バンク角 φ で旋回しながら出せる最大の減速度（または加速度）。tan φ = μ になると、横だけで使い切る</span></div>
+<p>さらに二輪車では、傾けたままブレーキをかけると、内側にずれた接地点にブレーキの力がかかるので、<b>車体を起こし、ハンドルを切り込む</b>向きのモーメントが出ます（ブレーキングステア）。コーナリング ABS（C3）は、バンク角に合わせてブレーキの力を制限します。</p>
+<h3>ツール：バンク中に使えるブレーキ</h3>
+<div class="calc">
+<div><label>摩擦係数 μ</label><input id="fU" type="number" step="0.1" value="1.1"></div>
+<div><label>バンク角 φ [°]</label><input id="fL" type="number" step="5" value="35"></div>
+</div>
+<div class="kpi" id="fKpi"></div>
+<div class="chart"><h4>使える最大の減速度とバンク角</h4><canvas id="cF" height="220"></canvas><div class="tip"></div><div class="legend"><span><i style="border-top:3px solid var(--acc)"></i>入力した μ</span><span><i style="border-top:3px solid var(--acc2)"></i>ぬれた路面 μ = 0.7</span></div></div>
+
+<!-- ================= 10 ================= -->
+<h2 id="s10">10. 計算ツール：定常旋回のタイヤの力</h2>
+<p>一定の速度と半径で回るとき、前後のタイヤがどのように横力を出しているかを計算します。バンク角は tan φ = V²/(gR)（細いタイヤ、ジャイロなし）とし、前後の横力は重心の前後位置で分けます（どちらも F<sub>y</sub>/F<sub>z</sub> = tan φ になる）。それぞれのタイヤで、7 章のモデルから必要なスリップ角を求め、5 章の関係から必要なハンドルの角度を計算します。</p>
+<div class="eq">Δ = p / R ＋ α<sub>f</sub> − α<sub>r</sub><span class="c">実舵角。前輪のスリップ角 α<sub>f</sub> が大きいと多く切る必要があり（アンダーステア）、後輪の α<sub>r</sub> が大きいと少なくてすむ（オーバーステア）</span></div>
+<div class="calc">
+<div><label>車速 [km/h]</label><input id="tV" type="number" step="10" value="60"></div>
+<div><label>旋回半径 R [m]</label><input id="tR" type="number" step="10" value="50"></div>
+<div><label>ホイールベース p [m]</label><input id="tP" type="number" step="0.05" value="1.4"></div>
+<div><label>後輪から重心まで b [m]</label><input id="tB" type="number" step="0.05" value="0.7"></div>
+<div><label>質量（ライダー込み）[kg]</label><input id="tM" type="number" step="10" value="270"></div>
+<div><label>キャスター角 ε [°]</label><input id="tE" type="number" step="1" value="24"></div>
+<div><label>摩擦係数 μ</label><input id="tU" type="number" step="0.1" value="1.1"></div>
+<div><label>k<sub>α</sub> 前／後 [1/rad]</label><input id="tKa" type="text" value="14 / 12"></div>
+<div><label>k<sub>γ</sub> 前／後 [1/rad]</label><input id="tKg" type="text" value="0.9 / 0.85"></div>
+</div>
+<div class="kpi" id="tKpi"></div>
+<div class="chart"><h4>前後のスリップ角と車速（同じ半径を回るとき）</h4><canvas id="cT1" height="220"></canvas><div class="tip"></div><div class="legend"><span><i style="border-top:3px solid var(--acc)"></i>前輪 α<sub>f</sub></span><span><i style="border-top:3px solid var(--acc2)"></i>後輪 α<sub>r</sub></span></div></div>
+<div class="chart"><h4>必要なハンドルの角度 δ と車速</h4><canvas id="cT2" height="200"></canvas><div class="tip"></div><div class="legend"><span><i style="border-top:3px solid var(--acc)"></i>δ（スリップを含む）</span><span><i style="border-top:3px dashed var(--muted)"></i>スリップなし（p/R だけ）</span></div></div>
+<p class="note">タイヤの幅による接地点のずれ、ジャイロ効果、前輪のキャンバー角がハンドルを切ると変わることは無視しています。モデルの係数は説明用の値です。</p>
+</div>
+
+<script>
+const $=id=>document.getElementById(id);
+const dark=matchMedia('(prefers-color-scheme: dark)');
+const css=n=>getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+const G=9.81;
+function prep(cv){const dpr=window.devicePixelRatio||1,w=cv.clientWidth,h=+cv.getAttribute('height');cv.width=w*dpr;cv.height=h*dpr;cv.style.height=h+'px';const c=cv.getContext('2d');c.setTransform(dpr,0,0,dpr,0,0);c.clearRect(0,0,w,h);c.font='12px "Yu Gothic UI",sans-serif';return {c,w,h};}
+const ticks=(lo,hi,n)=>{const st=Math.pow(10,Math.floor(Math.log10((hi-lo)/n)));const s=[1,2,2.5,5,10].map(m=>m*st).find(s=>(hi-lo)/s<=n)||st*10;const a=[];for(let x=Math.ceil(lo/s)*s;x<=hi+1e-9;x+=s)a.push(+x.toFixed(6));return a;};
+function frame(c,box,xr,yr,xl,yl,noGrid){
+  const {l,t,r,b}=box,X=x=>l+(x-xr[0])/(xr[1]-xr[0])*(r-l),Y=y=>b-(y-yr[0])/(yr[1]-yr[0])*(b-t);
+  c.strokeStyle=css('--grid');c.lineWidth=1;c.fillStyle=css('--muted');c.textAlign='right';c.textBaseline='middle';
+  ticks(yr[0],yr[1],5).forEach(y=>{if(!noGrid){c.beginPath();c.moveTo(l,Y(y));c.lineTo(r,Y(y));c.stroke();}c.fillText(y,l-5,Y(y));});
+  c.textAlign='center';c.textBaseline='top';ticks(xr[0],xr[1],7).forEach(x=>c.fillText(x,X(x),b+5));
+  c.strokeStyle=css('--muted');c.beginPath();c.moveTo(l,b);c.lineTo(r,b);c.stroke();
+  c.fillText(xl,(l+r)/2,b+20);c.save();c.translate(12,(t+b)/2);c.rotate(-Math.PI/2);c.fillText(yl,0,-6);c.restore();
+  return {X,Y};
+}
+function tip(cv,html,x,y){const t=cv.parentNode.querySelector('.tip');if(!html){t.style.display='none';return;}t.innerHTML=html;t.style.display='block';const pw=cv.parentNode.clientWidth;t.style.left=Math.max(4,Math.min(x+14,pw-t.offsetWidth-4))+'px';t.style.top=(y+10)+'px';}
+function line(c,pts,X,Y,col,w,dash){c.strokeStyle=col;c.lineWidth=w;c.lineJoin='round';c.setLineDash(dash||[]);c.beginPath();pts.forEach(([x,y],k)=>k?c.lineTo(X(x),Y(y)):c.moveTo(X(x),Y(y)));c.stroke();c.setLineDash([]);}
+function dot(c,x,y,col){c.fillStyle=col;c.strokeStyle=css('--bg');c.lineWidth=2;c.beginPath();c.arc(x,y,5,0,7);c.fill();c.stroke();}
+const num=id=>parseFloat($(id).value);
+function hover(cv,box,pick,draw){const c=cv.getContext('2d'),snap=c.getImageData(0,0,cv.width,cv.height);
+  cv.onmousemove=e=>{const rc=cv.getBoundingClientRect(),mx=e.clientX-rc.left,my=e.clientY-rc.top;if(mx<box.l||mx>box.r){c.putImageData(snap,0,0);tip(cv);return;}
+    c.putImageData(snap,0,0);const h=draw(c,pick(mx,my),mx,my);tip(cv,h,mx,my);};
+  cv.onmouseleave=()=>{c.putImageData(snap,0,0);tip(cv);};}
+const rpm=w=>w*60/(2*Math.PI);
+const ok=x=>Number.isFinite(x),TAU=2*Math.PI;
+// ---- 多項式・複素数・伝達関数 ----
+const pm=(a,b)=>{const r=new Array(a.length+b.length-1).fill(0);a.forEach((x,i)=>b.forEach((y,j)=>r[i+j]+=x*y));return r};
+const cmul=(a,b)=>[a[0]*b[0]-a[1]*b[1],a[0]*b[1]+a[1]*b[0]],cdiv=(a,b)=>{const d=b[0]*b[0]+b[1]*b[1];return[(a[0]*b[0]+a[1]*b[1])/d,(a[1]*b[0]-a[0]*b[1])/d]};
+function roots(c){let a=c.slice();while(a.length&&Math.abs(a[0])<1e-14)a.shift();const n=a.length-1;if(n<1)return[];a=a.map(x=>x/a[0]);let z=[];for(let i=0;i<n;i++){const ang=TAU*i/n+0.4,r=1+Math.max(...a.map(Math.abs));z.push([r*0.5*Math.cos(ang),r*0.5*Math.sin(ang)])}
+ for(let it=0;it<800;it++){let mx=0;for(let i=0;i<n;i++){let p=[1,0];for(let k=1;k<=n;k++){p=cmul(p,z[i]);p[0]+=a[k]}let q=[1,0];for(let j=0;j<n;j++)if(j!==i)q=cmul(q,[z[i][0]-z[j][0],z[i][1]-z[j][1]]);const d=cdiv(p,q);z[i]=[z[i][0]-d[0],z[i][1]-d[1]];mx=Math.max(mx,Math.hypot(d[0],d[1]))}if(mx<1e-12)break}
+ return z.map(([x,y])=>[Math.abs(x)<1e-9?0:x,Math.abs(y)<1e-7?0:y])}
+// 可制御正準形で数値積分。u(t) 関数、むだ時間 L、インパルスは初期状態で
+function tfSim(num,den,uf,T,opt){opt=opt||{};let a=den.slice();while(a.length&&Math.abs(a[0])<1e-14)a.shift();const n=a.length-1,a0=a[0];a=a.map(x=>x/a0);let b=num.map(x=>x/a0);while(b.length<n+1)b.unshift(0);if(b.length>n+1)return null;
+ const D=b[0],C=[];for(let i=1;i<=n;i++)C.push(b[n-i+1]-a[n-i+1]*D);const L=opt.L||0,N=opt.N||4000,dt=T/N,sub=Math.max(1,Math.ceil(dt*Math.max(1,...roots(den).map(p=>Math.hypot(p[0],p[1])))/0.05)),h=dt/sub;
+ const f=(x,u)=>{const d=new Array(n);for(let i=0;i<n-1;i++)d[i]=x[i+1];let s=u;for(let i=0;i<n;i++)s-=a[n-i]*x[i];d[n-1]=s;return d};
+ let x=new Array(n).fill(0);const ud=t=>t<L?0:uf(t-L);if(opt.imp){if(n===0)return null;if(L===0)x[n-1]=1}let impDone=!opt.imp||L===0;const out=[];
+ for(let k=0;k<=N;k++){const t=k*dt;if(!impDone&&t>=L){x[n-1]+=1;impDone=true}const u=opt.imp?0:ud(t);let y=D*u;for(let i=0;i<n;i++)y+=C[i]*x[i];out.push([t,y,opt.imp?(Math.abs(t-L)<dt/2?1:0):u]);if(!ok(y)||Math.abs(y)>1e9)break;
+  for(let s=0;s<sub;s++){const tt=t+s*h,u1=opt.imp?0:ud(tt),u2=opt.imp?0:ud(tt+h/2),u3=opt.imp?0:ud(tt+h);const k1=f(x,u1),x2=x.map((v,i)=>v+k1[i]*h/2),k2=f(x2,u2),x3=x.map((v,i)=>v+k2[i]*h/2),k3=f(x3,u2),x4=x.map((v,i)=>v+k3[i]*h),k4=f(x4,u3);x=x.map((v,i)=>v+h/6*(k1[i]+2*k2[i]+2*k3[i]+k4[i]))}}
+ return out}
+function stepInfo(d,fv){let mx=-1e9,tp=0,ts=0,t10=null,t90=null;d.forEach(([t,y])=>{if(y>mx){mx=y;tp=t}if(t10===null&&y>=0.1*fv)t10=t;if(t90===null&&y>=0.9*fv)t90=t;if(Math.abs(y-fv)>0.02*Math.abs(fv))ts=t});return{os:fv?Math.max(0,(mx-fv)/Math.abs(fv)*100):0,tp,ts,tr:t90!==null&&t10!==null?t90-t10:NaN,settled:ts<d[d.length-1][0]*0.97,mn:Math.min(...d.map(p=>p[1]))}}
+function plotT(id,series,T,xl,yl,yr,extra){const cv=$(id),{c,w,h}=prep(cv),box={l:46,t:12,r:w-12,b:h-38};let lo=Infinity,hi=-Infinity;series.forEach(s=>s.d.forEach(p=>{if(ok(p[1])){lo=Math.min(lo,p[1]);hi=Math.max(hi,p[1])}}));
+ if(yr){lo=yr[0];hi=yr[1]}else{const m=(hi-lo)*0.08||0.5;lo-=m;hi+=m}const {X,Y}=frame(c,box,[0,T],[lo,hi],xl,yl);c.save();c.beginPath();c.rect(box.l,box.t,box.r-box.l,box.b-box.t);c.clip();if(extra)extra(c,X,Y);
+ series.forEach(s=>line(c,s.d.map(p=>[p[0],Math.max(lo-1e3,Math.min(hi+1e3,p[1]))]),X,Y,s.col,s.w||2.5,s.dash));c.restore();
+ hover(cv,box,mx=>Math.max(0,Math.min(T,(mx-box.l)/(box.r-box.l)*T)),(cc,t)=>{let html=`<b>${t.toFixed(2)} s</b>`;series.forEach(s=>{if(!s.name)return;const i=Math.min(s.d.length-1,Math.max(0,Math.round(t/T*(s.d.length-1))));const p=s.d[i];if(!p)return;if(p[1]>=lo&&p[1]<=hi)dot(cc,X(p[0]),Y(p[1]),s.col);html+=`<br>${s.name} ${p[1].toFixed(3)}`});return html});return{X,Y,box,c}}
+const C=n=>css(n);
+// s 平面の描画
+function splane(id,poles,zeros,opt){opt=opt||{};const cv=$(id),{c,w,h}=prep(cv),box={l:46,t:12,r:w-12,b:h-30};const all=poles.concat(zeros||[]),R=opt.R||Math.max(2,...all.map(p=>Math.max(Math.abs(p[0]),Math.abs(p[1]))))*1.25;
+ const xr=[-R*1.7,R*0.45],yr=[-R,R];const X=x=>box.l+(x-xr[0])/(xr[1]-xr[0])*(box.r-box.l),Y=y=>box.b-(y-yr[0])/(yr[1]-yr[0])*(box.b-box.t);
+ if(opt.region)opt.region(c,X,Y,xr,yr,box);
+ c.fillStyle=css('--acc2');c.globalAlpha=0.07;c.fillRect(X(0),box.t,box.r-X(0),box.b-box.t);c.globalAlpha=1;
+ c.strokeStyle=css('--grid');c.lineWidth=1;c.fillStyle=css('--muted');c.textAlign='center';c.textBaseline='top';ticks(xr[0],xr[1],8).forEach(x=>{c.beginPath();c.moveTo(X(x),box.t);c.lineTo(X(x),box.b);c.stroke();c.fillText(x,X(x),box.b+3)});
+ c.textAlign='right';c.textBaseline='middle';ticks(yr[0],yr[1],6).forEach(y=>{c.beginPath();c.moveTo(box.l,Y(y));c.lineTo(box.r,Y(y));c.stroke();c.fillText(y,box.l-4,Y(y))});
+ c.strokeStyle=css('--fg');c.lineWidth=1.4;c.beginPath();c.moveTo(box.l,Y(0));c.lineTo(box.r,Y(0));c.moveTo(X(0),box.t);c.lineTo(X(0),box.b);c.stroke();
+ c.fillStyle=css('--muted');c.textAlign='right';c.textBaseline='top';c.fillText('虚部 jω',X(0)-4,box.t+2);c.textAlign='right';c.fillText('実部 σ',box.r-2,Y(0)+3);c.fillStyle=css('--acc2');c.fillText('不安定（右半分）',box.r-2,box.t+2);c.fillStyle=css('--acc3');c.textAlign='left';c.fillText('安定（左半分）',box.l+4,box.t+2);
+ c.lineWidth=2.5;poles.forEach(([x,y])=>{const px=X(x),py=Y(y),s=6;c.strokeStyle=x>1e-9?css('--acc2'):css('--acc');c.beginPath();c.moveTo(px-s,py-s);c.lineTo(px+s,py+s);c.moveTo(px+s,py-s);c.lineTo(px-s,py+s);c.stroke()});
+ (zeros||[]).forEach(([x,y])=>{c.strokeStyle=css('--acc4');c.beginPath();c.arc(X(x),Y(y),6,0,7);c.stroke()});
+ hover(cv,box,(mx,my)=>[xr[0]+(mx-box.l)/(box.r-box.l)*(xr[1]-xr[0]),yr[0]+(box.b-my)/(box.b-box.t)*(yr[1]-yr[0])],(cc,p)=>`σ = ${p[0].toFixed(2)}、ω = ${p[1].toFixed(2)}`);return{X,Y}}
+// ---- 共通（A7 と同じ） ----
+const warnK=(id,m)=>$(id).innerHTML=`<div><small>入力</small><b class="warn">${m}</b></div>`;
+const kp=(l,v,s,cls)=>`<div><small>${l}</small><b class="${cls||''}">${v}</b>${s?`<small>${s}</small>`:''}</div>`;
+const DEG=Math.PI/180,KMH=3.6;
+const f1=x=>x.toFixed(1),f2=x=>x.toFixed(2),f3=x=>x.toFixed(3);
+const matHTML=(A,name)=>`<span style="display:inline-flex;align-items:center;gap:6px;margin:4px 14px 4px 0">${name?`<b>${name}</b> =`:''}<table style="width:auto;margin:0;border-left:2px solid var(--fg);border-right:2px solid var(--fg)">${A.map(r=>`<tr>${r.map(x=>`<td style="border:none;padding:1px 8px;text-align:right;font-variant-numeric:tabular-nums">${(Math.abs(x)<5e-10?0:x).toFixed(3)}</td>`).join('')}</tr>`).join('')}</table></span>`;
+const cross=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]],dot3=(a,b)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2],nrm3=a=>Math.hypot(a[0],a[1],a[2]);
+const mm3=(A,B)=>A.map(r=>B[0].map((_,j)=>r[0]*B[0][j]+r[1]*B[1][j]+r[2]*B[2][j]));
+const RX=a=>{const c=Math.cos(a),s=Math.sin(a);return[[1,0,0],[0,c,-s],[0,s,c]]},RY=a=>{const c=Math.cos(a),s=Math.sin(a);return[[c,0,s],[0,1,0],[-s,0,c]]},RZ=a=>{const c=Math.cos(a),s=Math.sin(a);return[[c,-s,0],[s,c,0],[0,0,1]]};
+function interp(d,x){if(!d.length||x<d[0][0]||x>d[d.length-1][0])return null;let lo=0,hi=d.length-1;while(hi-lo>1){const m=(lo+hi)>>1;if(d[m][0]<=x)lo=m;else hi=m}const a=d[lo],b=d[hi];if(b[0]===a[0])return a[1];return a[1]+(b[1]-a[1])*(x-a[0])/(b[0]-a[0])}
+// 汎用の折れ線グラフ（横軸は任意の量）
+function plotG(id,series,xr,yr,xl,yl,o){o=o||{};const cv=$(id),{c,w,h}=prep(cv),box={l:50,t:12,r:w-12,b:h-38};
+ if(!yr){let lo=Infinity,hi=-Infinity;series.forEach(s=>s.d.forEach(p=>{if(ok(p[1])){lo=Math.min(lo,p[1]);hi=Math.max(hi,p[1])}}));const m=(hi-lo)*0.08||0.5;yr=[lo-m,hi+m]}
+ const {X,Y}=frame(c,box,xr,yr,xl,yl);c.save();c.beginPath();c.rect(box.l,box.t,box.r-box.l,box.b-box.t);c.clip();if(o.extra)o.extra(c,X,Y);
+ series.forEach(s=>line(c,s.d.map(p=>[p[0],Math.max(yr[0]-1e3,Math.min(yr[1]+1e3,p[1]))]),X,Y,s.col,s.w||2.5,s.dash));if(o.after)o.after(c,X,Y);c.restore();
+ hover(cv,box,mx=>xr[0]+(mx-box.l)/(box.r-box.l)*(xr[1]-xr[0]),(cc,x)=>{let html=`<b>${x.toFixed(o.xd===undefined?2:o.xd)}${o.xu||''}</b>`;series.forEach(s=>{if(!s.name)return;const v=interp(s.d,x);if(v===null||!ok(v))return;if(v>=yr[0]&&v<=yr[1])dot(cc,X(x),Y(v),s.col);html+=`<br>${s.name} ${v.toFixed(o.yd===undefined?2:o.yd)}${o.yu||''}`});return html});return{X,Y}}
+const vline=(x,col,dash)=>(c,X,Y)=>{c.strokeStyle=col;c.lineWidth=1.2;c.setLineDash(dash||[3,3]);c.beginPath();c.moveTo(X(x),0);c.lineTo(X(x),2000);c.stroke();c.setLineDash([])};
+const hline=(y,col,dash)=>(c,X,Y)=>{c.strokeStyle=col;c.lineWidth=1.2;c.setLineDash(dash||[4,4]);c.beginPath();c.moveTo(0,Y(y));c.lineTo(4000,Y(y));c.stroke();c.setLineDash([])};
+const both=(...fs)=>(c,X,Y)=>fs.forEach(f=>f&&f(c,X,Y));
+function rk4(f,x,h){const k1=f(x),k2=f(x.map((v,i)=>v+h/2*k1[i])),k3=f(x.map((v,i)=>v+h/2*k2[i])),k4=f(x.map((v,i)=>v+h*k3[i]));return x.map((v,i)=>v+h/6*(k1[i]+2*k2[i]+2*k3[i]+k4[i]))}
+const vecS=(v,u)=>`(${v.map(x=>(Math.abs(x)<5e-10?0:x).toFixed(2)).join(', ')})${u?' '+u:''}`;
+
+// ---- C1 ----
+const CA=1.6,CG=0.6;
+const mf=(a,g,u,ka,kg)=>u*Math.sin(CA*Math.atan(ka/(u*CA)*a)+CG*Math.atan(kg/(u*CG)*g));
+// 正確な式：tan Δ = sin δ cos ε / (cos φ cos δ − sin φ sin δ sin ε)
+const DeltaOf=(d,e,p)=>Math.atan2(Math.sin(d)*Math.cos(e),Math.cos(p)*Math.cos(d)-Math.sin(p)*Math.sin(d)*Math.sin(e));
+function deltaFor(D,e,p){let lo=0,hi=Math.PI/2*0.98;if(DeltaOf(hi,e,p)<D)return NaN;for(let i=0;i<60;i++){const m=(lo+hi)/2;if(DeltaOf(m,e,p)<D)lo=m;else hi=m}return(lo+hi)/2}
+const pc=v=>(v*100).toFixed(0)+'%';
+
+// ---- 2. トレール ----
+const trail=(e,R,d)=>(R*Math.sin(e)-d)/Math.cos(e);
+function aRun(){const e=num('aE')*DEG,R=num('aR'),d=num('aD')/1000;if(![e,R,d].every(ok)||e<0||e>=60*DEG||R<=0)return warnK('aKpi','キャスター角 0〜60°、半径は正にしてください');
+ const a=trail(e,R,d),an=a*Math.cos(e);
+ $('aKpi').innerHTML=kp('トレール a',`${(a*1000).toFixed(1)} mm`,a<0?'マイナス：接地点がハンドル軸より前':'接地点がハンドル軸と地面の交点より後ろ',a<0?'warn':'')+kp('ノーマルトレール a<sub>n</sub>',`${(an*1000).toFixed(1)} mm`,'接地点からハンドル軸までの垂直な距離')+kp('オフセットが 0 のときのトレール',`${(trail(e,R,0)*1000).toFixed(1)} mm`,'オフセットでトレールを短くしている')+kp('キャスター角を 1° 増やすと',`+${((trail(e+DEG,R,d)-a)*1000).toFixed(1)} mm`,'トレールの変化');
+ const s=dd=>{const r=[];for(let i=0;i<=120;i++){const ee=(10+30*i/120);r.push([ee,trail(ee*DEG,R,dd)*1000])}return r};
+ plotG('cA',[{d:s(0),col:C('--acc3'),name:'d = 0'},{d:s(d),col:C('--acc'),name:`d = ${(d*1000).toFixed(0)} mm`},{d:s(0.06),col:C('--acc2'),name:'d = 60 mm'}],[10,40],null,'キャスター角 [°]','トレール [mm]',{xu:'°',xd:1,yu:' mm',yd:0,extra:both(hline(0,'#d0402c'),vline(e/DEG,C('--muted')))})}
+
+// ---- 3. セルフステア ----
+function bRun(){const F=num('bF'),an=num('bA')/1000,m=num('bM'),e=num('bE')/1000,I=num('bI'),V=num('bV')/KMH,pr=num('bP')*DEG,p=num('bL')*DEG;
+ if(![F,an,m,e,I,V,pr,p].every(ok)||F<0||m<0||I<0||V<0)return warnK('bKpi','入力の範囲を確かめてください');
+ const M1=F*an*Math.sin(p),M2=m*G*e*Math.sin(p),M3=I*(V/0.3)*pr,tot=M1+M2+M3;
+ $('bKpi').innerHTML=kp('荷重とトレールによる',`${M1.toFixed(1)} N·m`,'F<sub>zf</sub> a<sub>n</sub> sin φ',an<0?'warn':'')+kp('前まわりの重さによる',`${M2.toFixed(1)} N·m`,'m<sub>f</sub> g e sin φ')+kp('前輪のジャイロによる',`${M3.toFixed(1)} N·m`,'I<sub>f</sub> (V/R<sub>f</sub>) φ′（R<sub>f</sub> = 0.3 m）')+kp('合計（傾いた側へ切る向きがプラス）',`${tot.toFixed(1)} N·m`,tot<0?'逆向き：前輪が傾きと反対に切れる':'前輪が傾いた側へ切れる',tot<0?'warn':'');
+ const d1=[],d2=[],d3=[];for(let i=0;i<=100;i++){const q=50*i/100*DEG;d1.push([q/DEG,F*an*Math.sin(q)]);d2.push([q/DEG,m*G*e*Math.sin(q)]);d3.push([q/DEG,F*an*Math.sin(q)+m*G*e*Math.sin(q)])}
+ plotG('cB',[{d:d1,col:C('--acc'),name:'荷重とトレール'},{d:d2,col:C('--acc3'),name:'前まわりの重さ'},{d:d3,col:C('--acc2'),name:'合計'}],[0,50],null,'バンク角 [°]','モーメント [N·m]',{xu:'°',xd:1,yu:' N·m',yd:1,extra:both(hline(0,C('--muted')),vline(p/DEG,C('--muted')))})}
+
+// ---- 5. 傾けたときの舵角 ----
+function cRun(){const p=num('cP'),R=num('cR'),e=num('cE')*DEG,L=num('cL')*DEG;if(![p,R,e,L].every(ok)||p<=0||R<=p||e<0||e>=60*DEG||L<0||L>=70*DEG)return warnK('cKpi','半径 > ホイールベース、キャスター角 0〜60°、バンク角 0〜70° にしてください');
+ const D=p/R,d=deltaFor(D,e,L),da=D*Math.cos(L)/Math.cos(e),d0=deltaFor(D,e,0);
+ $('cKpi').innerHTML=kp('必要な実舵角 Δ ≈ p/R',`${(D/DEG).toFixed(2)}°`)+kp('ハンドルの角度 δ（正確な式）',`${(d/DEG).toFixed(2)}°`,`バンク角 ${(L/DEG).toFixed(0)}° のとき`)+kp('近似式 Δ cos φ / cos ε',`${(da/DEG).toFixed(2)}°`,`正確な式との差 ${((da-d)/DEG).toFixed(3)}°`)+kp('傾けないときの δ',`${(d0/DEG).toFixed(2)}°`,`傾けると ${pc(d/d0)} に減る`);
+ const ex=[],ap=[];for(let i=0;i<=110;i++){const q=55*i/110*DEG;ex.push([q/DEG,deltaFor(D,e,q)/DEG]);ap.push([q/DEG,D*Math.cos(q)/Math.cos(e)/DEG])}
+ plotG('cC',[{d:ex,col:C('--acc'),name:'正確な式'},{d:ap,col:C('--acc2'),name:'近似式',dash:[6,4]}],[0,55],[0,Math.max(...ex.map(p=>p[1]))*1.15],'バンク角 [°]','ハンドルの角度 δ [°]',{xu:'°',xd:1,yu:'°',yd:2,extra:vline(L/DEG,C('--muted'))})}
+
+// ---- 7. マジックフォーミュラ ----
+function dRun(){const u=num('dU'),ka=num('dKa'),kg=num('dKg');if(![u,ka,kg].every(ok)||u<=0||ka<=0||kg<0)return warnK('dKpi','μ・k<sub>α</sub> は正、k<sub>γ</sub> は 0 以上にしてください');
+ let pk=0,pa=0;for(let i=1;i<=2000;i++){const a=i/2000*30*DEG,f=mf(a,0,u,ka,kg);if(f>pk){pk=f;pa=a}}
+ const g30=mf(0,30*DEG,u,ka,kg),g45=mf(0,45*DEG,u,ka,kg);
+ $('dKpi').innerHTML=kp('横力の最大（キャンバー 0）',`${pk.toFixed(2)} × F<sub>z</sub>`,`スリップ角 ${(pa/DEG).toFixed(1)}° で最大`)+kp('キャンバー 30° だけの横力',`${g30.toFixed(3)} × F<sub>z</sub>`,`必要な tan 30° = 0.577 の ${pc(g30/Math.tan(30*DEG))}`)+kp('キャンバー 45° だけの横力',`${g45.toFixed(3)} × F<sub>z</sub>`,`必要な tan 45° = 1 の ${pc(g45)}`)+kp('小さな角度での傾き',`k<sub>α</sub> = ${ka}、k<sub>γ</sub> = ${kg}`,`B<sub>α</sub> = ${(ka/(u*CA)).toFixed(2)}、B<sub>γ</sub> = ${(kg/(u*CG)).toFixed(2)}`);
+ const cols=[C('--muted'),C('--acc3'),C('--acc'),C('--acc2')];
+ plotG('cD1',[0,15,30,45].map((g,i)=>{const d=[];for(let j=0;j<=200;j++){const a=-10+20*j/200;d.push([a,mf(a*DEG,g*DEG,u,ka,kg)])}return{d,col:cols[i],name:`γ = ${g}°`}}),[-10,10],[-u*1.1,u*1.1],'スリップ角 α [°]','横力 F<sub>y</sub>/F<sub>z</sub>'.replace(/<[^>]*>/g,''),{xu:'°',xd:1,yd:3,extra:both(hline(0,C('--muted')),vline(0,C('--muted')))});
+ const m1=[],l1=[],t1=[];for(let j=0;j<=120;j++){const g=60*j/120;m1.push([g,mf(0,g*DEG,u,ka,kg)]);l1.push([g,kg*g*DEG]);t1.push([g,Math.tan(g*DEG)])}
+ plotG('cD2',[{d:m1,col:C('--acc'),name:'キャンバースラスト'},{d:l1,col:C('--acc3'),name:'線形',dash:[6,4]},{d:t1,col:C('--acc2'),name:'必要 tan γ'}],[0,60],[0,1.5],'キャンバー角 γ [°]','横力 Fy/Fz',{xu:'°',xd:1,yd:3})}
+
+// ---- 8. 緩和長 ----
+function eRun(){const s=num('eS'),V=num('eV')/KMH;if(!ok(s)||!ok(V)||s<=0||V<=0)return warnK('eKpi','緩和長と車速は正にしてください');
+ const tau=s/V,T=5*s/(V/2);
+ $('eKpi').innerHTML=kp('時定数 τ = σ/V',`${(tau*1000).toFixed(1)} ms`,`${(V*KMH).toFixed(0)} km/h のとき`)+kp('63% まで立ち上がる距離',`${s.toFixed(2)} m`,'速さによらず σ')+kp('95% まで',`${(3*tau*1000).toFixed(0)} ms`,`${(3*s).toFixed(2)} m 進むあいだ`)+kp('10 km/h と 100 km/h の τ',`${(s/(10/KMH)*1000).toFixed(0)} ／ ${(s/(100/KMH)*1000).toFixed(1)} ms`,'低速ほど遅れが大きい');
+ const r=v=>{const d=[];for(let i=0;i<=300;i++){const t=T*i/300;d.push([t*1000,1-Math.exp(-t*v/s)])}return d};
+ plotG('cE1',[{d:r(V),col:C('--acc'),name:`${(V*KMH).toFixed(0)} km/h`},{d:r(2*V),col:C('--acc3'),name:`${(2*V*KMH).toFixed(0)} km/h`},{d:r(V/2),col:C('--acc2'),name:`${(V/2*KMH).toFixed(0)} km/h`}],[0,T*1000],[0,1.1],'時間 [ms]','横力（定常値 = 1）',{xu:' ms',xd:0,yd:3,extra:hline(0.632,C('--muted'))});
+ const d=[];for(let i=0;i<=200;i++){const v=5+195*i/200;d.push([v,s/(v/KMH)*1000])}
+ plotG('cE2',[{d,col:C('--acc'),name:'τ'}],[0,200],[0,Math.min(200,s/(5/KMH)*1000*1.05)],'車速 [km/h]','時定数 [ms]',{xu:' km/h',xd:0,yu:' ms',yd:1,extra:vline(V*KMH,C('--muted'))})}
+
+// ---- 9. 摩擦円 ----
+const axMax=(u,p)=>{const t=Math.tan(p);return t>=u?NaN:Math.sqrt(u*u-t*t)};
+function fRun(){const u=num('fU'),p=num('fL')*DEG;if(!ok(u)||!ok(p)||u<=0||p<0||p>=80*DEG)return warnK('fKpi','μ は正、バンク角は 0〜80° にしてください');
+ const a=axMax(u,p),t=Math.tan(p);
+ $('fKpi').innerHTML=kp('使える最大の減速度',ok(a)?`${a.toFixed(2)} g`:'0（滑る）',ok(a)?`= ${(a*G).toFixed(1)} m/s²`:'',ok(a)?'':'warn')+kp('横に使っている割合',`${pc(Math.min(1,t/u))}`,`tan φ = ${t.toFixed(2)} g`,t/u>0.85?'warn':'')+kp('まっすぐ走るときとの比',ok(a)?pc(a/u):'0%','直立時は μ g まで使える')+kp('この μ で傾けられる最大のバンク角',`${(Math.atan(u)/DEG).toFixed(1)}°`,'tan φ = μ');
+ const s=uu=>{const d=[];for(let i=0;i<=240;i++){const q=60*i/240;const v=axMax(uu,q*DEG);d.push([q,ok(v)?v:0])}return d};
+ plotG('cF',[{d:s(u),col:C('--acc'),name:`μ = ${u}`},{d:s(0.7),col:C('--acc2'),name:'μ = 0.7'}],[0,60],[0,Math.max(1.2,u*1.1)],'バンク角 [°]','最大の減速度 [g]',{xu:'°',xd:1,yu:' g',yd:2,extra:vline(p/DEG,C('--muted'))})}
+
+// ---- 10. 定常旋回 ----
+const pair=id=>{const v=$(id).value.split(/[\/／,、\s]+/).filter(x=>x).map(Number);return v.length===2&&v.every(ok)?v:null};
+function alphaFor(q,phi,u,ka,kg){if(q>=u)return NaN;const arg=Math.asin(q/u),rem=(arg-CG*Math.atan(kg/(u*CG)*phi))/CA;if(Math.abs(rem)>=Math.PI/2*0.999)return NaN;return Math.tan(rem)/(ka/(u*CA))}
+function turn(V,o){const q=V*V/(G*o.R),phi=Math.atan(q),af=alphaFor(q,phi,o.u,o.ka[0],o.kg[0]),ar=alphaFor(q,phi,o.u,o.ka[1],o.kg[1]),D=o.p/o.R+af-ar,d=deltaFor(D,o.e,phi);return{q,phi,af,ar,D,d,d0:deltaFor(o.p/o.R,o.e,phi)}}
+function tRun(){const V=num('tV')/KMH,o={R:num('tR'),p:num('tP'),b:num('tB'),m:num('tM'),e:num('tE')*DEG,u:num('tU'),ka:pair('tKa'),kg:pair('tKg')};
+ if(!o.ka||!o.kg)return warnK('tKpi','k<sub>α</sub>・k<sub>γ</sub> は「前 / 後」の 2 つの数で入れてください');
+ if(![V,o.R,o.p,o.b,o.m,o.e,o.u].every(ok)||V<=0||o.R<=o.p||o.b<=0||o.b>=o.p||o.m<=0||o.u<=0||o.ka.some(x=>x<=0)||o.kg.some(x=>x<0))return warnK('tKpi','入力の範囲を確かめてください（0 < b < p < R）');
+ const r=turn(V,o),Fzf=o.m*G*o.b/o.p,Fzr=o.m*G*(o.p-o.b)/o.p;
+ if(!ok(r.af)||!ok(r.ar))return warnK('tKpi',`横加速度 ${r.q.toFixed(2)} g：タイヤの限界を超えて滑ります`);
+ const cs=mf(0,r.phi,o.u,o.ka[0],o.kg[0])/r.q,lin=(r.q-o.kg[0]*r.phi)/o.ka[0],linr=(r.q-o.kg[1]*r.phi)/o.ka[1];
+ $('tKpi').innerHTML=kp('バンク角 φ',`${(r.phi/DEG).toFixed(1)}°`,`横加速度 ${r.q.toFixed(2)} g`)+kp('前後の横力',`${(Fzf*r.q).toFixed(0)} ／ ${(Fzr*r.q).toFixed(0)} N`,`荷重 ${Fzf.toFixed(0)} ／ ${Fzr.toFixed(0)} N`)+kp('前輪：キャンバースラストの割合',pc(Math.min(1,cs)),'残りをスリップ角で出す')+kp('スリップ角 前 α<sub>f</sub> ／ 後 α<sub>r</sub>',`${(r.af/DEG).toFixed(2)}° ／ ${(r.ar/DEG).toFixed(2)}°`,`線形モデルでは ${(lin/DEG).toFixed(2)}° ／ ${(linr/DEG).toFixed(2)}°`)+kp('実舵角 Δ = p/R + α<sub>f</sub> − α<sub>r</sub>',`${(r.D/DEG).toFixed(2)}°`,`p/R だけなら ${(o.p/o.R/DEG).toFixed(2)}°（${r.af>r.ar?'アンダーステア気味':r.af<r.ar?'オーバーステア気味':'ニュートラル'}）`)+kp('ハンドルの角度 δ',ok(r.d)?`${(r.d/DEG).toFixed(2)}°`:'—',`キャスター角 ${(o.e/DEG).toFixed(0)}°・バンク角を考えた値`);
+ const vl=Math.sqrt(o.u*0.98*G*o.R)*KMH,vm=Math.min(Math.max(V*KMH*1.4,80),vl),A1=[],A2=[],D1=[],D0=[];for(let i=0;i<=150;i++){const v=5+(vm-5)*i/150,t=turn(v/KMH,o);if(!ok(t.af)||!ok(t.ar))continue;A1.push([v,t.af/DEG]);A2.push([v,t.ar/DEG]);if(ok(t.d))D1.push([v,t.d/DEG]);if(ok(t.d0))D0.push([v,t.d0/DEG])}
+ plotG('cT1',[{d:A1,col:C('--acc'),name:'α<sub>f</sub>'},{d:A2,col:C('--acc2'),name:'α<sub>r</sub>'}],[0,vm],null,'車速 [km/h]','スリップ角 [°]',{xu:' km/h',xd:0,yu:'°',yd:2,extra:both(hline(0,C('--muted')),vline(V*KMH,C('--muted')))});
+ plotG('cT2',[{d:D1,col:C('--acc'),name:'δ'},{d:D0,col:C('--muted'),name:'p/R だけ',dash:[6,4],w:2}],[0,vm],null,'車速 [km/h]','ハンドルの角度 [°]',{xu:' km/h',xd:0,yu:'°',yd:2,extra:vline(V*KMH,C('--muted'))})}
+
+let tmr=null;const later=f=>{clearTimeout(tmr);tmr=setTimeout(f,150)};
+function all(){aRun();bRun();cRun();dRun();eRun();fRun();tRun();}
+document.querySelectorAll('input,select').forEach(e=>e.addEventListener('input',()=>later(all)));
+addEventListener('resize',()=>later(all));dark.addEventListener('change',all);
+all();
+</script>
+</body>
+</html>
