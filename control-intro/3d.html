@@ -153,7 +153,7 @@ const ccM={name:'① クルーズコントロールと坂道',live:true,st:{mode
  grade(x){const u=((x%1200)+1200)%1200;return u>=300&&u<600?this.st.g:u>=900?-this.st.g:0},
  hgt(x){const g=this.st.g/100,n=Math.floor(x/1200),u=x-n*1200;let h=0;if(u>300)h+=g*Math.min(300,u-300);if(u>900)h-=g*(u-900);return h},
  F0(){return 0.5*1.2*0.65*this.vr*this.vr+0.01*this.st.m*GV},
- reset(){Object.assign(this.st,{t:0,s:0,v:this.vr,F:this.F0(),I:0,hist:[],hk:0,emax:0})},
+ reset(){Object.assign(this.st,{t:0,s:0,v:this.vr,F:this.F0(),I:0,hist:[],hk:0,emax:0,Fg:0})},
  step(dt){const s=this.st,th=Math.atan(this.grade(s.s)/100),e=(this.vr-s.v)*3.6;let Fc=this.F0();
   if(s.mode!=='off'){Fc+=400*e+(s.mode==='pi'?s.I:0)}const sat=Fc>5000||Fc<-6000;Fc=Math.max(-6000,Math.min(5000,Fc));if(s.mode==='pi'&&!(sat&&Math.sign(e)===Math.sign(Fc-this.F0())))s.I+=60*e*dt;
   s.F+=(Fc-s.F)*dt/0.3;s.Fg=s.m*GV*Math.sin(th);const a=(s.F-0.5*1.2*0.65*s.v*s.v-0.01*s.m*GV-s.Fg)/s.m;s.v=Math.max(1,s.v+a*dt);s.s+=s.v*dt;s.t+=dt;if(s.t>5)s.emax=Math.max(s.emax,Math.abs(e));
