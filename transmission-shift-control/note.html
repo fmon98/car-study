@@ -1,0 +1,359 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>変速制御学習ノート</title>
+<style>
+:root{--bg:#fbfaf7;--fg:#1f2328;--muted:#5b6470;--line:#d9d5cc;--acc:#1f5fa8;--acc2:#b8561d;--acc3:#2f7d4a;--acc4:#7a4fb0;--box:#f1eee7;--eq:#eef3fa;--grid:#e4e0d8;--band:rgba(184,86,29,.13);--band2:rgba(31,95,168,.10)}
+@media (prefers-color-scheme:dark){:root{--bg:#17191c;--fg:#e6e6e3;--muted:#a3a9b1;--line:#3a3d42;--acc:#79aef0;--acc2:#f0a06b;--acc3:#6cc58a;--acc4:#b896e8;--box:#212328;--eq:#1d2633;--grid:#2c2f34;--band:rgba(240,160,107,.16);--band2:rgba(121,174,240,.13)}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.8 "Yu Gothic UI","Meiryo",sans-serif}
+.wrap{max-width:920px;margin:0 auto;padding:24px 16px 80px}
+h1{font-size:1.9em;margin:.2em 0 .1em}
+h2{font-size:1.4em;margin:2.2em 0 .6em;padding-bottom:.2em;border-bottom:2px solid var(--acc)}
+h3{font-size:1.12em;margin:1.6em 0 .4em;color:var(--acc)}
+.lead{color:var(--muted)}
+nav{background:var(--box);border:1px solid var(--line);border-radius:8px;padding:12px 18px;margin:20px 0}
+nav ol{margin:0;padding-left:1.4em;columns:2}
+nav a,.lead a{color:var(--acc);text-decoration:none}
+.eq{background:var(--eq);border-left:4px solid var(--acc);padding:10px 16px;margin:12px 0;font-family:"Cambria Math","Cambria","Times New Roman",serif;font-size:1.12em;overflow-x:auto;white-space:nowrap}
+.eq .c{font-family:"Yu Gothic UI",sans-serif;font-size:.8em;color:var(--muted);margin-left:1.2em}
+.var{font-size:.92em;color:var(--muted);margin:-4px 0 12px 4px}
+.ex{background:var(--box);border:1px solid var(--line);border-left:4px solid var(--acc2);border-radius:6px;padding:10px 16px;margin:14px 0}
+.ex b.t{color:var(--acc2)}
+table{border-collapse:collapse;width:100%;margin:10px 0;font-size:.95em}
+th,td{border:1px solid var(--line);padding:6px 10px;text-align:left;vertical-align:top}
+th{background:var(--box)}
+.tbl{overflow-x:auto}
+figure{margin:16px 0;text-align:center}
+figure svg{max-width:100%;height:auto}
+figcaption{font-size:.9em;color:var(--muted)}
+svg text{fill:var(--fg);font-family:"Yu Gothic UI",sans-serif}
+.s{stroke:var(--fg);fill:none;stroke-width:2}
+.f1{fill:var(--acc);opacity:.25;stroke:var(--acc);stroke-width:2}
+.f2{fill:var(--acc2);opacity:.25;stroke:var(--acc2);stroke-width:2}
+.f3{fill:var(--acc3);opacity:.25;stroke:var(--acc3);stroke-width:2}
+.f4{fill:var(--acc4);opacity:.25;stroke:var(--acc4);stroke-width:2}
+.calc{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px;background:var(--box);padding:14px;border-radius:8px;border:1px solid var(--line)}
+.calc label{font-size:.9em;color:var(--muted);display:block}
+.calc input,.calc select{width:100%;padding:5px 8px;font-size:1em;border:1px solid var(--line);border-radius:4px;background:var(--bg);color:var(--fg)}
+.calc label.ck{display:flex;gap:6px;align-items:center;color:var(--fg)}
+.calc label.ck input{width:auto}
+.btns{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0}
+.btns button{font:inherit;font-size:.9em;padding:4px 12px;border:1px solid var(--line);border-radius:6px;background:var(--box);color:var(--fg);cursor:pointer}
+.btns button:hover{border-color:var(--acc)}
+.num td:nth-child(n+2){text-align:right;font-variant-numeric:tabular-nums}
+.note{font-size:.9em;color:var(--muted)}
+.chart{position:relative;background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:8px;margin:12px 0}
+.chart h4{margin:0 0 4px;font-size:.95em}
+.chart canvas{width:100%;display:block}
+.tip{position:absolute;pointer-events:none;background:var(--box);border:1px solid var(--line);border-radius:6px;padding:4px 8px;font-size:.82em;line-height:1.5;display:none;white-space:nowrap;box-shadow:0 2px 6px rgba(0,0,0,.15);z-index:2}
+.legend{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:.82em;color:var(--muted);margin-top:4px;align-items:center}
+.legend i{display:inline-block;width:20px;height:0;margin-right:4px;vertical-align:middle}
+.legend b.sw{display:inline-block;width:12px;height:12px;border-radius:2px;margin-right:4px;vertical-align:-1px}
+.kpi{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin:12px 0}
+.kpi div{background:var(--box);border:1px solid var(--line);border-radius:8px;padding:8px 12px}
+.kpi small{display:block;color:var(--muted);font-size:.82em}
+.kpi b{font-size:1.5em;font-variant-numeric:tabular-nums}
+.warn{color:#d0402c;font-weight:bold}
+.eq .c{display:block;margin:4px 0 0;white-space:normal}
+@media print{.eq{white-space:normal;overflow:visible}.tbl{overflow:visible}.chart,.kpi div,.calc,.eq,.tbl,table tr,figure,svg{break-inside:avoid}h2,h3,h4{break-after:avoid}.btns{display:none}}
+</style>
+</head>
+<body>
+<div class="wrap">
+<div style="font-size:.9em;margin:0 0 4px"><a href="../index.html" style="color:var(--acc);text-decoration:none">← トップ（目次）へ戻る</a></div>
+<h1>トランスミッション応用編 T1：変速制御 学習ノート</h1>
+<p class="lead">AT や DCT は、クラッチを 1 つ離しながら別の 1 つをつなぐ<b>クラッチ・トゥ・クラッチ</b>で変速します。離すのが早すぎるとエンジンが吹け上がり、遅すぎると 2 つのクラッチが引っ張り合って車がつんのめります。このノートでは、変速を<b>トルクフェーズ</b>と<b>イナーシャフェーズ</b>に分けて運動方程式で追いかけ、変速線図、エンジンのトルクダウン、油圧の指令、ロックアップ、DCT の制御、変速品質の評価までを学びます。最後に、<b>クラッチを離すタイミングやトルクダウンを変えて変速させる計算ツール</b>があります。<br>
+<b>▶ <a href="3d.html">3Dビューア</a></b>（クラッチ・トゥ・クラッチの掛け替え、DCT のプリシフト、トルクコンバータのロックアップを立体的に動かして見られます）<br>
+前に読む：<b><a href="../transmission/note.html">トランスミッション学習ノート</a></b>（MT・クラッチ・トルクコンバータ・遊星歯車・DCT）・<b><a href="../engine/note.html">エンジン学習ノート</a></b>・<b><a href="../control-pid/note.html">B6 PID 制御</a></b></p>
+
+<nav><b>目次</b>
+<ol>
+<li><a href="#s1">変速制御の全体像</a></li>
+<li><a href="#s2">変速線図（いつ変速するか）</a></li>
+<li><a href="#s3">変速の 4 つの型</a></li>
+<li><a href="#s4">アップシフトの 2 つのフェーズ</a></li>
+<li><a href="#s5">イナーシャフェーズの制御とトルクダウン</a></li>
+<li><a href="#s6">パワーオンダウンシフト</a></li>
+<li><a href="#s7">油圧の指令と学習制御</a></li>
+<li><a href="#s8">ロックアップ制御</a></li>
+<li><a href="#s9">DCT の変速制御</a></li>
+<li><a href="#s10">変速品質の評価</a></li>
+<li><a href="#s11">計算ツール：アップシフトのシミュレーション</a></li>
+</ol></nav>
+
+<h2 id="s1">1. 変速制御の全体像</h2>
+<p>変速制御は、<b>いつ変速するか</b>（どの段を選ぶか）と、<b>どう変速するか</b>（クラッチの油圧をどう動かすか）の 2 つに分かれます。どちらも変速機の制御コンピュータ <b>TCU</b>（Transmission Control Unit）が受け持ちます。</p>
+<figure>
+<svg viewBox="0 0 640 240" width="640" style="font-size:13px">
+<defs><marker id="a" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0L10 5L0 10z" fill="currentColor"/></marker></defs>
+<rect class="f3" x="10" y="30" width="150" height="190" rx="6"/>
+<text x="20" y="52" font-weight="bold">センサー</text>
+<text x="20" y="78">車速（出力軸の回転）</text><text x="20" y="102">アクセル開度</text><text x="20" y="126">エンジン回転</text><text x="20" y="150">タービン回転</text><text x="20" y="174">油温</text><text x="20" y="198">ブレーキ・シフトレバー</text>
+<rect class="f1" x="220" y="70" width="130" height="60" rx="6"/><text x="236" y="96" font-weight="bold">TCU</text><text x="236" y="116">（変速の判断と指令）</text>
+<rect class="f4" x="220" y="170" width="130" height="50" rx="6"/><text x="236" y="200">エンジン ECU</text>
+<rect class="f2" x="400" y="70" width="110" height="60" rx="6"/><text x="410" y="96">リニアソレノイド</text><text x="410" y="116">（油圧を作る）</text>
+<rect class="f2" x="545" y="70" width="88" height="60" rx="6"/><text x="553" y="96">クラッチ</text><text x="553" y="116">ブレーキ</text>
+<path class="s" d="M160 100 H216" marker-end="url(#a)"/><path class="s" d="M350 100 H396" marker-end="url(#a)"/><path class="s" d="M510 100 H541" marker-end="url(#a)"/>
+<path class="s" d="M270 130 V166" marker-end="url(#a)"/><path class="s" d="M300 168 V134" marker-end="url(#a)"/>
+<text x="360" y="160">トルクダウン要求 ↓</text><text x="360" y="178">エンジントルク ↑</text><text x="360" y="196">（CAN 通信）</text>
+<path class="s" d="M589 70 V18 H85 V26" marker-end="url(#a)"/><text x="250" y="13">回転の変化として現れる（フィードバック）</text>
+</svg>
+<figcaption>図1 変速制御の構成。TCU はセンサーから状態を読み、ソレノイドで各クラッチの油圧を指令する。変速中はエンジン ECU にトルクダウンを要求する</figcaption>
+</figure>
+<p>今の多段 AT（6〜10 速）は、変速のたびに<b>摩擦要素</b>（クラッチ・ブレーキ）を 1 つ離して 1 つつなぎます。昔の AT はワンウェイクラッチ（一方向にだけトルクを伝える部品）が自動で外れる構造にして制御を楽にしていましたが、段数が増えて部品を減らすため、今は離す側もつなぐ側も油圧で制御するクラッチ・トゥ・クラッチが主流です。そのぶん、<b>タイミングの制御</b>が変速の質を決めます。</p>
+
+<h2 id="s2">2. 変速線図（いつ変速するか）</h2>
+<p>TCU は<b>車速</b>と<b>アクセル開度</b>から段を選びます。その対応を描いたものが<b>変速線図</b>（シフトスケジュール）です。図2の実線を右へ越えるとシフトアップ、破線を左へ越えるとシフトダウンします。</p>
+<div class="chart"><h4>図2 変速線図の例（4 速分）。グラフにマウスを乗せると、その点で選ばれる段を表示</h4><canvas id="cMap" height="280"></canvas><div class="tip"></div><div class="legend"><span><i style="border-top:3px solid var(--acc)"></i>シフトアップ線（1→2, 2→3, 3→4）</span><span><i style="border-top:3px dashed var(--acc2)"></i>シフトダウン線（2→1, 3→2, 4→3）</span><span><b class="sw" style="background:var(--band)"></b>キックダウン域</span></div></div>
+<ul>
+<li><b>アクセルを踏むほど右へ寄る</b>：強く加速したいときは、高い回転まで引っ張ってエンジンの出力が大きい領域を使う。軽く踏むときは早めに上げて、燃費のよい低回転を使う。</li>
+<li><b>アップ線とダウン線をずらす（ヒステリシス）</b>：同じ線で上げ下げすると、境目でアクセルがわずかに動くだけで変速を繰り返す（<b>ビジーシフト</b>）。数 km/h〜10 km/h ほどずらす。</li>
+<li><b>キックダウン</b>：アクセルを床まで踏むと、ダウン線が大きく右へ移り、1〜2 段下げて加速する。</li>
+<li><b>補正</b>：走行モード（エコ・スポーツ）、上り坂・下り坂（駆動力と加速度から勾配を推定）、油温、運転のしかた（アクセルの踏み方の学習）で線を動かす。</li>
+</ul>
+<div class="eq">N<sub>e</sub> = v · i<sub>g</sub> · i<sub>f</sub> · 60 / (2π r) <span class="c">車速 v [m/s] で段 i<sub>g</sub> を選んだときのエンジン回転 [rpm]（i<sub>f</sub>：終減速比、r：タイヤ半径）</span></div>
+<div class="ex"><b class="t">例</b>　1→2 のアップ線が 40 km/h（11.1 m/s）、i<sub>1</sub> = 3.5、i<sub>f</sub> = 3.5、r = 0.33 m → 変速直前 N<sub>e</sub> = 11.1×3.5×3.5×60/(2π×0.33) ≈ 3,930 rpm。2 速（i<sub>2</sub> = 2.18）に入ると ≈ 2,450 rpm に下がる</div>
+
+<h2 id="s3">3. 変速の 4 つの型</h2>
+<p>変速は、<b>アクセルを踏んでいるか（パワーオン）、離しているか（パワーオフ）</b>と、<b>アップかダウンか</b>で 4 つに分かれ、それぞれ制御の順番が違います。</p>
+<div class="tbl"><table>
+<tr><th>型</th><th>よくある場面</th><th>フェーズの順番</th><th>エンジン回転を変える力</th></tr>
+<tr><td><b>パワーオン・アップ</b></td><td>加速中のシフトアップ</td><td>トルク → イナーシャ</td><td>つなぐ側のクラッチが、エンジンを引き下げる</td></tr>
+<tr><td><b>パワーオフ・アップ</b></td><td>アクセルを戻したときのシフトアップ</td><td>イナーシャ → トルク</td><td>エンジンの引きずり（フリクション）で自然に下がる。離す側を離せばよい</td></tr>
+<tr><td><b>パワーオン・ダウン</b></td><td>キックダウン、追い越し</td><td>イナーシャ → トルク</td><td>エンジン自身のトルクで吹け上がる。離す側をすべらせて上がり方を調整</td></tr>
+<tr><td><b>パワーオフ・ダウン</b></td><td>減速中のシフトダウン</td><td>トルク → イナーシャ</td><td>つなぐ側のクラッチ、またはエンジン側の空ぶかし（ブリッピング）で引き上げる</td></tr>
+</table></div>
+<p>覚え方：<b>エンジンが自分の力で行きたい向き</b>（オンなら上がる、オフなら下がる）と<b>目標の回転の向き</b>が同じなら、先に回転を変えられる（イナーシャフェーズが先）。逆向きなら、先につなぐ側にトルクを移して（トルクフェーズ）、そのクラッチで回転を引っ張る必要があります。以下では、いちばん多く、制御も難しい<b>パワーオン・アップ</b>を中心に見ます。</p>
+
+<h2 id="s4">4. アップシフトの 2 つのフェーズ</h2>
+<p>1 速 → 2 速のパワーオン・アップシフトを、2 つのクラッチ（1 速用 C<sub>1</sub>：離す側、2 速用 C<sub>2</sub>：つなぐ側）だけの簡単なモデルで考えます。変速は 0.5 秒程度なので、その間の<b>車速（出力軸の回転 ω<sub>o</sub>）は一定</b>とみなします。</p>
+<figure>
+<svg viewBox="0 0 640 340" width="640" style="font-size:12px">
+<rect x="150" y="22" width="50" height="290" style="fill:var(--band2)"/><rect x="200" y="22" width="90" height="290" style="fill:var(--band)"/><rect x="290" y="22" width="180" height="290" style="fill:var(--band2)"/>
+<text x="152" y="16">準備</text><text x="204" y="16">トルクフェーズ</text><text x="330" y="16">イナーシャフェーズ</text>
+<text x="4" y="70">エンジン回転</text><text x="4" y="165">クラッチ</text><text x="4" y="181">トルク</text><text x="4" y="265">出力トルク</text>
+<path d="M90 40 H620 M90 100 H620" stroke="var(--muted)" stroke-dasharray="4 4" fill="none"/>
+<text x="520" y="36" fill="var(--muted)">1 速の回転 i₁ω₀</text><text x="520" y="96">2 速の回転 i₂ω₀</text>
+<path d="M90 40 H290 C330 42 430 96 470 100 H620" stroke="var(--acc)" stroke-width="3" fill="none"/>
+<path d="M240 40 C255 30 275 24 300 30" stroke="var(--acc2)" stroke-width="2" stroke-dasharray="5 3" fill="none"/><text x="150" y="58" fill="var(--acc2)">早く離すと吹け上がる →</text>
+<path d="M90 130 H200 L290 205 H620" stroke="var(--acc)" stroke-width="3" fill="none"/><text x="96" y="124">C₁（離す側）= T<tspan font-size="9" dy="3">e</tspan></text>
+<path d="M90 205 H200 L290 130 L294 118 H462 L470 130 H620" stroke="var(--acc2)" stroke-width="3" fill="none"/><text x="300" y="112">C₂ = T<tspan font-size="9" dy="3">e</tspan><tspan dy="-3"> + イナーシャ分</tspan></text><text x="520" y="124">C₂（つなぐ側）</text>
+<path d="M90 230 H200 L290 280 L294 255 H462 L470 280 C490 288 505 272 525 280 S560 283 620 280" stroke="var(--acc3)" stroke-width="3" fill="none"/>
+<path d="M290 280 V300" stroke="var(--muted)" fill="none"/><text x="214" y="300">トルクの谷</text>
+<text x="96" y="224">i₁T<tspan font-size="9" dy="3">e</tspan></text><text x="300" y="248">イナーシャトルクで盛り上がる</text><text x="560" y="300">i₂T<tspan font-size="9" dy="3">e</tspan></text>
+<path d="M90 312 H620" class="s" marker-end="url(#a)"/><text x="590" y="332">時間</text>
+</svg>
+<figcaption>図3 パワーオン・アップシフトの波形（模式図）。トルクフェーズでは回転はそのままでトルクの受け持ちが C₁ から C₂ へ移り、イナーシャフェーズで C₂ がすべりながらエンジン回転を 2 速の回転まで引き下げる</figcaption>
+</figure>
+
+<h3>トルクフェーズ：受け持ちを移す</h3>
+<p>C<sub>2</sub> の油圧を上げていくと、C<sub>2</sub> はすべりながらトルク T<sub>2</sub> を伝え始めます。C<sub>1</sub> はまだつながっているのでエンジン回転は 1 速のまま変わらず、エンジントルク T<sub>e</sub> を 2 つのクラッチで分け合います。</p>
+<div class="eq">T<sub>1</sub> + T<sub>2</sub> = T<sub>e</sub>，　T<sub>o</sub> = i<sub>1</sub>T<sub>1</sub> + i<sub>2</sub>T<sub>2</sub> = i<sub>1</sub>T<sub>e</sub> − (i<sub>1</sub> − i<sub>2</sub>) T<sub>2</sub> <span class="c">出力トルク T<sub>o</sub> は、T<sub>2</sub> が増えるほど下がる（1 速の i<sub>1</sub>T<sub>e</sub> → 2 速の i<sub>2</sub>T<sub>e</sub>）</span></div>
+<p>T<sub>2</sub> = T<sub>e</sub> になった瞬間に T<sub>1</sub> = 0 となり、C<sub>1</sub> は何も伝えていない状態になります。<b>ここで C<sub>1</sub> を離すのが理想のタイミング</b>です。出力トルクが i<sub>1</sub>T<sub>e</sub> から i<sub>2</sub>T<sub>e</sub> へ下がる「トルクの谷」は、ギヤ比が変わる以上どうしても生じます（段の間隔が狭い多段 AT ほど小さい）。</p>
+
+<h3>イナーシャフェーズ：回転を合わせる</h3>
+<p>C<sub>1</sub> を離したあと、C<sub>2</sub> の容量（伝えられるトルクの上限）を T<sub>e</sub> より大きくすると、その差でエンジン側の慣性 J<sub>e</sub> が減速し、エンジン回転が 2 速の回転 i<sub>2</sub>ω<sub>o</sub> まで下がります。</p>
+<div class="eq">J<sub>e</sub> dω<sub>e</sub>/dt = T<sub>e</sub> − T<sub>2</sub>，　T<sub>o</sub> = i<sub>2</sub>T<sub>2</sub> = i<sub>2</sub> (T<sub>e</sub> + J<sub>e</sub> |dω<sub>e</sub>/dt|) <span class="c">エンジンの回転エネルギーを吐き出すぶん（イナーシャトルク）、出力トルクが盛り上がる</span></div>
+<p class="var">J<sub>e</sub>：エンジン・トルコン・入力軸をまとめた慣性モーメント（乗用車で 0.2〜0.3 kg·m² 程度）、ω<sub>e</sub>：エンジン回転の角速度</p>
+<p>回転が合った瞬間（同期）に C<sub>2</sub> のすべりが 0 になって完全につながり、出力トルクは i<sub>2</sub>T<sub>e</sub> に戻ります。ここで出力トルクが段差で落ちると、<b>締結ショック</b>（つながった瞬間のショック）になります。</p>
+
+<h3>タイミングがずれると</h3>
+<div class="tbl"><table>
+<tr><th>ずれ方</th><th>起きること</th><th>体感</th></tr>
+<tr><td>C<sub>1</sub> を<b>早く</b>離す（T<sub>2</sub> &lt; T<sub>e</sub> のうちに離す）</td><td>どちらのクラッチも T<sub>e</sub> を受け止められず、エンジンが空回りして<b>吹け上がる</b>（フレア）。そのあと C<sub>2</sub> が回転を引き下げる量が増える</td><td>エンジン音が一瞬高くなり、加速が抜ける</td></tr>
+<tr><td>C<sub>1</sub> を<b>遅く</b>離す（T<sub>2</sub> &gt; T<sub>e</sub> になっても C<sub>1</sub> がつながっている）</td><td>T<sub>1</sub> がマイナスになり、2 つのクラッチが逆向きに引っ張り合う（<b>タイアップ</b>）。出力トルクが i<sub>2</sub>T<sub>e</sub> よりさらに下がる</td><td>ブレーキがかかったように前のめりになる</td></tr>
+<tr><td>C<sub>2</sub> の容量が<b>大きすぎる</b></td><td>回転は早く合うが、イナーシャトルクが大きく、同期の瞬間の段差も大きい</td><td>押し出されるようなショック</td></tr>
+<tr><td>C<sub>2</sub> の容量が<b>小さすぎる</b></td><td>回転がなかなか下がらず、すべっている時間が長い。クラッチの発熱が増える</td><td>変速がだらだら長い</td></tr>
+</table></div>
+<div class="ex"><b class="t">例</b>　T<sub>e</sub> = 150 N·m、i<sub>1</sub> = 3.5、i<sub>2</sub> = 2.18 → 変速前の出力トルク 525 N·m、トルクフェーズの終わり 327 N·m（トルクの谷）。<br>
+C<sub>1</sub> を離すのが遅れて T<sub>2</sub> = 1.4T<sub>e</sub> = 210 N·m まで上がると、T<sub>1</sub> = −60 N·m、T<sub>o</sub> = 3.5×(−60) + 2.18×210 ≈ 248 N·m（タイアップでさらに 25% 落ちる）</div>
+
+<h2 id="s5">5. イナーシャフェーズの制御とトルクダウン</h2>
+<p>イナーシャフェーズでは、C<sub>2</sub> の容量 T<sub>2</sub> を一定に保ったとすると、変速時間と発熱は次のように決まります。</p>
+<div class="eq">t<sub>i</sub> = J<sub>e</sub> Δω / (T<sub>2</sub> − T<sub>e</sub>′) <span class="c">イナーシャフェーズの時間（Δω = (i<sub>1</sub> − i<sub>2</sub>) ω<sub>o</sub>：回転を下げる量、T<sub>e</sub>′：トルクダウン後のエンジントルク）</span></div>
+<div class="eq">Q ≈ ½ T<sub>2</sub> Δω t<sub>i</sub> <span class="c">C<sub>2</sub> の発熱（すべり速度は Δω から 0 へほぼ直線的に下がる）</span></div>
+<p>変速を速くしたい（t<sub>i</sub> を小さく）なら T<sub>2</sub> − T<sub>e</sub>′ を大きくしますが、T<sub>2</sub> を上げると出力トルクの盛り上がり i<sub>2</sub>T<sub>2</sub> と発熱が増えます。そこで、イナーシャフェーズの間だけ<b>エンジントルクを下げる</b>（点火時期を遅らせる＝点火遅角。数十 ms で効く）と、T<sub>2</sub> を上げずに T<sub>2</sub> − T<sub>e</sub>′ を確保できます。<b>速さ・ショック・発熱を同時によくできる</b>ので、今の AT・DCT ではほぼ必ず使われています（スロットルで下げるのは遅すぎる）。</p>
+<p>実際の制御では、目標の回転変化率 dω<sub>e</sub>/dt（例：変速時間 0.3〜0.5 s になる値）を決め、<b>実際の回転の変化を見ながら油圧をフィードバック制御</b>（PI 制御など。B6 PID）します。摩擦係数のばらつきを、ここで吸収します。</p>
+<h3>計算ツール：イナーシャフェーズの見積もり</h3>
+<div class="calc">
+<div><label>エンジン側の慣性 J<sub>e</sub> [kg·m²]</label><input id="iJ" type="number" step="0.01" value="0.25"></div>
+<div><label>変速前のエンジン回転 [rpm]</label><input id="iN" type="number" step="100" value="3000"></div>
+<div><label>エンジントルク T<sub>e</sub> [N·m]</label><input id="iT" type="number" step="10" value="150"></div>
+<div><label>トルクダウン量 [%]</label><input id="iR" type="number" step="5" value="30"></div>
+<div><label>目標のイナーシャフェーズ時間 t<sub>i</sub> [s]</label><input id="iS" type="number" step="0.05" value="0.4"></div>
+<div><label>ギヤ比 i<sub>1</sub> → i<sub>2</sub></label><select id="iG"><option value="3.5,2.18">1→2（3.50 → 2.18）</option><option value="2.18,1.5">2→3（2.18 → 1.50）</option><option value="1.5,1.0">3→4（1.50 → 1.00）</option></select></div>
+</div>
+<div class="kpi" id="iK"></div>
+<p class="note">トルクダウンなしの場合と比べて表示します。C<sub>2</sub> の容量 T<sub>2</sub> = T<sub>e</sub>′ + J<sub>e</sub>Δω/t<sub>i</sub>、出力トルクの盛り上がり = i<sub>2</sub>T<sub>2</sub> − i<sub>2</sub>T<sub>e</sub>。</p>
+
+<h2 id="s6">6. パワーオンダウンシフト</h2>
+<p>キックダウンでは、エンジン回転を 2 速の回転から 1 速の回転まで<b>上げる</b>必要があります。アクセルを踏んでいるのでエンジンは自分で上がろうとするため、順番が逆になり、<b>先にイナーシャフェーズ</b>です。</p>
+<ol>
+<li><b>イナーシャフェーズ</b>：離す側（2 速の C<sub>2</sub>）の容量を T<sub>e</sub> より少し下げてすべらせる。差のトルクでエンジンが吹け上がる。上がり方は C<sub>2</sub> の油圧でフィードバック制御する。</li>
+<li><b>同期</b>：エンジン回転が 1 速の回転 i<sub>1</sub>ω<sub>o</sub> に届いたら、つなぐ側（C<sub>1</sub>）にトルクを移し始める（トルクフェーズ）。C<sub>1</sub> は回転差がほぼ 0 の状態でつながるので、ショックは小さい。</li>
+<li><b>トルクフェーズ</b>：C<sub>2</sub> を離しながら C<sub>1</sub> の容量を上げ、出力トルクが i<sub>1</sub>T<sub>e</sub> まで増える。</li>
+</ol>
+<div class="eq">J<sub>e</sub> dω<sub>e</sub>/dt = T<sub>e</sub> − T<sub>2</sub> &gt; 0，　T<sub>o</sub> = i<sub>2</sub>T<sub>2</sub> &lt; i<sub>2</sub>T<sub>e</sub> <span class="c">回転を上げている間は、出力トルクが下がる（踏んだのに一瞬加速が鈍る「空走感」の原因）</span></div>
+<p>キックダウンの応答を速くするには、イナーシャフェーズを短くする（C<sub>2</sub> を大きく緩める）必要がありますが、緩めすぎると同期を行き過ぎて（オーバーシュート）ショックになります。パワーオフ・ダウンシフトでは、エンジンは下がろうとするので、つなぐ側のクラッチで引き上げるか、エンジン ECU が一瞬スロットルを開けて回転を合わせます（<b>ブリッピング</b>。MT の「ヒール・アンド・トウ」を自動化したもの）。</p>
+
+<h2 id="s7">7. 油圧の指令と学習制御</h2>
+<p>湿式多板クラッチの容量は、ピストンを押す油圧で決まります。</p>
+<div class="eq">T<sub>c</sub> = n · μ · r<sub>m</sub> · (p A − F<sub>s</sub>) <span class="c">n：摩擦面の数、μ：摩擦係数（油中で 0.1〜0.15）、r<sub>m</sub>：平均半径、p：油圧、A：ピストン面積、F<sub>s</sub>：リターンスプリングの力</span></div>
+<div class="ex"><b class="t">例</b>　n = 8、μ = 0.12、r<sub>m</sub> = 0.07 m、A = 0.006 m²、F<sub>s</sub> = 1,000 N、p = 0.5 MPa → T<sub>c</sub> = 8×0.12×0.07×(0.5×10⁶×0.006 − 1000) = 8×0.12×0.07×2000 ≈ 134 N·m</div>
+<p>指令の油圧は、図4 のような形を描きます。</p>
+<figure>
+<svg viewBox="0 0 640 240" width="640" style="font-size:12px">
+<path d="M50 200 H620" class="s" marker-end="url(#a)"/><path d="M50 200 V20" class="s" marker-end="url(#a)"/><text x="590" y="225">時間</text><text x="56" y="18">油圧</text>
+<path d="M50 150 H620" stroke="var(--muted)" stroke-dasharray="4 4" fill="none"/><text x="470" y="146" fill="var(--muted)">リターンスプリング相当の圧力</text>
+<path d="M50 200 H90 V40 H130 V142 H210 L300 105 H460 L480 40 H620" stroke="var(--acc)" stroke-width="3" fill="none"/>
+<path d="M50 200 H95 C110 200 120 170 140 152 C160 145 190 143 210 143 L300 108 C330 104 440 106 460 106 C470 90 480 50 500 42 H620" stroke="var(--acc2)" stroke-width="2" stroke-dasharray="6 4" fill="none"/>
+<text x="74" y="34">① ファストフィル</text><text x="132" y="132">② 待機圧</text><text x="215" y="98">③ ランプ</text><text x="306" y="96">④ 回転変化率を見てフィードバック</text><text x="486" y="34">⑤ 締結</text>
+<text x="92" y="222">（すき間を詰める）</text><text x="216" y="222">トルクフェーズ</text><text x="320" y="222">イナーシャフェーズ</text>
+</svg>
+<figcaption>図4 つなぐ側クラッチの油圧の指令（実線）と実際の油圧（破線）。① で一気に油を送ってピストンのすき間を詰め、② でスプリングとつり合う寸前に待機し、③④ でトルクを受け持たせ、⑤ でライン圧まで上げて確実に締結する</figcaption>
+</figure>
+<ul>
+<li><b>ファストフィル</b>：ピストンとクラッチ板の間にはすき間があり、油が満たされるまでトルクは出ない。短時間だけ高い圧力をかけて素早く詰める。長すぎるとクラッチが急につながりショック、短すぎるとトルクフェーズに入るのが遅れて吹け上がる。</li>
+<li><b>学習制御</b>：ファストフィルの時間や待機圧の最適値は、クラッチの摩耗・油温・個体差で変わる。毎回の変速で吹け上がり量やタイアップ量（回転の変化）を測り、次の変速の指令を少しずつ補正する。新車からしばらくで変速がなめらかになるのはこのため。</li>
+<li><b>摩擦係数の特性</b>：すべり速度が下がると μ が上がる特性だと、すべり始めと止まりぎわに自励振動（<b>ジャダー</b>：ガタガタ震える現象）が出る。ATF（専用の油）には、すべり速度とともに μ がわずかに上がる特性を持たせる添加剤が入っている。</li>
+</ul>
+
+<h2 id="s8">8. ロックアップ制御</h2>
+<p>トルクコンバータは、ポンプ（エンジン側）とタービン（変速機側）の間を油で伝えるので、必ず回転差（すべり）が出て、そのぶんが熱として失われます。<b>ロックアップクラッチ</b>でポンプとタービンを直結すれば損失はなくなりますが、エンジンの振動がそのまま伝わります。</p>
+<div class="eq">P<sub>loss</sub> = T · Δω <span class="c">すべりによる損失（T：伝えるトルク、Δω：ポンプとタービンの回転差）</span></div>
+<div class="ex"><b class="t">例</b>　T = 150 N·m で、トルコンのすべりが 300 rpm（31.4 rad/s）→ P<sub>loss</sub> ≈ 4.7 kW。<br>
+ロックアップクラッチを 50 rpm（5.2 rad/s）だけすべらせる（スリップ制御）→ P<sub>loss</sub> ≈ 0.79 kW。完全に直結すれば 0</div>
+<ul>
+<li><b>スリップ制御</b>：ロックアップクラッチをわざと 20〜100 rpm だけすべらせ、エンジンのトルク変動を吸収しながら損失を小さくする。すべり量をフィードバック制御する。</li>
+<li><b>ロックアップ領域の拡大</b>：昔は高速巡航だけで直結していたが、今はダンパー（ばね）の改良とスリップ制御で、発進直後（10〜20 km/h）から直結する AT が多い。燃費への効果が大きい。</li>
+<li><b>変速中の扱い</b>：変速中は一度すべらせ（またはロックアップを解除し）、トルコンの緩衝作用を使ってショックを和らげることがある。</li>
+</ul>
+<p>トルコンの中の回り方（ポンプ・タービン・ステーター）とロックアップの様子は、3D ビューア ③ で見られます。</p>
+
+<h2 id="s9">9. DCT の変速制御</h2>
+<p>DCT（デュアルクラッチトランスミッション）は、奇数段用と偶数段用の 2 本の入力軸を、それぞれのクラッチでエンジンにつなぎます。変速の流れは次のとおりです。</p>
+<ol>
+<li><b>プリシフト</b>：今使っていない側の軸で、次に使う段をあらかじめ入れておく（スリーブとシンクロで。トランスミッション学習ノート §5）。その軸のクラッチは開いているので、動力には影響しない。</li>
+<li><b>クラッチの掛け替え</b>：AT と同じクラッチ・トゥ・クラッチ。トルクフェーズで受け持ちを移し、イナーシャフェーズでエンジン回転を合わせる。0.1〜0.3 秒程度で終わる。</li>
+<li><b>次の予測</b>：加速中なら次の上の段、減速中なら下の段をプリシフトしておく。予測が外れると、スリーブを入れ直す時間だけ変速が遅れる（「1 つ飛ばしのシフトダウン」が遅い理由）。</li>
+</ol>
+<p>DCT にはトルクコンバータがないので、<b>発進</b>もクラッチをすべらせて行います。乾式クラッチは熱をため込みやすく、発進を繰り返す渋滞では温度管理が重要です。</p>
+<div class="eq">E = ∫ T<sub>c</sub> (ω<sub>e</sub> − ω<sub>c</sub>) dt，　ΔT<sub>温度</sub> = E / (m c) <span class="c">発進 1 回の発熱と温度上昇（m：クラッチの質量、c：比熱）</span></div>
+<div class="ex"><b class="t">例</b>　T<sub>c</sub> = 200 N·m、すべり速度が 150 rad/s から 0 へ 1.5 秒で直線的に減る → E = 200×150/2×1.5 = 22.5 kJ。<br>
+鋼のプレッシャープレートなど m = 3 kg、c = 460 J/(kg·K) → ΔT ≈ 16 K。冷える間もなく繰り返すと温度が上がり続けるため、ある温度を超えるとクリープ（ブレーキを離したときにゆっくり進む力）を弱めたり、警告を出したりする</div>
+
+<h2 id="s10">10. 変速品質の評価</h2>
+<p>変速の良しあしは、最終的には人が乗って点数をつける<b>官能評価</b>で決めますが、開発では<b>車体の前後加速度の波形</b>から数値の指標を作り、官能評価と対応づけて使います。</p>
+<div class="tbl"><table>
+<tr><th>指標</th><th>求め方</th><th>何を表すか</th></tr>
+<tr><td>変速時間</td><td>変速指令から同期（締結）まで。応答遅れ（ファストフィルなど）＋イナーシャフェーズ時間</td><td>レスポンス、スポーティさ</td></tr>
+<tr><td>加速度の谷・山</td><td>トルクフェーズの谷、イナーシャフェーズの山の大きさ</td><td>加速の抜け、押し出され感</td></tr>
+<tr><td>ジャーク</td><td>加速度の変化の速さ j = da/dt [m/s³]</td><td>「カクッ」というショックの鋭さ</td></tr>
+<tr><td>しゃくり（残留振動）</td><td>締結後に残る 2〜8 Hz 程度の加速度の揺れ</td><td>駆動系のねじれ振動。不快感が大きい</td></tr>
+</table></div>
+<p>駆動系（ドライブシャフトやタイヤ）はねじればねとして働くので、出力トルクが段差で変わると、車体は数 Hz で揺れます（ばね・質量・ダンパーの 2 次系。A5 振動工学）。</p>
+<div class="eq">a″ + 2ζω<sub>n</sub> a′ + ω<sub>n</sub>² a = ω<sub>n</sub>² · T<sub>o</sub> i<sub>f</sub> η / (r m) <span class="c">出力トルク T<sub>o</sub> から車体の加速度 a までを 2 次系で近似（ω<sub>n</sub> = 2π × 数 Hz、ζ：0.1〜0.3）</span></div>
+<p>締結の瞬間に出力トルクが段差で変わるとこの振動を励起するので、<b>同期の直前に C<sub>2</sub> の油圧を下げて回転変化をゆるめる</b>（すべり速度を 0 へなめらかに近づける）制御が効きます。11 章の計算ツールで「同期直前に油圧を下げる」をオン・オフして比べてみてください。</p>
+
+<h2 id="s11">11. 計算ツール：アップシフトのシミュレーション</h2>
+<p>4 章の 2 クラッチモデルで、1 速 → 2 速のパワーオン・アップシフトを計算します（時刻 0 で変速開始）。灰色の線は、標準の条件（ボタン「適切」）の結果で、比べるために重ねています。</p>
+<div class="btns" id="pre"><button data-p="ok">適切</button><button data-p="early">離すのが早い（吹け上がり）</button><button data-p="late">離すのが遅い（タイアップ）</button><button data-p="nored">トルクダウンなし</button><button data-p="hard">同期直前の油圧低下なし</button><button data-p="fast">速さ優先（容量大）</button></div>
+<div class="calc">
+<div><label>エンジントルク T<sub>e</sub> [N·m]</label><input id="sT" type="number" step="10" value="150"></div>
+<div><label>変速前のエンジン回転 [rpm]</label><input id="sN" type="number" step="100" value="3000"></div>
+<div><label>C<sub>1</sub> を離すタイミングのずれ [ms]（＋で遅い）</label><input id="sO" type="number" step="10" value="0"></div>
+<div><label>イナーシャフェーズの C<sub>2</sub> 容量（T<sub>e</sub> の倍）</label><input id="sK" type="number" step="0.05" value="1.5" min="1.05"></div>
+<div><label>トルクダウン量 [%]</label><input id="sR" type="number" step="5" value="30"></div>
+<div><label class="ck"><input id="sS" type="checkbox" checked> 同期直前に C<sub>2</sub> の油圧を下げる</label></div>
+</div>
+<div class="kpi" id="sKpi"></div>
+<div class="chart"><h4>エンジン回転 [rpm]</h4><canvas id="cN" height="220"></canvas><div class="tip"></div><div class="legend"><span><i style="border-top:3px solid var(--acc)"></i>エンジン回転</span><span><i style="border-top:2px dashed var(--muted)"></i>1 速・2 速の回転</span><span><i style="border-top:2px solid var(--line)"></i>標準の条件</span><span><b class="sw" style="background:var(--band)"></b>トルクフェーズ</span><span><b class="sw" style="background:var(--band2)"></b>イナーシャフェーズ</span></div></div>
+<div class="chart"><h4>クラッチが伝えるトルクとエンジントルク [N·m]</h4><canvas id="cT" height="230"></canvas><div class="tip"></div><div class="legend"><span><i style="border-top:3px solid var(--acc)"></i>T<sub>1</sub>（1 速用・離す側）</span><span><i style="border-top:3px solid var(--acc2)"></i>T<sub>2</sub>（2 速用・つなぐ側）</span><span><i style="border-top:3px solid var(--acc4)"></i>エンジントルク T<sub>e</sub>′</span></div></div>
+<div class="chart"><h4>車体の前後加速度 [G]</h4><canvas id="cA" height="230"></canvas><div class="tip"></div><div class="legend"><span><i style="border-top:3px solid var(--acc3)"></i>加速度</span><span><i style="border-top:2px solid var(--line)"></i>標準の条件</span></div></div>
+<p class="note">モデル：J<sub>e</sub> = 0.25 kg·m²、i<sub>1</sub> = 3.5、i<sub>2</sub> = 2.18、ファストフィル 0.12 s、トルクフェーズ 0.2 s、トルクダウンは C<sub>1</sub> が離れたときに始め、すべりが変速量の 20% を切ったら同期までに戻す。同期直前の油圧低下は、すべりが 25% を切ったら回転を下げるトルクを最小 40% まで比例して減らす。車速は変速中一定、車重 1,500 kg、タイヤ半径 0.33 m、終減速比 3.5、駆動系のねじれ振動 5 Hz・ζ = 0.2。トルクコンバータはロックアップ中とします。</p>
+</div>
+
+<script>
+const $=id=>document.getElementById(id);
+const css=n=>getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+const TAU=2*Math.PI,ok=x=>Number.isFinite(x),num=id=>parseFloat($(id).value);
+function prep(cv){const dpr=window.devicePixelRatio||1,w=cv.clientWidth,h=+cv.getAttribute('height');cv.width=w*dpr;cv.height=h*dpr;cv.style.height=h+'px';const c=cv.getContext('2d');c.setTransform(dpr,0,0,dpr,0,0);c.clearRect(0,0,w,h);c.font='12px "Yu Gothic UI",sans-serif';return {c,w,h};}
+const ticks=(lo,hi,n)=>{const st=Math.pow(10,Math.floor(Math.log10((hi-lo)/n)));const s=[1,2,2.5,5,10].map(m=>m*st).find(s=>(hi-lo)/s<=n)||st*10;const a=[];for(let x=Math.ceil(lo/s)*s;x<=hi+1e-9;x+=s)a.push(+x.toFixed(6));return a;};
+function frame(c,box,xr,yr,xl,yl){const {l,t,r,b}=box,X=x=>l+(x-xr[0])/(xr[1]-xr[0])*(r-l),Y=y=>b-(y-yr[0])/(yr[1]-yr[0])*(b-t);
+ c.strokeStyle=css('--grid');c.lineWidth=1;c.fillStyle=css('--muted');c.textAlign='right';c.textBaseline='middle';
+ ticks(yr[0],yr[1],5).forEach(y=>{c.beginPath();c.moveTo(l,Y(y));c.lineTo(r,Y(y));c.stroke();c.fillText(y,l-5,Y(y));});
+ c.textAlign='center';c.textBaseline='top';ticks(xr[0],xr[1],8).forEach(x=>c.fillText(x,X(x),b+5));
+ c.strokeStyle=css('--muted');c.beginPath();c.moveTo(l,b);c.lineTo(r,b);c.stroke();
+ c.fillText(xl,(l+r)/2,b+20);c.save();c.translate(12,(t+b)/2);c.rotate(-Math.PI/2);c.fillText(yl,0,-6);c.restore();return {X,Y};}
+function tip(cv,html,x,y){const t=cv.parentNode.querySelector('.tip');if(!html){t.style.display='none';return;}t.innerHTML=html;t.style.display='block';const pw=cv.parentNode.clientWidth;t.style.left=Math.max(4,Math.min(x+14,pw-t.offsetWidth-4))+'px';t.style.top=(y+10)+'px';}
+function line(c,pts,X,Y,col,w,dash){c.strokeStyle=col;c.lineWidth=w;c.lineJoin='round';c.setLineDash(dash||[]);c.beginPath();pts.forEach(([x,y],k)=>k?c.lineTo(X(x),Y(y)):c.moveTo(X(x),Y(y)));c.stroke();c.setLineDash([]);}
+function dot(c,x,y,col){c.fillStyle=col;c.strokeStyle=css('--bg');c.lineWidth=2;c.beginPath();c.arc(x,y,5,0,7);c.fill();c.stroke();}
+function hover(cv,box,pick,draw){const c=cv.getContext('2d'),snap=c.getImageData(0,0,cv.width,cv.height);
+ cv.onmousemove=e=>{const rc=cv.getBoundingClientRect(),mx=e.clientX-rc.left,my=e.clientY-rc.top;if(mx<box.l||mx>box.r||my<box.t||my>box.b){c.putImageData(snap,0,0);tip(cv);return;}
+  c.putImageData(snap,0,0);const h=draw(c,pick(mx,my),mx,my);tip(cv,h,mx,my);};
+ cv.onmouseleave=()=>{c.putImageData(snap,0,0);tip(cv);};}
+// 時間軸のグラフ。series: {d:[[t,y]...], col, w, dash, name, unit}
+function plotTime(id,series,xr,yl,opt){opt=opt||{};const cv=$(id),{c,w,h}=prep(cv),box={l:52,t:12,r:w-12,b:h-38};let lo=Infinity,hi=-Infinity;
+ series.forEach(s=>s.d.forEach(p=>{if(ok(p[1])){lo=Math.min(lo,p[1]);hi=Math.max(hi,p[1])}}));if(opt.yr){lo=opt.yr[0];hi=opt.yr[1]}else{const m=(hi-lo)*0.1||1;lo-=m;hi+=m}
+ const {X,Y}=frame(c,box,xr,[lo,hi],'時間 [s]',yl);c.save();c.beginPath();c.rect(box.l,box.t,box.r-box.l,box.b-box.t);c.clip();
+ (opt.bands||[]).forEach(b=>{if(b[0]==null||b[1]==null)return;c.fillStyle=css(b[2]);c.fillRect(X(b[0]),box.t,X(b[1])-X(b[0]),box.b-box.t)});
+ series.forEach(s=>line(c,s.d,X,Y,s.col,s.w||2.5,s.dash));c.restore();
+ hover(cv,box,mx=>xr[0]+(mx-box.l)/(box.r-box.l)*(xr[1]-xr[0]),(cc,t)=>{let html=`<b>${t.toFixed(3)} s</b>`;series.forEach(s=>{if(!s.name)return;const d=s.d;let i=0;while(i<d.length-1&&d[i+1][0]<=t)i++;const p=d[i];if(!p)return;dot(cc,X(p[0]),Y(p[1]),s.col);html+=`<br>${s.name} ${p[1].toFixed(s.fix??0)}${s.unit||''}`});return html})}
+
+// ---------- 2 章：変速線図 ----------
+const UP=[[12,48],[24,85],[40,125]],DN=[[6,20],[15,62],[28,100]];   // [アクセル 0% の車速, 100% の車速] km/h
+const upV=(k,th)=>UP[k][0]+(UP[k][1]-UP[k][0])*Math.pow(th,1.3),dnV=(k,th)=>th>0.9?DN[k][1]+(UP[k][1]-DN[k][1])*0.85*(th-0.9)/0.1:DN[k][0]+(DN[k][1]-DN[k][0])*Math.pow(th/0.9,1.4);
+function gearAt(v,th){let g=1;for(let k=0;k<3;k++)if(v>=upV(k,th))g=k+2;return g}
+function drawMap(){const cv=$('cMap'),{c,w,h}=prep(cv),box={l:52,t:12,r:w-12,b:h-38},{X,Y}=frame(c,box,[0,140],[0,100],'車速 [km/h]','アクセル開度 [%]');
+ c.fillStyle=css('--band');c.fillRect(box.l,Y(100),box.r-box.l,Y(90)-Y(100));
+ for(let k=0;k<3;k++){const u=[],d=[];for(let i=0;i<=50;i++){const th=i/50;u.push([upV(k,th),th*100]);d.push([dnV(k,th),th*100])}
+  line(c,u,X,Y,css('--acc'),2.5);line(c,d,X,Y,css('--acc2'),2,[6,4]);c.fillStyle=css('--acc');c.textAlign='left';c.fillText(`${k+1}→${k+2}`,X(upV(k,0.35))+4,Y(35))}
+ c.fillStyle=css('--acc2');c.fillText('キックダウン',X(2),Y(95));
+ hover(cv,box,(mx,my)=>[(mx-box.l)/(box.r-box.l)*140,(box.b-my)/(box.b-box.t)*100],(cc,p)=>`車速 ${p[0].toFixed(0)} km/h、アクセル ${p[1].toFixed(0)}%<br>加速中なら <b>${gearAt(p[0],p[1]/100)} 速</b>`)}
+
+// ---------- 5 章：イナーシャフェーズの見積もり ----------
+function calcI(){const J=num('iJ'),N=num('iN'),Te=num('iT'),r=num('iR')/100,ti=num('iS'),[i1,i2]=$('iG').value.split(',').map(Number);
+ const w1=N*TAU/60,dw=w1*(1-i2/i1),Ti=J*dw/ti,res=k=>{const Tp=Te*(1-k),T2=Tp+Ti;return{T2,bump:i2*T2-i2*Te,Q:0.5*T2*dw*ti}},a=res(r),b=res(0);
+ $('iK').innerHTML=`<div><small>回転を下げる量 Δn</small><b>${(dw*60/TAU).toFixed(0)}</b> rpm</div><div><small>C₂ の容量 T₂</small><b>${a.T2.toFixed(0)}</b> N·m<small>トルクダウンなし ${b.T2.toFixed(0)}</small></div><div><small>出力トルクの盛り上がり</small><b>${a.bump.toFixed(0)}</b> N·m<small>トルクダウンなし ${b.bump.toFixed(0)}</small></div><div><small>C₂ の発熱 Q</small><b>${(a.Q/1000).toFixed(1)}</b> kJ<small>トルクダウンなし ${(b.Q/1000).toFixed(1)}</small></div>`}
+
+// ---------- 11 章：アップシフトのシミュレーション ----------
+function shiftSim(o){const P=Object.assign({Te:150,Kc:1.5,off:0,red:0.3,soft:true,i1:3.5,i2:37/17,Je:0.25,N1:3000,tf:0.12,tr:0.2,m:1500,r:0.33,fd:3.5,eta:0.92,fn:5,z:0.2,T0:-0.2,T1:1.5,dt:0.0002},o);
+ const wo=P.N1*TAU/60/P.i1,w1=P.i1*wo,w2=P.i2*wo,dW=w1-w2,tId=P.tf+P.tr,tRel=tId+P.off,Ch=3*P.Te,Ki=(P.Kc-1)*P.Te,kA=P.fd*P.eta/(P.r*P.m),wn=TAU*P.fn;
+ let we=w1,L1=true,L2=false,tUn=null,tLk=null,a=P.i1*P.Te*kA,ad=0,Q=0,k=0;const d=[];
+ for(let t=P.T0;t<=P.T1+1e-9;t+=P.dt,k++){
+  const red=tUn===null||tLk!==null?0:P.red*Math.min(1,(t-tUn)/0.05,(we-w2)/dW/0.2),Te=P.Te*(1-red);   // 同期の直前（すべりが 20% を切ったら）トルクを戻す
+  const cap1=t<tRel-0.04?Ch:t<tRel?Ch*(tRel-t)/0.04:0;
+  let cap2=t<P.tf?0:t<tId?P.Te*(t-P.tf)/P.tr:Te+Ki*Math.min(1,(t-tId)/0.06);
+  if(P.soft&&tUn!==null&&!L2&&t>=tId){const s=(we-w2)/dW;cap2=Te+Ki*Math.min(1,(t-tId)/0.06)*Math.max(0.4,Math.min(1,s/0.25))}
+  if(L2)cap2=Ch;
+  let T1,T2;
+  if(L1){T2=cap2;T1=Te-T2;if(Math.abs(T1)>cap1){L1=false;if(tUn===null)tUn=t}}
+  if(!L1&&!L2){const s1=we-w1;T1=Math.abs(s1)<1e-6?Math.max(-cap1,Math.min(cap1,Te-cap2)):Math.sign(s1)*cap1;T2=cap2;
+   we+=(Te-T1-T2)/P.Je*P.dt;if(we<=w2){we=w2;L2=true;tLk=t}}
+  if(L2){we=w2;T1=cap1>0?-cap1:0;T2=Te-T1}
+  if(L1)we=w1;
+  const To=P.i1*T1+P.i2*T2;Q+=(Math.abs(T1*(we-w1))+Math.abs(T2*(we-w2)))*P.dt;
+  const add=wn*wn*(To*kA-a)-2*P.z*wn*ad;ad+=add*P.dt;a+=ad*P.dt;
+  if(k%10===0)d.push({t,N:we*60/TAU,T1,T2,Te,To,g:a/9.81,j:ad/9.81})}
+ const sh=d.filter(p=>p.t>=0);
+ return{d,P,N1:w1*60/TAU,N2:w2*60/TAU,tUn,tLk,tId,kpi:{time:tLk,inert:tLk!=null&&tUn!=null?tLk-tUn:null,gmin:Math.min(...sh.map(p=>p.g)),gmax:Math.max(...sh.filter(p=>p.t>tId).map(p=>p.g)),jerk:Math.max(...sh.map(p=>Math.abs(p.j))),Q,flare:Math.max(0,...sh.map(p=>p.N-w1*60/TAU))}}}
+const PRE={ok:{sO:0,sK:1.5,sR:30,sS:true},early:{sO:-150,sK:1.5,sR:30,sS:true},late:{sO:120,sK:1.5,sR:30,sS:true},nored:{sO:0,sK:1.5,sR:0,sS:true},hard:{sO:0,sK:1.5,sR:30,sS:false},fast:{sO:0,sK:2.0,sR:30,sS:false}};
+function runSim(){const o={Te:num('sT'),N1:num('sN'),off:num('sO')/1000,Kc:Math.max(1.05,num('sK')),red:Math.min(0.9,Math.max(0,num('sR')/100)),soft:$('sS').checked};
+ const R=shiftSim(o),B=shiftSim({Te:o.Te,N1:o.N1}),xr=[-0.2,1.5],K=R.kpi;
+ const bands=[[R.P.tf,R.tUn??xr[1],'--band'],[R.tUn,R.tLk??xr[1],'--band2']];
+ $('sKpi').innerHTML=`<div><small>変速時間（指令→同期）</small><b>${K.time!=null?K.time.toFixed(2):'—'}</b> s</div><div><small>イナーシャフェーズ</small><b>${K.inert!=null?K.inert.toFixed(2):'—'}</b> s</div><div><small>吹け上がり</small><b class="${K.flare>50?'warn':''}">${K.flare.toFixed(0)}</b> rpm</div><div><small>加速度の谷</small><b class="${K.gmin<B.kpi.gmin-0.01?'warn':''}">${K.gmin.toFixed(3)}</b> G</div><div><small>加速度の山（谷のあと）</small><b>${K.gmax.toFixed(3)}</b> G</div><div><small>最大ジャーク</small><b>${K.jerk.toFixed(1)}</b> G/s</div><div><small>クラッチの発熱</small><b>${(K.Q/1000).toFixed(1)}</b> kJ</div>`+(K.time==null?'<div><small>注意</small><b class="warn">同期しない</b></div>':'');
+ const S=(f,src)=>(src||R).d.map(p=>[p.t,f(p)]);
+ plotTime('cN',[{d:S(p=>p.N,B),col:css('--line'),w:2},{d:[[xr[0],R.N1],[xr[1],R.N1]],col:css('--muted'),w:1.5,dash:[5,4]},{d:[[xr[0],R.N2],[xr[1],R.N2]],col:css('--muted'),w:1.5,dash:[5,4]},{d:S(p=>p.N),col:css('--acc'),name:'エンジン回転',unit:' rpm'}],xr,'回転 [rpm]',{bands});
+ plotTime('cT',[{d:S(p=>p.T1),col:css('--acc'),name:'T₁',unit:' N·m'},{d:S(p=>p.T2),col:css('--acc2'),name:'T₂',unit:' N·m'},{d:S(p=>p.Te),col:css('--acc4'),w:2,name:'Tₑ′',unit:' N·m'}],xr,'トルク [N·m]',{bands});
+ plotTime('cA',[{d:S(p=>p.g,B),col:css('--line'),w:2,name:'標準',unit:' G',fix:3},{d:S(p=>p.g),col:css('--acc3'),name:'加速度',unit:' G',fix:3}],xr,'加速度 [G]',{bands})}
+document.querySelectorAll('#pre button').forEach(b=>b.onclick=()=>{const p=PRE[b.dataset.p];for(const k in p){if(typeof p[k]==='boolean')$(k).checked=p[k];else $(k).value=p[k]}runSim()});
+['sT','sN','sO','sK','sR','sS'].forEach(id=>$(id).addEventListener('input',runSim));
+['iJ','iN','iT','iR','iS','iG'].forEach(id=>$(id).addEventListener('input',calcI));
+function drawAll(){drawMap();calcI();runSim()}
+drawAll();addEventListener('resize',drawAll);matchMedia('(prefers-color-scheme: dark)').addEventListener('change',drawAll);
+</script>
+</body>
+</html>
