@@ -65,7 +65,7 @@ const Q1=[[0,1,0],[0,0,1],[1,0,0]];      // 局所z → +y
 const Q2=[[0,-1,0],[0,0,-1],[1,0,0]];    // 局所z → -y
 const O=[0,0,0];
 // ---------- 色 ----------
-const ORANGE=[232,128,48],BLUE=[66,128,214],STEEL=[160,168,182],DARK=[85,88,96],SHAFT=[125,130,140],MARK=[250,212,70],GREEN=[70,170,110],TIRE=[60,60,66],FORK=[196,180,110];
+const ORANGE=[232,128,48],BLUE=[66,128,214],STEEL=[160,168,182],DARK=[85,88,96],SHAFT=[125,130,140],MARK=[250,212,70],GREEN=[70,170,110],TIRE=[60,60,66],FORK=[196,180,110],BRASS=[205,160,75];
 // ---------- 形状生成 ----------
 function lathe(prof,n,c,stripes){const F=[];for(let i=0;i<n;i++){const a0=2*PI*i/n,a1=2*PI*(i+1)/n,d=(stripes&&Math.floor(i*stripes/n)%2)?0.72:1;
  for(let j=0;j<prof.length-1;j++){const[r0,z0]=prof[j],[r1,z1]=prof[j+1];
@@ -90,6 +90,13 @@ function gear(z,m,w,o={}){const P=prof(z,m,o.internal),N=P.length,za=o.z0??-w/2,
    F.push({v:[B(p),B(q),[oq[0],oq[1],zb],[op[0],op[1],zb]],m:mk});
    F.push({v:[[op[0],op[1],za],[oq[0],oq[1],za],[oq[0],oq[1],zb],[op[0],op[1],zb]]})}}
  return F}
+// 穴あき外歯車（スプライン・ドグ歯・リングの歯）：内径 ri の環状
+function sgear(z,m,za,zb,ri){const P=prof(z,m),N=P.length,F=[];
+ for(let i=0;i<N;i++){const j=(i+1)%N,p=P[i],q=P[j],mk=i<4?1:0,ip=[ri*cos(p[2]),ri*sin(p[2])],iq=[ri*cos(q[2]),ri*sin(q[2])];
+  F.push({v:[[p[0],p[1],za],[q[0],q[1],za],[q[0],q[1],zb],[p[0],p[1],zb]],m:mk});
+  [za,zb].forEach(zz=>F.push({v:[[ip[0],ip[1],zz],[iq[0],iq[1],zz],[q[0],q[1],zz],[p[0],p[1],zz]]}));
+  F.push({v:[[ip[0],ip[1],za],[iq[0],iq[1],za],[iq[0],iq[1],zb],[ip[0],ip[1],zb]]})}return F}
+const mz=F=>F.map(f=>({...f,v:f.v.map(p=>[p[0],p[1],-p[2]])}));
 // 歯車対のかみ合い位相：歯車1の角 a1、中心方向 α → 歯車2の角
 const meshAng=(a1,z1,z2,al)=>al+PI+PI/z2-(z1/z2)*(a1-al);
 
@@ -105,8 +112,9 @@ function render(){
  RC=mm(Rx(cam.pitch),Ry(cam.yaw));const tg=cur.target,list=[];
  for(const pt of cur.parts){if(pt.hide)continue;
   let R=I3,T=O,faces=pt.mesh;if(pt.dyn)faces=pt.dyn();else if(pt.M){const M=pt.M();R=M.R;T=M.T}
-  const RR=mm(RC,R),TT=mv(RC,[T[0]-tg[0],T[1]-tg[1],T[2]-tg[2]]);
+  const RR=mm(RC,R),TT=mv(RC,[T[0]-tg[0],T[1]-tg[1],T[2]-tg[2]]),cut=cur.cut&&!pt.nocut;
   for(const f of faces){const n=f.v.length,q=new Array(n);let z=0,bad=false;
+   if(cut){let cz=0;for(const p of f.v)cz+=mv(R,p)[2];if(cz/n+T[2]>0.01)continue}  // 手前（z>0）の半分を切り取って断面を見せる
    for(let i=0;i<n;i++){const p=f.v[i],a=mv(RR,p);a[0]+=TT[0];a[1]+=TT[1];a[2]=cam.dist-(a[2]+TT[2]);if(a[2]<5){bad=true;break}q[i]=a;z+=a[2]}
    if(bad)continue;
    let nx=0,ny=0,nz=0;for(let i=0;i<n;i++){const a=q[i],b=q[(i+1)%n];nx+=(a[1]-b[1])*(-a[2]-b[2]);ny+=(-a[2]+b[2])*(a[0]+b[0]);nz+=(a[0]-b[0])*(a[1]+b[1])}
@@ -172,7 +180,7 @@ const mt={name:'② MT（4速）',st:{ain:0,aout:0,n:1,sx:[-3.5,0],ao:[0,0,0,0],
   this.P.forEach((g,k)=>g.pts.forEach(p=>p.col=(eng===k+1)?ORANGE:STEEL))},
  ctrl(){return['N','1','2','3','4'].map((t,k)=>`<button data-n="${k}" class="${k===this.st.n?'on':''}">${t==='N'?'N（ニュートラル）':t+'速'}</button>`).join('')},
  bind(){document.querySelectorAll('#ctl button').forEach(b=>b.onclick=()=>{this.st.n=+b.dataset.n;document.querySelectorAll('#ctl button').forEach(x=>x.classList.toggle('on',x===b));updInfo()})},
- desc:`<h3>見どころ</h3>上が<b>入力軸</b>（クラッチから）、下が<b>出力軸</b>です。4 組の歯車は<b>どのギヤを選んでいても常にかみ合って回っています</b>。出力軸の歯車は軸の上で空転していて、緑の<b>スリーブ</b>がスライドして歯車横の<b>ドグ歯</b>にかみ合った 1 組だけが、出力軸に動力を伝えます（オレンジ表示）。<br>ボタンでギヤを変えると、シフトフォーク（黄土色）がスリーブを動かします。実際の MT では、スリーブがドグ歯にかみ合う前に<b>シンクロ（コーン摩擦）</b>で回転をそろえます。<br>※ N では、動力が伝わらず出力軸が止まる様子を表示しています。`,
+ desc:`<h3>見どころ</h3>上が<b>入力軸</b>（クラッチから）、下が<b>出力軸</b>です。4 組の歯車は<b>どのギヤを選んでいても常にかみ合って回っています</b>。出力軸の歯車は軸の上で空転していて、緑の<b>スリーブ</b>がスライドして歯車横の<b>ドグ歯</b>にかみ合った 1 組だけが、出力軸に動力を伝えます（オレンジ表示）。<br>ボタンでギヤを変えると、シフトフォーク（黄土色）がスリーブを動かします。実際の MT では、スリーブがドグ歯にかみ合う前に<b>シンクロ（コーン摩擦）</b>で回転をそろえます（スリーブ・ドグ歯・シンクロの拡大図は<b>⑦</b>タブ）。<br>※ N では、動力が伝わらず出力軸が止まる様子を表示しています。`,
  info(){const s=this.st;let h=`<h3>ギヤ比（入力 3000 rpm・200 N·m、η = 0.97）</h3><table><tr><th>段</th><th>z入/z出</th><th>i = z出/z入</th><th>出力 rpm</th><th>出力 N·m</th></tr>`;
   this.P.forEach((g,k)=>{const i=g.zo/g.zi;h+=`<tr class="${s.n===k+1?'on':''}"><td>${k+1}速</td><td>${g.zi}/${g.zo}</td><td class="n">${f2(i)}</td><td class="n">${f0(3000/i)}</td><td class="n">${f0(200*i*0.97)}</td></tr>`});
   return h+`</table><div class="eq">同期トルク T<sub>c</sub> = μ<sub>c</sub>F<sub>a</sub>r<sub>c</sub>/sinα、同期時間 t = J<sub>r</sub>Δω/T<sub>c</sub></div><div class="eq">変速時の回転差 Δω = ω<sub>out</sub>(i<sub>n</sub> − i<sub>n+1</sub>)　（入力側の換算）</div>`},
@@ -441,6 +449,76 @@ const car={name:'⑥ 車両の走行と駆動系',live:true,
   if(s.msgT>0){c.font='14px '+F;const m=c.measureText(s.msg).width+20;c.fillStyle='rgba(184,86,29,.9)';c.fillRect(W/2-m/2,H-40,m,28);
    c.fillStyle='#fff';c.textAlign='center';c.textBaseline='middle';c.fillText(s.msg,W/2,H-26)}}};
 
+// ================= モデル7：スリーブ・ドグ・シンクロの拡大 =================
+// 軸は x 方向。左（−x）が 1速歯車、右（+x）が 2速歯車。回転数は出力軸 = 1 とした比で持つ
+const P24=2*PI/24;
+const syn={name:'⑦ スリーブ・ドグ拡大（シンクロ）',live:true,cut:true,I:[2.0,1.3],E:3.8,B:0.9,
+ st:{as:0,ag:[0,0],win:2.0,n:1,want:1,phase:'run',sx:-3.8,ra:[-0.3,-0.3],rr:[0,0],lock:[0,0],d0:0},
+ cam:{yaw:-0.35,pitch:0.25,dist:74},target:[0,5,0],
+ PH:[['N','ニュートラル','スリーブは中央。1速・2速の歯車は出力軸の上で空転し、それぞれ別の回転数で回る。'],
+  ['out','① 抜き','クラッチを切り、スリーブを今のギヤのドグ歯から抜く。'],
+  ['push','② 押し付け','シフトキーがスリーブに押されて、シンクロリングを歯車のコーンへ押し付ける。リングは摩擦で少し回され、歯半分ずれた位置で止まる（割り出し位置）。'],
+  ['sync','③ 同期（ブロッキング）','コーンの摩擦トルクで、歯車（と入力軸側）の回転を出力軸に合わせる。回転差がある間は、リングの歯がスリーブの歯の斜面（チャンファ）を受け止めて、スリーブを通さない。'],
+  ['index','④ 割り出し','回転差が 0 になると摩擦トルクが消え、スリーブのチャンファがリングを押し戻して歯の位置がそろう。'],
+  ['engage','⑤ かみ合い','スリーブがリングの歯を通り抜け、歯車のドグ歯（クラッチギヤ）にかみ合う。'],
+  ['run','かみ合い完了','スリーブ・ハブを通して、歯車と出力軸が一体で回る（オレンジ表示）。']],
+ build(){const s=this.st,parts=[];
+  let shaft=[];for(let z=-17;z<17;z+=2)shaft=shaft.concat(lathe([[4,z],[4,z+2]],16,null,4));  // 長い面は前後関係を誤るため短く分割
+  parts.push({mesh:shaft,col:BLUE,alpha:0.45,M:()=>({R:mm(PX,Rz(s.as)),T:O})});
+  parts.push({mesh:sgear(24,1,-3.2,3.2,4),col:SHAFT,M:()=>({R:mm(PX,Rz(s.as)),T:O})});
+  const groove=[[15,-3.5],[19,-3.5],[19,-1.2],[17,-1.2],[17,1.2],[19,1.2],[19,3.5],[15,3.5]];
+  parts.push({mesh:gear(24,1,0,{internal:true,outer:15,z0:-3.5,z1:3.5}).concat(lathe(groove,48,null,0)),col:GREEN,M:()=>({R:mm(PX,Rz(s.as+P24/2)),T:[s.sx,0,0]})});
+  this.gp=[];
+  [0,1].forEach(k=>{const sg=k?1:-1,Mr=F=>k?F:mz(F);
+   const gm=Mr(sgear(k?36:44,1,7.5,12.5,4.5).concat(sgear(24,1,6,7.5,4.5),lathe([[4.5,4.8],[8.3,4.8],[8.8,6],[4.5,6]],32,null,0)));
+   const gp={mesh:gm,col:STEEL,M:()=>({R:mm(PX,Rz(s.ag[k])),T:O})};this.gp.push(gp);parts.push(gp);
+   const rm=Mr(lathe([[8.5,4.5],[10.6,4.5],[10.6,6],[9.0,6],[8.5,4.5]],32,null,0).concat(sgear(24,1,4.5,5.5,10.6)));
+   parts.push({mesh:rm,col:BRASS,M:()=>({R:mm(PX,Rz(s.as+s.rr[k])),T:[sg*s.ra[k],0,0]})})});
+  parts.push({mesh:box(-1,1,16.8,27,-3,3,null),col:FORK,nocut:true,M:()=>({R:I3,T:[s.sx,0,0]})});
+  parts.push({mesh:box(-15,15,27,28.6,-1,1,null),col:DARK,nocut:true});
+  this.parts=parts},
+ key(){const s=this.st;return s.phase==='run'?(s.n?'run':'N'):s.phase},
+ shift(g){const s=this.st;if(s.phase!=='run'||g===s.n)return;s.want=g;
+  if(s.n)s.phase='out';else{s.phase='push';s.d0=Math.abs(s.win/this.I[g-1]-1)}},
+ update(dt,w){const s=this.st,I=this.I,t=dt*w/1.1,mvT=(x,y,sp)=>Math.abs(y-x)<=sp?y:x+Math.sign(y-x)*sp;
+  const g=s.want,k=g-1,sg=k?1:-1;s.as+=w*dt;
+  if(s.phase==='out'){s.sx=mvT(s.sx,0,t*8);if(s.sx===0){s.n=0;if(g){s.phase='push';s.d0=Math.abs(s.win/I[k]-1)}else s.phase='run'}}
+  else if(s.phase==='push'){s.sx=mvT(s.sx,sg*this.B,t*5);s.ra[k]=mvT(s.ra[k],0,t*2);s.rr[k]=mvT(s.rr[k],Math.sign(s.win-I[k])*0.35*P24,t*0.6);
+   if(s.sx===sg*this.B&&s.ra[k]===0)s.phase=Math.abs(s.win-I[k])<1e-6?'index':'sync'}
+  else if(s.phase==='sync'){s.win=mvT(s.win,I[k],t*0.45);if(s.win===I[k])s.phase='index'}
+  else if(s.phase==='index'){s.rr[k]=mvT(s.rr[k],0,t*0.5);s.sx=mvT(s.sx,sg*(this.B+0.4),t*2);if(s.rr[k]===0)s.phase='engage'}
+  else if(s.phase==='engage'){s.sx=mvT(s.sx,sg*this.E,t*5);
+   const rel=s.ag[k]-s.as,tg=Math.round(rel/P24)*P24;s.ag[k]=s.as+rel+(tg-rel)*Math.min(1,dt*10);
+   if(s.sx===sg*this.E){s.n=g;s.lock[k]=tg;s.phase='run'}}
+  [0,1].forEach(j=>{if(s.phase!=='push'&&s.phase!=='sync'&&s.phase!=='index'||j!==k){s.ra[j]=mvT(s.ra[j],-0.3,t*2);s.rr[j]=mvT(s.rr[j],0,t*0.6)}
+   if(s.n===j+1&&s.phase==='run')s.ag[j]=s.as+s.lock[j];else if(!(s.phase==='engage'&&j===k))s.ag[j]+=w*(s.win/I[j])*dt;
+   this.gp[j].col=(s.n===j+1&&s.phase==='run')?ORANGE:STEEL})},
+ ctrl(){return['1速','N','2速'].map((t,i)=>`<button data-g="${[1,0,2][i]}">${t}${t==='N'?'（ニュートラル）':'へ'}</button>`).join('')+
+  `<label><input id="cut" type="checkbox" ${this.cut?'checked':''}> 手前半分をカット（断面）表示</label>`},
+ bind(){document.querySelectorAll('#ctl button').forEach(b=>b.onclick=()=>this.shift(+b.dataset.g));
+  document.getElementById('cut').onchange=e=>{this.cut=e.target.checked}},
+ desc:`<h3>見どころ</h3>②のスリーブ周りを<b>約 5 倍に拡大</b>した図です。中央の<b>ハブ</b>（灰色）は出力軸（青）にスプラインで固定され、その外側を<b>スリーブ</b>（緑）が軸方向に滑ります。スリーブの両側には<b>シンクロナイザーリング</b>（真鍮色）があり、その奥に各歯車の<b>コーン</b>と<b>ドグ歯</b>（クラッチギヤ）が付いています。<br>ボタンで段を変えると、<b>抜き → 押し付け → 同期 → 割り出し → かみ合い</b>の順に進みます。同期中はスリーブがリングの歯の手前で止められ、歯車の回転が出力軸とそろってから通り抜けることを確かめてください（黄色の歯が回転の目印）。<br>※ 手前半分を切り取って中を見せています（チェックを外すと全体表示。ドラッグで回すと、リング内側のコーン面も見えます）。動きを見やすくするため、同期は実際（0.1〜0.3 秒）より大幅に遅くしています。コーンの角度・すき間は誇張しています。シフトキーは省略しています。`,
+ info(){const s=this.st,I=this.I,c=this.key(),r=x=>f0(1000*x),k=s.want-1;
+  const mu=0.1,Fa=400,rc=0.035,al=6.5*PI/180,Tc=mu*Fa*rc/Math.sin(al),J=0.02;
+  let h=`<h3>変速の手順</h3><table>`+this.PH.map(p=>`<tr class="${p[0]===c?'on':''}"><td style="white-space:nowrap"><b>${p[1]}</b></td><td>${p[2]}</td></tr>`).join('')+`</table>
+  <h3>回転数（出力軸 1000 rpm）</h3><table><tr><th>部品</th><th>回転数</th></tr>
+  <tr><td>出力軸・ハブ・スリーブ・シンクロリング</td><td class="n">1000 rpm</td></tr>
+  <tr><td>入力軸（クラッチ側）</td><td class="n">${r(s.win)} rpm</td></tr>
+  <tr class="${s.n===1&&c==='run'?'on':''}"><td>1速歯車（i = ${f2(I[0])}）</td><td class="n">${r(s.win/I[0])} rpm</td></tr>
+  <tr class="${s.n===2&&c==='run'?'on':''}"><td>2速歯車（i = ${f2(I[1])}）</td><td class="n">${r(s.win/I[1])} rpm</td></tr></table>`;
+  const dn=k>=0?Math.abs(s.win/I[k]-1)*1000:0,dw=dn*2*PI/60;
+  h+=`<div class="eq">同期トルク T<sub>c</sub> = μ<sub>c</sub>F<sub>a</sub>r<sub>c</sub>/sinα = ${mu}×${Fa}×${rc}/sin6.5° = ${f2(Tc)} N·m</div>
+  <div class="eq">同期時間 t = J<sub>r</sub>Δω/T<sub>c</sub>：Δn = ${f0(dn)} rpm → t = ${(J*dw/Tc).toFixed(3)} s（J<sub>r</sub> = ${J} kg·m²）</div>
+  <div class="eq">ブロッキング条件：T<sub>c</sub> ＞ T<sub>i</sub>（チャンファの斜面がリングを押し戻すトルク）</div>`;
+  return h},
+ labels(){const s=this.st;return[{p:[s.sx,16.5,0],t:'スリーブ'},{p:[0,8,0],t:'ハブ'},{p:[-5.2+s.ra[0],11.5,0],t:'シンクロリング'},{p:[5.4,6.5,0],t:'コーン'},
+  {p:[6.8,12.5,0],t:'ドグ歯'},{p:[10,21,0],t:'2速歯車'},{p:[-10,25,0],t:'1速歯車'},{p:[s.sx,30,0],t:'シフトフォーク'},{p:[16,2,2],t:'出力軸'}]},
+ hud(c,W,H){const s=this.st,ph=this.PH.find(p=>p[0]===this.key()),k=s.want-1,F='"Yu Gothic UI",sans-serif';
+  const l2=k>=0&&this.key()!=='run'&&this.key()!=='N'?`出力軸 1000 rpm ／ ${s.want}速歯車 ${f0(1000*s.win/this.I[k])} rpm`:`出力軸 1000 rpm`;
+  c.font='bold 16px '+F;const w=Math.max(c.measureText(ph[1]).width,(c.font='13px '+F,c.measureText(l2).width))+24;
+  c.fillStyle='rgba(20,24,30,.72)';c.fillRect(10,10,w,52);c.fillStyle='#fff';c.textAlign='left';c.textBaseline='alphabetic';
+  c.font='bold 16px '+F;c.fillText(ph[1],22,32);c.font='13px '+F;c.fillText(l2,22,52)}};
+
 // ---------- アプリ ----------
 // ---------- 部品の説明 [部品名, 図での色・位置, 役割, ポイント] ----------
 const PARTS=[
@@ -455,7 +533,7 @@ const PARTS=[
   ['ドグ歯（ドグクラッチ歯）','被動歯車の横の小さな歯','スリーブがかみ合うための歯。これで被動歯車と出力軸が固定される。','実機では、ここにシンクロのコーン面が付いている。'],
   ['ハブ','スリーブの内側','出力軸にスプラインで固定され、スリーブを軸方向に滑らせる。','ハブとスリーブは常に出力軸と同じ回転で回る。'],
   ['スリーブ（カップリングスリーブ）','緑のリング','左右にスライドして、隣の被動歯車のドグ歯とかみ合う。','1個のスリーブで 2 つの段（1-2速、3-4速）を受け持つ。'],
-  ['シンクロナイザーリング（図では省略）','スリーブとドグ歯の間','コーン摩擦で回転差をなくしてから、スリーブを通す。','同期トルク T<sub>c</sub> = μ<sub>c</sub>F<sub>a</sub>r<sub>c</sub>/sinα。回転差が残っている間はスリーブを止める。'],
+  ['シンクロナイザーリング（⑦で拡大表示）','スリーブとドグ歯の間','コーン摩擦で回転差をなくしてから、スリーブを通す。','同期トルク T<sub>c</sub> = μ<sub>c</sub>F<sub>a</sub>r<sub>c</sub>/sinα。回転差が残っている間はスリーブを止める。'],
   ['シフトフォーク','黄土色の板','シフトレバーの動きをスリーブに伝える。スリーブの溝にはまっている。','フォーク自体は回らない（溝の中でスリーブが回る）。'],
   ['シフトレール','黒い棒・下','シフトフォークを支え、軸方向に案内する。','インターロック機構で、2 つの段に同時に入らないようにしている。'],
   ['出力軸（アウトプットシャフト）','青い軸・下','選ばれた段の回転を終減速機へ送る。','回転数 = 入力回転 ÷ ギヤ比。']],
@@ -487,9 +565,18 @@ const PARTS=[
   ['ドライブシャフト','灰色の軸（左右）','デフのサイドギヤから前輪へ回転を伝える。','実機では等速ジョイント（CVJ）が付いていて、ハンドルを切っても回転を伝えられる。'],
   ['前輪（駆動輪・操舵輪）','黒いタイヤ・前','駆動力を路面に伝え、向きを変える。','内側の輪を大きく切る（アッカーマン）。車速 v = r·ω。'],
   ['後輪（従動輪）','黒いタイヤ・後','車体を支えて転がる。','左右は別々に自由に回るので、デフは不要。'],
-  ['ボディ','半透明の外形','車体。','「ボディを表示」のチェックで消すと、駆動系が見やすくなる。']]];
+  ['ボディ','半透明の外形','車体。','「ボディを表示」のチェックで消すと、駆動系が見やすくなる。']],
+ [['出力軸','青い軸','ハブを通して、選ばれた歯車の回転を受け取る。','ハブ・スリーブ・シンクロリングは常にこの軸と同じ回転数で回る。'],
+  ['ハブ（シンクロハブ）','灰色・中央','内側は出力軸にスプラインで固定、外周のスプライン歯でスリーブを支える。','外周には 3 か所の溝があり、シフトキーが入っている。'],
+  ['スリーブ（カップリングスリーブ）','緑のリング','内側の歯でハブとかみ合ったまま軸方向に滑り、歯車のドグ歯にもかみ合って両者をつなぐ。','歯の端は山形の斜面（チャンファ）になっていて、リングを割り出して通り抜ける。外周の溝にシフトフォークが入る。'],
+  ['シンクロナイザーリング（ブロッキングリング）','真鍮色・スリーブの両側','内側のコーン面で歯車のコーンと摩擦し、回転をそろえる。外周の歯で、同期前のスリーブを止める。','真鍮や、カーボン・モリブデンを溶射した鋼が使われる。内面の細かいねじ溝が油膜を切って摩擦を確保する。'],
+  ['コーン（歯車側）','歯車の内側の円すい面','シンクロリングと押し合い、摩擦トルク T<sub>c</sub> = μ<sub>c</sub>F<sub>a</sub>r<sub>c</sub>/sinα を生む。','コーン角 α は 6〜7° 程度。小さいほど同期トルクは大きいが、リングが張り付きやすい。'],
+  ['ドグ歯（クラッチギヤ）','歯車の横の小さな歯','スリーブの歯がかみ合う相手。これで歯車が出力軸に固定される。','ギヤ抜けを防ぐため、歯面にわずかな逆テーパ（バックテーパ）を付けることが多い。'],
+  ['変速歯車（1速・2速）','銀色の大きな歯車（かみ合い中はオレンジ）','入力軸の歯車と常にかみ合い、出力軸の上で空転している。','同期中は、入力軸側（クラッチ円板など）の慣性ごと回転数を変える。'],
+  ['シフトフォーク・シフトレール','黄土色の板・黒い棒','スリーブを軸方向に押す。フォークは回らず、スリーブの溝の中で擦れる。','押す力 F<sub>a</sub> がそのままコーンの押し付け力になる（シフトレバーの重さ）。'],
+  ['シフトキー（図では省略）','ハブの溝の中','スリーブと一緒に動き、最初にシンクロリングをコーンへ押し付ける。','ばねとボールでスリーブの中央に保持されている（ニュートラル位置の節度感）。']]];
 function partsHTML(k){return'<h3>部品の説明</h3><div style="overflow-x:auto"><table><tr><th>部品</th><th>図での色・位置</th><th>役割</th><th>ポイント</th></tr>'+PARTS[k].map(r=>`<tr><td><b>${r[0]}</b></td><td>${r[1]}</td><td>${r[2]}</td><td>${r[3]}</td></tr>`).join('')+'</table></div>'}
-const models=[pair,mt,pl,cvt,df,car];let playing=true;
+const models=[pair,mt,pl,cvt,df,car,syn];let playing=true;
 function updInfo(){document.getElementById('info').innerHTML=cur.info()}
 function setModel(k){cur=models[k];Object.assign(cam,cur.cam);cur.build();cur.update(0,0);
  document.getElementById('ctl').innerHTML=cur.ctrl();cur.bind();document.getElementById('desc').innerHTML=cur.desc;document.getElementById('parts').innerHTML=partsHTML(k);updInfo();
