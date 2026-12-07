@@ -1,0 +1,248 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>歯車の設計3Dビューア</title>
+<style>
+:root{--bg:#fbfaf7;--fg:#1f2328;--muted:#5b6470;--line:#d9d5cc;--acc:#1f5fa8;--acc2:#b8561d;--box:#f1eee7;--eq:#eef3fa;--cv:#e9edf2}
+@media (prefers-color-scheme:dark){:root{--bg:#17191c;--fg:#e6e6e3;--muted:#a3a9b1;--line:#3a3d42;--acc:#79aef0;--acc2:#f0a06b;--box:#212328;--eq:#1d2633;--cv:#101418}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:15px/1.7 "Yu Gothic UI","Meiryo",sans-serif}
+.wrap{max-width:1100px;margin:0 auto;padding:16px 16px 60px}
+h1{font-size:1.6em;margin:.2em 0}
+a{color:var(--acc)}
+.tabs{display:flex;flex-wrap:wrap;gap:6px;margin:12px 0}
+.tabs button,.ctl button{font:inherit;padding:6px 14px;border:1px solid var(--line);border-radius:6px;background:var(--box);color:var(--fg);cursor:pointer}
+.tabs button.on,.ctl button.on{background:var(--acc);color:#fff;border-color:var(--acc)}
+#cv{width:100%;height:62vh;min-height:380px;display:block;border-radius:10px;background:var(--cv);touch-action:none;cursor:grab}
+.bar{display:flex;flex-wrap:wrap;gap:14px;align-items:center;margin:10px 0;font-size:.92em;color:var(--muted)}
+.ctl{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:8px 0}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+@media (max-width:800px){.grid{grid-template-columns:1fr}}
+.panel{background:var(--box);border:1px solid var(--line);border-radius:8px;padding:10px 16px}
+.panel h3{margin:.3em 0;color:var(--acc);font-size:1.05em}
+.eq{background:var(--eq);border-left:4px solid var(--acc);padding:6px 12px;margin:8px 0;font-family:"Cambria Math","Cambria","Times New Roman",serif;font-size:1.06em;overflow-x:auto;white-space:nowrap}
+table{border-collapse:collapse;width:100%;font-size:.92em}
+th,td{border:1px solid var(--line);padding:4px 8px;text-align:left}
+td.n{text-align:right;font-variant-numeric:tabular-nums}
+.lg span{display:inline-block;width:12px;height:12px;border-radius:2px;margin:0 4px 0 10px;vertical-align:-1px}
+</style>
+</head>
+<body>
+<div class="wrap">
+<div style="font-size:.9em;margin:0 0 4px"><a href="../index.html" style="color:var(--acc);text-decoration:none">← トップ（目次）へ戻る</a></div>
+<h1>歯車の設計3Dビューア</h1>
+<div class="bar">ドラッグで回転／ホイールで拡大縮小（外部ライブラリなし・オフラインで動作）　<a href="note.html">← 学習ノートへ</a>　<a href="../transmission-at-layout/3d.html">T2 実機ATの構成3Dビューア</a>　<a href="../transmission/3d.html">トランスミッション3D構造（基本編）</a></div>
+<div class="tabs" id="tabs"></div>
+<canvas id="cv"></canvas>
+<div class="bar">
+<button id="play" style="font:inherit;padding:4px 12px">一時停止</button>
+<label>速さ <input id="spd" type="range" min="0.2" max="3" step="0.1" value="1"></label>
+<span class="lg"><span style="background:#e88030"></span>小歯車（駆動）<span style="background:#4280d6"></span>大歯車<span style="background:#46aa6e"></span>かみ合っている歯<span style="background:#d0402c"></span>接触点・接触線</span>
+</div>
+<div class="ctl" id="ctl"></div>
+<div class="grid">
+<div class="panel" id="desc"></div>
+<div class="panel" id="info"></div>
+</div>
+<div class="panel" id="parts" style="margin-top:16px"></div>
+</div>
+<script>
+// ---------- 数学 ----------
+const PI=Math.PI,TAU=2*PI,{cos,sin,tan,atan,acos,sqrt}=Math;
+const I3=[[1,0,0],[0,1,0],[0,0,1]];
+function mm(A,B){const C=[[0,0,0],[0,0,0],[0,0,0]];for(let i=0;i<3;i++)for(let j=0;j<3;j++)for(let k=0;k<3;k++)C[i][j]+=A[i][k]*B[k][j];return C}
+function mv(A,v){return[A[0][0]*v[0]+A[0][1]*v[1]+A[0][2]*v[2],A[1][0]*v[0]+A[1][1]*v[1]+A[1][2]*v[2],A[2][0]*v[0]+A[2][1]*v[1]+A[2][2]*v[2]]}
+function Rx(a){const c=cos(a),s=sin(a);return[[1,0,0],[0,c,-s],[0,s,c]]}
+function Ry(a){const c=cos(a),s=sin(a);return[[c,0,s],[0,1,0],[-s,0,c]]}
+function Rz(a){const c=cos(a),s=sin(a);return[[c,-s,0],[s,c,0],[0,0,1]]}
+const O=[0,0,0];
+const ORANGE=[232,128,48],BLUE=[66,128,214],STEEL=[160,168,182],DARK=[85,88,96],GREEN=[70,170,110];
+function lathe(prof,n,c){const F=[];for(let i=0;i<n;i++){const a0=TAU*i/n,a1=TAU*(i+1)/n;
+ for(let j=0;j<prof.length-1;j++){const[r0,z0]=prof[j],[r1,z1]=prof[j+1];F.push({v:[[r0*cos(a0),r0*sin(a0),z0],[r0*cos(a1),r0*sin(a1),z0],[r1*cos(a1),r1*sin(a1),z1],[r1*cos(a0),r1*sin(a0),z1]],c})}}return F}
+const tube=(ri,ro,z0,z1,n)=>lathe([[ri,z0],[ro,z0],[ro,z1],[ri,z1],[ri,z0]],n||48);
+const cyl=(r,z0,z1,n)=>lathe([[0,z0],[r,z0],[r,z1],[0,z1]],n||16);
+
+// ================= 歯車の計算（学習ノートと同じ） =================
+const inv=a=>tan(a)-a;
+function invInv(v){let a=Math.cbrt(3*v)||1e-6;for(let i=0;i<40;i++)a-=(tan(a)-a-v)/(tan(a)**2);return a}
+const wrapA=a=>{a=(a+PI)%TAU;if(a<0)a+=TAU;return a-PI};
+function gearPair(p){const al=p.al*PI/180,be=(p.be||0)*PI/180,mt=p.m/cos(be),at=atan(tan(al)/cos(be)),bb=atan(tan(be)*cos(at));
+ const g=[[p.z1,p.x1||0],[p.z2,p.x2||0]].map(([z,x])=>{const r=mt*z/2,rb=r*cos(at),ra=r+p.m*(1+x),rf=r-p.m*(1.25-x),psr=(PI/2+2*x*cos(be)*tan(at))/z;
+  const o={z,x,r,rb,ra,rf,psr,psi:rho=>psr+inv(at)-inv(acos(Math.min(1,rb/Math.max(rho,rb))))};o.raE=ra;
+  if(o.psi(ra)<0){let lo=rb,hi=ra;for(let i=0;i<50;i++){const md=(lo+hi)/2;o.psi(md)>0?lo=md:hi=md}o.raE=lo}return o});
+ const[g1,g2]=g,awt=invInv(inv(at)+2*tan(al)*((p.x1||0)+(p.x2||0))/(p.z1+p.z2)),aw=(g1.r+g2.r)*cos(at)/cos(awt),rw1=g1.rb/cos(awt);
+ const ga=sqrt(g2.ra**2-g2.rb**2)-g2.rb*tan(awt),gr=sqrt(g1.ra**2-g1.rb**2)-g1.rb*tan(awt),pbt=TAU*g1.rb/p.z1;
+ return{p,al,be,mt,at,bb,g,awt,aw,rw1,ga,gr,pbt,ea:(ga+gr)/pbt,eb:(p.b||0)*sin(be)/(PI*p.m),psw:g1.psi(rw1),u:[sin(awt),cos(awt)]}}
+function toothPts(o,n){n=n||8;const r0=Math.max(o.rf,o.rb),P=[],ps0=o.psi(r0);if(o.rf<o.rb)P.push([o.rf,-ps0]);
+ for(let i=0;i<=n;i++){const rho=r0+(o.raE-r0)*i/n;P.push([rho,-o.psi(rho)])}if(o.psi(o.raE)>1e-6)P.push([o.raE,0]);
+ for(let i=n;i>=0;i--){const rho=r0+(o.raE-r0)*i/n;P.push([rho,o.psi(rho)])}if(o.rf<o.rb)P.push([o.rf,ps0]);return P.map(([r,a])=>[r*cos(a),r*sin(a)])}
+function contactLen(R,th1){const b=R.p.b,tb=tan(R.bb),g1=R.g[0];let L=0;for(let k=0;k<g1.z;k++){const s0=g1.rb*(wrapA(th1+TAU*k/g1.z)+R.psw);
+ if(tb<1e-9){if(s0>=-R.ga&&s0<=R.gr)L+=b}else{const z0=Math.max((-R.ga-s0)/tb,-b/2),z1=Math.min((R.gr-s0)/tb,b/2);if(z1>z0)L+=(z1-z0)/cos(R.bb)}}return L/(b/cos(R.bb))}
+// 歯 1 枚の立体（tw：軸方向 1 あたりのねじれ [rad]）
+function toothMesh(o,b,tw,L){const T=toothPts(o,8),n=T.length,F=[],lay=[];L=L||1;
+ for(let i=0;i<=L;i++){const z=-b/2+b*i/L,a=tw*z,c=cos(a),s=sin(a);lay.push(T.map(([x,y])=>[x*c-y*s,x*s+y*c,z]))}
+ for(let i=0;i<L;i++)for(let j=0;j<n;j++){const k=(j+1)%n;F.push({v:[lay[i][j],lay[i][k],lay[i+1][k],lay[i+1][j]]})}
+ [0,L].forEach(i=>{const P=lay[i],cx=P.reduce((s,p)=>s+p[0],0)/n,cy=P.reduce((s,p)=>s+p[1],0)/n;for(let j=0;j<n;j++){const k=(j+1)%n;F.push({v:[[cx,cy,P[j][2]],P[j],P[k]]})}});return F}
+
+// ---------- 描画（ペインタ法） ----------
+const cv=document.getElementById('cv'),ctx=cv.getContext('2d');
+const cam={yaw:0.5,pitch:0.4,dist:100};let RC=I3,W=0,H=0,FL=1,cur=null;
+const LV=(()=>{const v=[-0.4,0.6,0.7],n=Math.hypot(...v);return v.map(x=>x/n)})();
+function project(p){const q=mv(RC,[p[0]-cur.target[0],p[1]-cur.target[1],p[2]-cur.target[2]]);const d=cam.dist-q[2];return d<5?null:[W/2+FL*q[0]/d,H/2-FL*q[1]/d]}
+function render(){
+ const dpr=window.devicePixelRatio||1,cw=cv.clientWidth,ch=cv.clientHeight;
+ if(cv.width!==Math.round(cw*dpr)||cv.height!==Math.round(ch*dpr)){cv.width=Math.round(cw*dpr);cv.height=Math.round(ch*dpr)}
+ ctx.setTransform(dpr,0,0,dpr,0,0);W=cw;H=ch;FL=Math.min(W,H)*1.25*(cur.zoom||1);ctx.clearRect(0,0,W,H);
+ RC=mm(Rx(cam.pitch),Ry(cam.yaw));const tg=cur.target,list=[];
+ for(const pt of cur.parts){if(pt.hide)continue;
+  let R=I3,T=O,faces=pt.mesh;if(pt.M){const M=pt.M();R=M.R;T=M.T}
+  const RR=mm(RC,R),TT=mv(RC,[T[0]-tg[0],T[1]-tg[1],T[2]-tg[2]]);
+  for(const f of faces){const n=f.v.length,q=new Array(n);let z=0,bad=false;
+   for(let i=0;i<n;i++){const p=f.v[i],a=mv(RR,p);a[0]+=TT[0];a[1]+=TT[1];a[2]=cam.dist-(a[2]+TT[2]);if(a[2]<5){bad=true;break}q[i]=a;z+=a[2]}
+   if(bad)continue;
+   let nx=0,ny=0,nz=0;for(let i=0;i<n;i++){const a=q[i],b=q[(i+1)%n];nx+=(a[1]-b[1])*(-a[2]-b[2]);ny+=(-a[2]+b[2])*(a[0]+b[0]);nz+=(a[0]-b[0])*(a[1]+b[1])}
+   const ln=Math.hypot(nx,ny,nz);if(ln<1e-9)continue;
+   const k=0.3+0.7*Math.abs((nx*LV[0]+ny*LV[1]+nz*LV[2])/ln),c=f.c||pt.col;
+   list.push({p:q.map(a=>[W/2+FL*a[0]/a[2],H/2-FL*a[1]/a[2]]),z:z/n,s:`rgb(${c[0]*k|0},${c[1]*k|0},${c[2]*k|0})`,al:pt.alpha||1})}}
+ list.sort((a,b)=>b.z-a.z);ctx.lineJoin='round';ctx.lineWidth=0.6;
+ for(const f of list){ctx.beginPath();ctx.moveTo(f.p[0][0],f.p[0][1]);for(let i=1;i<f.p.length;i++)ctx.lineTo(f.p[i][0],f.p[i][1]);ctx.closePath();
+  ctx.globalAlpha=f.al;ctx.fillStyle=f.s;ctx.fill();if(f.al===1){ctx.strokeStyle=f.s;ctx.stroke()}}
+ ctx.globalAlpha=1;
+ // 重ね描きの線（作用線・接触線・糸など）
+ for(const ln of (cur.lines?cur.lines():[])){const P=ln.pts.map(project);if(P.some(p=>!p))continue;
+  if(ln.dot){ctx.fillStyle=ln.col;ctx.beginPath();ctx.arc(P[0][0],P[0][1],ln.dot,0,TAU);ctx.fill();continue}
+  ctx.beginPath();P.forEach((p,i)=>i?ctx.lineTo(p[0],p[1]):ctx.moveTo(p[0],p[1]));if(ln.fill){ctx.closePath();ctx.fillStyle=ln.fill;ctx.fill()}
+  if(ln.col){ctx.strokeStyle=ln.col;ctx.lineWidth=ln.w||2;ctx.setLineDash(ln.dash||[]);ctx.stroke();ctx.setLineDash([])}}
+ ctx.font='13px "Yu Gothic UI",sans-serif';
+ for(const lb of (cur.labels?cur.labels():[])){const s=project(lb.p);if(!s)continue;const w=ctx.measureText(lb.t).width+10;
+  ctx.fillStyle='rgba(20,24,30,.72)';ctx.fillRect(s[0]-w/2,s[1]-11,w,20);ctx.fillStyle='#fff';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(lb.t,s[0],s[1])}
+ if(cur.hud)cur.hud(ctx,W,H);
+}
+let drag=null;cv.addEventListener('pointerdown',e=>{drag=[e.clientX,e.clientY];cv.setPointerCapture(e.pointerId);cv.style.cursor='grabbing'});
+cv.addEventListener('pointermove',e=>{if(!drag)return;cam.yaw+=(e.clientX-drag[0])*0.008;cam.pitch=Math.max(-1.5,Math.min(1.5,cam.pitch+(e.clientY-drag[1])*0.008));drag=[e.clientX,e.clientY]});
+cv.addEventListener('pointerup',()=>{drag=null;cv.style.cursor='grab'});
+cv.addEventListener('wheel',e=>{e.preventDefault();cam.dist=Math.max(30,Math.min(400,cam.dist*(e.deltaY>0?1.1:1/1.1)))},{passive:false});
+const f2=x=>x.toFixed(2),f3=x=>x.toFixed(3);
+const FN='"Yu Gothic UI",sans-serif';
+function hudBox(c,lines,x,y){let w=0;lines.forEach((t,i)=>{c.font=(i?'13px ':'bold 15px ')+FN;w=Math.max(w,c.measureText(t).width)});
+ c.fillStyle='rgba(20,24,30,.74)';c.fillRect(x,y,w+24,16+lines.length*20);c.fillStyle='#fff';c.textAlign='left';c.textBaseline='alphabetic';
+ lines.forEach((t,i)=>{c.font=(i?'13px ':'bold 15px ')+FN;c.fillText(t,x+12,y+26+i*20)})}
+// 右下の小さなグラフ：series = [{f(x), col, dash}]、x0..x1 の範囲、cur = いまの x
+function hudChart(c,W,H,o){const cw=Math.min(330,W*0.42),ch=132,x0=W-cw-10,y0=H-ch-10,b={l:x0+34,r:x0+cw-10,t:y0+26,b:y0+ch-22},X=x=>b.l+(x-o.x0)/(o.x1-o.x0)*(b.r-b.l),Y=v=>b.b-(v-o.lo)/(o.hi-o.lo)*(b.b-b.t);
+ c.fillStyle='rgba(20,24,30,.78)';c.fillRect(x0,y0,cw,ch);c.fillStyle='#fff';c.font='12px '+FN;c.textAlign='left';c.textBaseline='alphabetic';c.fillText(o.title,x0+8,y0+16);
+ c.strokeStyle='rgba(255,255,255,.25)';c.lineWidth=1;c.textAlign='right';c.textBaseline='middle';o.ticks.forEach(v=>{c.beginPath();c.moveTo(b.l,Y(v));c.lineTo(b.r,Y(v));c.stroke();c.fillStyle='#ccc';c.fillText(v,b.l-5,Y(v))});
+ c.textAlign='center';c.textBaseline='top';c.fillStyle='#ccc';c.fillText(o.xl,(b.l+b.r)/2,b.b+4);
+ c.save();c.beginPath();c.rect(b.l,b.t-4,b.r-b.l,b.b-b.t+8);c.clip();
+ o.series.forEach(sr=>{c.strokeStyle=sr.col;c.lineWidth=2;c.setLineDash(sr.dash||[]);c.beginPath();for(let i=0;i<=300;i++){const x=o.x0+(o.x1-o.x0)*i/300,v=sr.f(x);i?c.lineTo(X(x),Y(v)):c.moveTo(X(x),Y(v))}c.stroke()});c.setLineDash([]);
+ const cx=o.x0+((o.cur-o.x0)%(o.x1-o.x0)+(o.x1-o.x0))%(o.x1-o.x0);c.strokeStyle='#fad446';c.lineWidth=2;c.beginPath();c.moveTo(X(cx),b.t-4);c.lineTo(X(cx),b.b+4);c.stroke();c.restore()}
+const hex=c=>`rgb(${c[0]},${c[1]},${c[2]})`;
+
+// ================= ① インボリュートの作図 =================
+const invo={name:'① インボリュートの作図',cam:{yaw:-0.25,pitch:0.32,dist:42},target:[0,7,0],st:{t:0,dir:1},TM:1.25,
+ build(){const R=gearPair({z1:18,z2:30,m:1.2,al:20,b:4});this.R=R;const o=R.g[0];this.o=o;this.th0=PI/2-o.psi(o.rb);const parts=[];
+  for(let k=0;k<o.z;k++){const a=PI/2+TAU*k/o.z;parts.push({mesh:toothMesh(o,4,0,1),col:STEEL,alpha:k?0.3:0.55,M:()=>({R:Rz(a),T:O})})}
+  parts.push({mesh:tube(1.5,o.rf,-2,2,48),col:STEEL,alpha:0.3});parts.push({mesh:tube(0,o.rb,2.05,2.35,64),col:DARK,alpha:0.35});this.parts=parts},
+ pt(t){const rb=this.o.rb,c=cos(this.th0),s=sin(this.th0),x=rb*(cos(t)+t*sin(t)),y=rb*(sin(t)-t*cos(t));return[x*c-y*s,x*s+y*c,2.4]},
+ tp(t){const rb=this.o.rb;return[rb*cos(this.th0+t),rb*sin(this.th0+t),2.4]},
+ update(dt,w){const s=this.st;s.t+=s.dir*dt*w/1.1*0.28;if(s.t>this.TM){s.t=this.TM;s.dir=-1}if(s.t<0){s.t=0;s.dir=1}},
+ lines(){const t=this.st.t,full=[],tr=[];for(let i=0;i<=80;i++){const u=this.TM*i/80;full.push(this.pt(u));if(u<=t)tr.push(this.pt(u))}tr.push(this.pt(t));
+  const base=[];for(let i=0;i<=72;i++){const a=TAU*i/72;base.push([this.o.rb*cos(a),this.o.rb*sin(a),2.4])}
+  const wound=[];for(let i=0;i<=30;i++){const a=this.th0+t+(TAU*0.9)*i/30;wound.push([this.o.rb*cos(a)*1.003,this.o.rb*sin(a)*1.003,2.45])}
+  return[{pts:base,col:'#46aa6e',w:1.5,dash:[6,4]},{pts:full,col:'rgba(120,120,120,.6)',w:1.5,dash:[4,4]},{pts:wound,col:'#4280d6',w:2},{pts:tr,col:'#e88030',w:4},
+   {pts:[[0,0,2.4],this.tp(t)],col:'#888',w:1.2},{pts:[this.tp(t),this.pt(t)],col:'#4280d6',w:3},{pts:[this.tp(t)],dot:5,col:'#4280d6'},{pts:[this.pt(t)],dot:6,col:'#d0402c'}]},
+ ctrl(){return'<button id="i0">最初から</button>'},bind(){document.getElementById('i0').onclick=()=>{this.st.t=0;this.st.dir=1}},
+ desc:`<h3>見どころ</h3>濃い円盤が<b>基礎円</b>です。巻き付けた糸（青）を、ぴんと張ったままほどいていくと、糸の先端（赤）が描く線（オレンジ）が<b>インボリュート曲線</b>になります。うしろの半透明の歯車（z = 18、m = 1.2）の、正面の歯の右側の歯面とぴったり重なることを確かめてください。<br>ほどいた糸は、いつも<b>基礎円の接線</b>で、しかも曲線に<b>垂直</b>です。この糸の方向が、歯がかみ合うときに力が伝わる向き（作用線）になります。`,
+ info(){const t=this.st.t,rb=this.o.rb,rho=rb*sqrt(1+t*t),a=atan(t);return`<h3>いまの糸の先端</h3><table>
+  <tr><td>ほどいた角度 t</td><td class="n">${f3(t)} rad（${(t*180/PI).toFixed(1)}°）</td></tr><tr><td>中心からの距離 ρ = r<sub>b</sub>√(1 + t²)</td><td class="n">${f2(rho)}（基礎円の ${f3(rho/rb)} 倍）</td></tr>
+  <tr><td>その点の圧力角 α<sub>ρ</sub> = atan t</td><td class="n">${(a*180/PI).toFixed(2)}°</td></tr><tr><td>inv α<sub>ρ</sub> = tan α<sub>ρ</sub> − α<sub>ρ</sub></td><td class="n">${(t-a).toFixed(5)}</td></tr>
+  <tr><td>基礎円・基準円・歯先円の半径</td><td class="n">${f2(rb)} / ${f2(this.o.r)} / ${f2(this.o.ra)}</td></tr></table>
+  <div class="eq">x = r<sub>b</sub>(cos t + t sin t)，y = r<sub>b</sub>(sin t − t cos t)</div><div class="eq">基準円（ρ = r）では α<sub>ρ</sub> = 20°（工具の圧力角）</div>`},
+ labels(){return[{p:[0,-4,2.5],t:'基礎円'},{p:this.pt(this.st.t).map((v,i)=>i===0?v+5:i===1?v+1.5:v),t:'糸の先端'}]},
+ hud(c){const t=this.st.t;hudBox(c,['インボリュートの作図',`t = ${f2(t)} rad　ρ/r_b = ${f3(sqrt(1+t*t))}　α_ρ = ${(atan(t)*180/PI).toFixed(1)}°`],10,10)}};
+
+// ================= 共通：歯車対（② 平歯車、③ はすば歯車） =================
+function makePair(def){return{...def,st:{th:0,pre:def.pre0},
+ build(){const P=this.PRE[this.st.pre],R=gearPair({...this.base,...P.o});this.R=R;const[g1,g2]=R.g,b=R.p.b,tb=tan(R.be),s=this.st,parts=[];
+  this.t1=[];this.t2=[];const L=tb?8:1;
+  const t1m=toothMesh(g1,b,tb/g1.r,L),t2m=toothMesh(g2,b,-tb/g2.r,L);
+  for(let k=0;k<g1.z;k++){const p={mesh:t1m,col:ORANGE,M:()=>({R:Rz(s.th+TAU*k/g1.z),T:O})};this.t1.push(p);parts.push(p)}
+  for(let j=0;j<g2.z;j++){const p={mesh:t2m,col:BLUE,alpha:this.ghost,M:()=>({R:Rz(PI+PI/g2.z-s.th*g1.z/g2.z+TAU*j/g2.z),T:[R.aw,0,0]})};this.t2.push(p);parts.push(p)}
+  parts.push({mesh:tube(1.6,g1.rf+0.02,-b/2,b/2,48),col:ORANGE});parts.push({mesh:tube(1.6,g2.rf+0.02,-b/2,b/2,64),col:BLUE,alpha:this.ghost,M:()=>({R:Rz(-s.th*g1.z/g2.z),T:[R.aw,0,0]})});
+  parts.push({mesh:cyl(1.6,-b/2-4,b/2+4),col:DARK},{mesh:cyl(1.6,-b/2-4,b/2+4),col:DARK,M:()=>({R:I3,T:[R.aw,0,0]})});
+  this.parts=parts;this.target=[R.rw1,0,0]},
+ // 歯幅方向に見た接触線（各歯の [s の始め, z の始め, s の終わり, z の終わり]）
+ segs(){const R=this.R,g1=R.g[0],b=R.p.b,tb=tan(R.bb),out=[];for(let k=0;k<g1.z;k++){const s0=g1.rb*(wrapA(this.st.th+TAU*k/g1.z)+R.psw);
+  if(tb<1e-9){if(s0>=-R.ga&&s0<=R.gr)out.push({k,a:[s0,-b/2],e:[s0,b/2]})}else{const z0=Math.max((-R.ga-s0)/tb,-b/2),z1=Math.min((R.gr-s0)/tb,b/2);if(z1>z0)out.push({k,a:[s0+z0*tb,z0],e:[s0+z1*tb,z1]})}}return out},
+ at(s,z){const R=this.R;return[R.rw1+R.u[0]*s,R.u[1]*s,z]},
+ update(dt,w){const s=this.st,R=this.R,[g1,g2]=R.g;s.th+=dt*w/1.1*0.22;const sg=this.segs(),on1=new Set(sg.map(q=>q.k)),on2=new Set();
+  sg.forEach(q=>{const sm=(q.a[0]+q.e[0])/2,zm=(q.a[1]+q.e[1])/2,p=this.at(sm,zm),ang=Math.atan2(p[1],p[0]-R.aw)+tan(R.be)*zm/g2.r,j0=(ang-(PI+PI/g2.z-s.th*g1.z/g2.z))/(TAU/g2.z);on2.add(((Math.round(j0)%g2.z)+g2.z)%g2.z)});
+  this.t1.forEach((p,k)=>p.col=on1.has(k)?GREEN:ORANGE);this.t2.forEach((p,j)=>p.col=on2.has(j)?GREEN:BLUE);this.nOn=sg.length},
+ lines(){const R=this.R,b=R.p.b,zf=b/2+0.06,g1=R.g[0],g2=R.g[1],T1=-g1.rb*tan(R.awt),T2=g2.rb*tan(R.awt),L=[];
+  L.push({pts:[this.at(T1,zf),this.at(T2,zf)],col:'rgba(90,90,90,.9)',w:1.5});
+  if(this.plane)L.push({pts:[this.at(-R.ga,-b/2),this.at(R.gr,-b/2),this.at(R.gr,b/2),this.at(-R.ga,b/2)],fill:'rgba(70,170,110,.16)',col:'rgba(70,170,110,.8)',w:1.5});
+  L.push({pts:[this.at(-R.ga,zf),this.at(R.gr,zf)],col:'#46aa6e',w:5});
+  this.segs().forEach(q=>{L.push({pts:[this.at(q.a[0],q.a[1]+(this.plane?0:zf-b/2)),this.at(q.e[0],this.plane?q.e[1]:zf)],col:'#d0402c',w:this.plane?4:2});if(!this.plane)L.push({pts:[this.at(q.a[0],zf)],dot:6,col:'#d0402c'})});
+  L.push({pts:[this.at(0,zf)],dot:4.5,col:'#111'});return L},
+ labels(){const R=this.R,b=R.p.b;return[{p:[-R.g[0].ra*0.2,R.g[0].ra*0.75,b/2],t:"小歯車（駆動）"},{p:[R.aw+R.g[1].ra*0.3,R.g[1].ra*0.75,b/2],t:"大歯車"},{p:this.at(-R.ga-1.2,b/2),t:'A'},{p:this.at(R.gr+1.2,b/2),t:'E'},...(this.extraLabels?this.extraLabels():[])]},
+ ctrl(){return Object.entries(this.PRE).map(([k,v])=>`<button data-p="${k}" class="${k===this.st.pre?'on':''}">${v.n}</button>`).join('')},
+ bind(){document.querySelectorAll('#ctl button[data-p]').forEach(b=>b.onclick=()=>{this.st.pre=b.dataset.p;this.build();this.update(0,0);document.querySelectorAll('#ctl button[data-p]').forEach(x=>x.classList.toggle('on',x===b));updInfo()})}}}
+
+// ================= ② 平歯車のかみ合いとかみ合い率 =================
+const spur=makePair({name:'② 平歯車のかみ合い率',cam:{yaw:-0.2,pitch:0.25,dist:46},base:{z1:18,z2:30,m:1.2,al:20,b:5,be:0},pre0:'a',
+ PRE:{a:{n:'z 18/30・α 20°',o:{}},b:{n:'z 30/50・α 20°（m を小さく）',o:{z1:30,z2:50,m:0.72}},c:{n:'z 18/30・α 25°',o:{al:25}},d:{n:'z 18/30・歯を高く（m 1.2、歯先 +0.2m）',o:{x1:0,x2:0,hi:1}}},
+ hud(c,W,H){const R=this.R,pb=R.pbt/R.g[0].rb;hudBox(c,[`かみ合っている歯の組：${this.nOn} 組`,`正面かみ合い率 ε_α = ${f3(R.ea)}（2 組の時間 ${Math.round((R.ea-1)*100)} %）`,`1 組のときは 1 枚の歯が全部の力を受け持つ`],10,10);
+  hudChart(c,W,H,{title:'かみ合っている歯の組の数',x0:0,x1:3*pb,lo:0,hi:3,ticks:[1,2],xl:'小歯車の回転（3 ピッチ分）',cur:this.st.th,series:[{f:x=>Math.round(contactLen(R,x)),col:'#6cc58a'}]})},
+ desc:`<h3>見どころ</h3>左の<b>小歯車</b>（オレンジ）が反時計回りに回って、右の大歯車（青）を回します。いまかみ合っている歯は<b>緑</b>、接触点は<b>赤</b>です。<br>接触点は、灰色の<b>作用線</b>（2 つの基礎円の共通接線）の上を、太い緑の区間 <b>A → E</b> だけまっすぐ動きます。A で次の歯がかみ合い始め、E で離れます。<br>右下のグラフは、かみ合っている歯の組の数（1 組か 2 組か）です。ボタンで歯数や圧力角を変えると、2 組の時間の割合（＝ ε<sub>α</sub> − 1）が変わります。`,
+ info(){const R=this.R,[g1,g2]=R.g;return`<h3>この歯車対（${this.PRE[this.st.pre].n}）</h3><table>
+  <tr><td>歯数・モジュール・圧力角</td><td class="n">${g1.z}/${g2.z}・${R.p.m}・${R.p.al}°</td></tr><tr><td>中心距離</td><td class="n">${f2(R.aw)}</td></tr>
+  <tr><td>かみ合い長さ（近寄り A–P ＋ 遠のき P–E）</td><td class="n">${f2(R.ga)} + ${f2(R.gr)}</td></tr><tr><td>基礎円ピッチ p<sub>b</sub></td><td class="n">${f3(R.pbt)}</td></tr>
+  <tr><td>正面かみ合い率 ε<sub>α</sub></td><td class="n"><b>${f3(R.ea)}</b></td></tr></table><div class="eq">ε<sub>α</sub> = (A–E の長さ) / p<sub>b</sub></div>`}});
+// 歯を高くする例：歯先を 0.2m 高くした歯車（ノートの式の 1 → 1.2）
+{const bp=spur.build;spur.build=function(){if(this.PRE[this.st.pre].o.hi){const save=gearPair;gearPair=function(p){const R=save(p);R.g.forEach(o=>{o.ra+=0.2*p.m;o.raE=o.ra;if(o.psi(o.ra)<0){let lo=o.rb,hi=o.ra;for(let i=0;i<50;i++){const md=(lo+hi)/2;o.psi(md)>0?lo=md:hi=md}o.raE=lo}});
+  const[g1,g2]=R.g;R.ga=sqrt(g2.ra**2-g2.rb**2)-g2.rb*tan(R.awt);R.gr=sqrt(g1.ra**2-g1.rb**2)-g1.rb*tan(R.awt);R.ea=(R.ga+R.gr)/R.pbt;return R};try{bp.call(this)}finally{gearPair=save}}else bp.call(this)}}
+
+// ================= ③ はすば歯車 =================
+const hel=makePair({name:'③ はすば歯車と接触線',cam:{yaw:-1.2,pitch:0.3,dist:44},base:{z1:18,z2:30,m:1.2,al:20,b:8},pre0:"h",plane:true,ghost:0.4,
+ PRE:{s:{n:'平歯車（β = 0°）',o:{be:0}},h:{n:'はすば歯車（β = 25°）',o:{be:25}}},
+ extraLabels(){const R=this.R;return R.be?[{p:[0,-2.2,R.p.b/2+11],t:"スラスト F_a = F_t tan β"}]:[]},
+ lines0:null,
+ hud(c,W,H){const R=this.R,o=gearPair({...this.base,...this.PRE[this.st.pre==='h'?'s':'h'].o}),pb=R.pbt/R.g[0].rb;
+  hudBox(c,[this.PRE[this.st.pre].n,`ε_α = ${f3(R.ea)}　ε_β = ${f3(R.eb)}　全かみ合い率 ε_γ = ${f3(R.ea+R.eb)}`,`接触線の長さの合計 = 歯幅の ${f2(contactLen(R,this.st.th))} 倍`],10,10);
+  hudChart(c,W,H,{title:'接触線の長さの合計（歯幅に対する比）',x0:0,x1:3*pb,lo:0,hi:2.6,ticks:[1,2],xl:'小歯車の回転（3 ピッチ分）',cur:this.st.th,series:[{f:x=>contactLen(o,x),col:'rgba(200,200,200,.7)',dash:[4,3]},{f:x=>contactLen(R,x),col:'#6cc58a'}]})},
+ desc:`<h3>見どころ</h3>緑の面は<b>かみ合いの面</b>（作用線を歯幅方向に伸ばした面）で、赤い線が、いま歯どうしが触れている<b>接触線</b>です。<br>平歯車では接触線は歯幅いっぱいの、軸に平行な線で、歯は一度にかみ合い、一度に離れます。<b>はすば歯車</b>では接触線が斜めになり、歯の端から少しずつかみ合いに入っていくので、接触線の長さの合計（右下のグラフ、点線はもう一方の歯車）がなめらかに変わります。これが、はすば歯車が静かな理由です。<br>その代わり、歯面が斜めなので、軸方向の力（<b>スラスト</b>）が出ます。`,
+ info(){const R=this.R,T=150,Ft=2000*T/(2*R.g[0].r);return`<h3>この歯車対（${this.PRE[this.st.pre].n}）</h3><table>
+  <tr><td>ねじれ角 β・歯幅 b</td><td class="n">${(R.be*180/PI).toFixed(0)}°・${R.p.b}</td></tr><tr><td>軸直角モジュール m<sub>t</sub>・圧力角 α<sub>t</sub></td><td class="n">${f3(R.mt)}・${(R.at*180/PI).toFixed(2)}°</td></tr>
+  <tr><td>正面かみ合い率 ε<sub>α</sub>・重なりかみ合い率 ε<sub>β</sub></td><td class="n">${f3(R.ea)}・${f3(R.eb)}</td></tr>
+  <tr><td>小歯車に 150 N·m をかけたとき（m 1.2 mm として）</td><td class="n">F<sub>t</sub> ${Ft.toFixed(0)} N、F<sub>a</sub> ${(Ft*tan(R.be)).toFixed(0)} N</td></tr></table>
+  <div class="eq">ε<sub>β</sub> = b sin β / (π m<sub>n</sub>)，F<sub>a</sub> = F<sub>t</sub> tan β</div>`}});
+{const bl=hel.lines.bind(hel);hel.lines=function(){const L=bl(),R=this.R;if(R.be){const z0=R.p.b/2+1.5,z1=z0+6;L.push({pts:[[0,0,z0],[0,0,z1]],col:'#d0402c',w:4},{pts:[[0,0,z1],[0.9,0,z1-1.6]],col:'#d0402c',w:4},{pts:[[0,0,z1],[-0.9,0,z1-1.6]],col:'#d0402c',w:4})}return L}}
+
+// ---------- 部品の説明 ----------
+const PARTS=[
+ [['基礎円','濃い円盤','インボリュートを作る円。半径 r<sub>b</sub> = r cos α。','回転比は基礎円の半径の比で決まり、中心距離が少しずれても変わらない。'],
+  ['糸（青）','基礎円から伸びる線','ほどいた糸。いつも基礎円の接線で、曲線に垂直。','2 枚の歯車では、両方の基礎円に接する 1 本の線（作用線）になる。'],
+  ['インボリュート曲線（オレンジ）','糸の先端の軌跡','歯面の形。基礎円より外側だけにある。','歯の根元（基礎円の内側）は別の曲線になる。']],
+ [['作用線','灰色の斜めの線','2 つの基礎円の共通接線。接触点はこの上だけを動く。','傾きは圧力角 α（中心距離が変わると α<sub>w</sub>）。'],
+  ['かみ合い長さ A–E','太い緑の区間','A：相手の歯先円との交点（かみ合い始め）、E：自分の歯先円との交点（終わり）。','ε<sub>α</sub> = A–E の長さ / 基礎円ピッチ。'],
+  ['ピッチ点 P','黒い点','2 つの中心を結ぶ線と作用線の交点。ここでは歯面はすべらずに転がる。','P から離れるほど、歯面のすべりが大きくなる（摩耗・発熱の原因）。']],
+ [['かみ合いの面','緑の半透明の面','作用線を歯幅方向に伸ばした面。接触線はこの面の上にある。','はすば歯車では、接触線が基礎円上のねじれ角 β<sub>b</sub> だけ傾く。'],
+  ['接触線','赤い線','いま歯どうしが触れている線。長さの合計が、力を受け持つ長さ。','合計の変化が小さいほど、歯のたわみが一定に近く、静か。'],
+  ['スラスト','赤い矢印','歯面が斜めなので、軸方向に押す力が出る。','F<sub>a</sub> = F<sub>t</sub> tan β。テーパーころ軸受などで受ける。']]];
+function partsHTML(k){return'<h3>部品の説明</h3><div style="overflow-x:auto"><table><tr><th>部品</th><th>図での色・位置</th><th>役割</th><th>ポイント</th></tr>'+PARTS[k].map(r=>`<tr><td><b>${r[0]}</b></td><td>${r[1]}</td><td>${r[2]}</td><td>${r[3]}</td></tr>`).join('')+'</table></div>'}
+const models=[invo,spur,hel];let playing=true;
+function updInfo(){document.getElementById('info').innerHTML=cur.info()}
+function setModel(k){cur=models[k];Object.assign(cam,cur.cam);cur.build();cur.update(0,0);
+ document.getElementById('ctl').innerHTML=cur.ctrl();cur.bind();document.getElementById('desc').innerHTML=cur.desc;document.getElementById('parts').innerHTML=partsHTML(k);updInfo();
+ document.querySelectorAll('#tabs button').forEach((b,i)=>b.classList.toggle('on',i===k))}
+document.getElementById('tabs').innerHTML=models.map(m=>`<button>${m.name}</button>`).join('');
+document.querySelectorAll('#tabs button').forEach((b,k)=>b.onclick=()=>setModel(k));
+document.getElementById('play').onclick=e=>{playing=!playing;e.target.textContent=playing?'一時停止':'再生'};
+let last=performance.now(),acc=0;
+function loop(now){const dt=Math.min(0.05,(now-last)/1000);last=now;
+ if(playing){cur.update(dt,1.1*(+document.getElementById('spd').value));if(cur===invo){acc+=dt;if(acc>0.25){acc=0;updInfo()}}}render();requestAnimationFrame(loop)}
+setModel(Math.min(models.length-1,+location.hash.slice(1)||0));requestAnimationFrame(loop);
+</script>
+</body>
+</html>

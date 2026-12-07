@@ -1,0 +1,318 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>歯車の設計学習ノート</title>
+<style>
+:root{--bg:#fbfaf7;--fg:#1f2328;--muted:#5b6470;--line:#d9d5cc;--acc:#1f5fa8;--acc2:#b8561d;--acc3:#2f7d4a;--acc4:#7a4fb0;--box:#f1eee7;--eq:#eef3fa;--grid:#e4e0d8;--band:rgba(184,86,29,.13)}
+@media (prefers-color-scheme:dark){:root{--bg:#17191c;--fg:#e6e6e3;--muted:#a3a9b1;--line:#3a3d42;--acc:#79aef0;--acc2:#f0a06b;--acc3:#6cc58a;--acc4:#b896e8;--box:#212328;--eq:#1d2633;--grid:#2c2f34;--band:rgba(240,160,107,.16)}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.8 "Yu Gothic UI","Meiryo",sans-serif}
+.wrap{max-width:920px;margin:0 auto;padding:24px 16px 80px}
+h1{font-size:1.9em;margin:.2em 0 .1em}
+h2{font-size:1.4em;margin:2.2em 0 .6em;padding-bottom:.2em;border-bottom:2px solid var(--acc)}
+h3{font-size:1.12em;margin:1.6em 0 .4em;color:var(--acc)}
+.lead{color:var(--muted)}
+nav{background:var(--box);border:1px solid var(--line);border-radius:8px;padding:12px 18px;margin:20px 0}
+nav ol{margin:0;padding-left:1.4em;columns:2}
+nav a,.lead a{color:var(--acc);text-decoration:none}
+.eq{background:var(--eq);border-left:4px solid var(--acc);padding:10px 16px;margin:12px 0;font-family:"Cambria Math","Cambria","Times New Roman",serif;font-size:1.12em;overflow-x:auto;white-space:nowrap}
+.eq .c{display:block;margin:4px 0 0;white-space:normal;font-family:"Yu Gothic UI",sans-serif;font-size:.8em;color:var(--muted)}
+.ex{background:var(--box);border:1px solid var(--line);border-left:4px solid var(--acc2);border-radius:6px;padding:10px 16px;margin:14px 0}
+.ex b.t{color:var(--acc2)}
+table{border-collapse:collapse;width:100%;margin:10px 0;font-size:.95em}
+th,td{border:1px solid var(--line);padding:6px 10px;text-align:left;vertical-align:top}
+th{background:var(--box)}
+.tbl{overflow-x:auto}
+.num td:nth-child(n+2){text-align:right;font-variant-numeric:tabular-nums}
+.calc{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:10px;background:var(--box);padding:14px;border-radius:8px;border:1px solid var(--line)}
+.calc label{font-size:.9em;color:var(--muted);display:block}
+.calc input{width:100%;padding:5px 8px;font-size:1em;border:1px solid var(--line);border-radius:4px;background:var(--bg);color:var(--fg)}
+.note{font-size:.9em;color:var(--muted)}
+.chart{position:relative;background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:8px;margin:12px 0}
+.chart h4{margin:0 0 4px;font-size:.95em}
+.chart canvas{width:100%;display:block}
+.legend{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:.82em;color:var(--muted);margin-top:4px;align-items:center}
+.legend i{display:inline-block;width:20px;height:0;margin-right:4px;vertical-align:middle}
+.kpi{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin:12px 0}
+.kpi div{background:var(--box);border:1px solid var(--line);border-radius:8px;padding:8px 12px}
+.kpi small{display:block;color:var(--muted);font-size:.82em}
+.kpi b{font-size:1.45em;font-variant-numeric:tabular-nums}
+.warn{color:#d0402c;font-weight:bold}
+.okc{color:var(--acc3);font-weight:bold}
+.ctl{display:flex;flex-wrap:wrap;gap:12px;align-items:center;font-size:.9em;color:var(--muted);margin:6px 0}
+@media print{.eq{white-space:normal;overflow:visible}.tbl{overflow:visible}.chart,.kpi div,.calc,.eq,.tbl,table tr,figure,svg{break-inside:avoid}h2,h3,h4{break-after:avoid}}
+</style>
+</head>
+<body>
+<div class="wrap">
+<div style="font-size:.9em;margin:0 0 4px"><a href="../index.html" style="color:var(--acc);text-decoration:none">← トップ（目次）へ戻る</a></div>
+<h1>トランスミッション応用編 T3：歯車の設計 学習ノート</h1>
+<p class="lead">変速機の中では、何十枚もの歯車が 1 分間に数千回転でかみ合い、数百 N·m のトルクを伝えています。このノートでは、歯車の歯がなぜ<b>インボリュート曲線</b>なのかから始めて、寸法の決め方、<b>かみ合い率</b>、<b>切り下げと転位</b>、<b>はすば歯車</b>、歯の<b>強度</b>と<b>音</b>までを、式と図で順にたどります。最後に、歯数・モジュール・転位・ねじれ角を変えて、かみ合いの図と強度を計算する<b>計算ツール</b>があります。<br>
+<b>▶ <a href="3d.html">3Dビューア</a></b>（インボリュートの作図、平歯車のかみ合いとかみ合い率、はすば歯車の接触線が動いて見られます）<br>
+前に読む：<b><a href="../transmission/note.html">トランスミッション学習ノート</a></b>（§2 歯車の基本式）・<b><a href="../transmission-at-layout/note.html">T2 実機ATの構成</a></b></p>
+
+<nav><b>目次</b>
+<ol>
+<li><a href="#s1">歯車に求められること</a></li>
+<li><a href="#s2">インボリュート曲線</a></li>
+<li><a href="#s3">歯車の寸法</a></li>
+<li><a href="#s4">かみ合い率</a></li>
+<li><a href="#s5">切り下げと転位</a></li>
+<li><a href="#s6">はすば歯車</a></li>
+<li><a href="#s7">歯の強度</a></li>
+<li><a href="#s8">歯車の音</a></li>
+<li><a href="#s9">計算ツール：歯車対の設計</a></li>
+</ol></nav>
+
+<h2 id="s1">1. 歯車に求められること</h2>
+<p>歯車の役目は、回転を<b>一定の比</b>で伝えることです。歯の形が悪いと、1 枚の歯がかみ合っている間に回転比が細かく変わり、振動や音、歯の傷みの原因になります。回転比が一定になる条件は、次の<b>歯形の基本法則</b>です。</p>
+<div class="eq">接触点での歯面の垂線が、いつも 2 つの中心を結ぶ線の上の同じ点 P（ピッチ点）を通る　⇒　ω<sub>1</sub>/ω<sub>2</sub> = r<sub>w2</sub>/r<sub>w1</sub> = 一定 <span class="c">r<sub>w1</sub>、r<sub>w2</sub>：中心から P までの距離（かみ合いピッチ円の半径）。2 つのピッチ円が、すべらずに転がり合うのと同じ回転になる</span></div>
+<p>この条件を満たす歯の形（共役な歯形）はいくつもありますが、自動車を含むほとんどの歯車は<b>インボリュート歯形</b>です。理由は次の 3 つです。</p>
+<ul>
+<li><b>中心距離が少しずれても回転比が変わらない</b>（組み立て誤差や軸のたわみに強い）。</li>
+<li>歯を押す力の向き（作用線）が<b>いつも同じ</b>なので、軸受にかかる力が変動しない。</li>
+<li>直線の歯を持つ工具（<b>ラック</b>：歯の付いた棒）で、どんな歯数の歯車も<b>同じ工具で</b>削れる（ホブ切りなど）。</li>
+</ul>
+
+<h2 id="s2">2. インボリュート曲線</h2>
+<p>円（<b>基礎円</b>、半径 r<sub>b</sub>）に巻き付けた糸を、ぴんと張ったままほどいていくとき、糸の先端が描く曲線が<b>インボリュート曲線</b>です。</p>
+<div class="eq">x = r<sub>b</sub>(cos t + t sin t)，　y = r<sub>b</sub>(sin t − t cos t)，　ρ = r<sub>b</sub>√(1 + t<sup>2</sup>) <span class="c">t：ほどいた角度（ロール角）[rad]、ρ：中心からの距離。ほどいた糸の長さ = r<sub>b</sub>t</span></div>
+<div class="chart"><h4>図1 インボリュート曲線の作り方（基礎円に巻いた糸をほどく）</h4><canvas id="cInv" height="300"></canvas><div class="legend"><span><i style="border-top:3px solid var(--acc2)"></i>インボリュート曲線</span><span><i style="border-top:2px solid var(--acc)"></i>ほどいた糸（＝その点での曲線の垂線）</span><span><i style="border-top:2px dashed var(--muted)"></i>基礎円</span></div></div>
+<p>大事な性質は、<b>糸がいつも曲線に垂直</b>で、しかも<b>基礎円の接線</b>になっていることです。2 枚の歯車のインボリュートがかみ合うと、接触点の垂線は「2 つの基礎円の共通接線」という 1 本の直線に固定されます。この直線を<b>作用線</b>と呼び、接触点はこの上をまっすぐ動きます。作用線と、ピッチ点での回転の向きとのなす角が<b>圧力角 α</b> です。</p>
+<div class="eq">cos α<sub>ρ</sub> = r<sub>b</sub>/ρ，　inv α = tan α − α <span class="c">α<sub>ρ</sub>：半径 ρ での圧力角。inv α（インボリュート関数）は、半径 ρ の点の、ほどき始めからの角度のずれ。歯の厚さの計算で何度も使う。例：inv 20° = tan 20° − 0.349 rad = 0.014904</span></div>
+<p>中心距離が広がると、作用線の傾き（かみ合い圧力角 α<sub>w</sub>）は少し大きくなりますが、基礎円の大きさは変わらないので、<b>回転比 = 基礎円の半径の比</b>のまま変わりません。</p>
+
+<h2 id="s3">3. 歯車の寸法</h2>
+<p>歯の大きさは<b>モジュール m</b>（基準円直径 ÷ 歯数、単位 mm）で表します。かみ合う 2 枚は、モジュールと圧力角が同じでなければなりません。自動車の変速機では m = 1.5〜3.5 mm、圧力角は 17.5〜25° 程度がよく使われます。</p>
+<div class="tbl"><table>
+<tr><th>名前</th><th>式（標準歯車、転位係数 x）</th><th>例：z = 20、m = 2.5、α = 20°</th></tr>
+<tr><td>基準円直径 d</td><td>d = m z</td><td>50.00 mm</td></tr>
+<tr><td>基礎円直径 d<sub>b</sub></td><td>d<sub>b</sub> = d cos α</td><td>46.98 mm</td></tr>
+<tr><td>歯先円直径 d<sub>a</sub></td><td>d<sub>a</sub> = d + 2m(1 + x)</td><td>55.00 mm</td></tr>
+<tr><td>歯底円直径 d<sub>f</sub></td><td>d<sub>f</sub> = d − 2m(1.25 − x)</td><td>43.75 mm</td></tr>
+<tr><td>ピッチ p（歯の間隔）</td><td>p = πm（基礎円上では p<sub>b</sub> = πm cos α）</td><td>7.854 mm（p<sub>b</sub> = 7.380 mm）</td></tr>
+<tr><td>歯厚（基準円上の弧の長さ）</td><td>s = m(π/2 + 2x tan α)</td><td>3.927 mm</td></tr>
+<tr><td>中心距離（標準）</td><td>a = m(z<sub>1</sub> + z<sub>2</sub>)/2</td><td>相手 z = 40 なら 75.00 mm</td></tr>
+</table></div>
+<div class="chart"><h4>図2 歯車の各部の円（z = 20、m = 2.5、α = 20°）</h4><canvas id="cDim" height="300"></canvas><div class="legend"><span><i style="border-top:2px solid var(--acc2)"></i>歯先円</span><span><i style="border-top:2px solid var(--acc)"></i>基準円</span><span><i style="border-top:2px dashed var(--acc3)"></i>基礎円</span><span><i style="border-top:2px solid var(--muted)"></i>歯底円</span></div></div>
+<p>基礎円より内側にはインボリュートがないので、歯の根元（歯底円から基礎円まで）は、工具の先端が削った別の曲線（トロコイド）になります。この部分がかみ合いに入ると「干渉」が起きます（§5）。歯先と相手の歯底の間のすき間（頂げき、0.25 m）と、歯と歯の間のわずかなすき間（<b>バックラッシ</b>）は、潤滑と熱膨張のために必要です。</p>
+
+<h2 id="s4">4. かみ合い率</h2>
+<p>1 組の歯がかみ合い始めてから離れるまでに、接触点が作用線の上を動く長さを<b>かみ合い長さ g<sub>α</sub></b> と呼びます。かみ合い始めは相手の歯先円が作用線と交わる点 A、終わりは自分の歯先円が交わる点 E です。歯は基礎円上のピッチ p<sub>b</sub> ごとに並んでいるので、次の比が「平均して何組の歯が同時にかみ合っているか」を表します。</p>
+<div class="eq">ε<sub>α</sub> = g<sub>α</sub>/p<sub>b</sub> = [√(r<sub>a1</sub><sup>2</sup> − r<sub>b1</sub><sup>2</sup>) + √(r<sub>a2</sub><sup>2</sup> − r<sub>b2</sub><sup>2</sup>) − a sin α<sub>w</sub>] / (πm cos α) <span class="c">ε<sub>α</sub>：正面かみ合い率。r<sub>a</sub>：歯先円半径、r<sub>b</sub>：基礎円半径、a：中心距離、α<sub>w</sub>：かみ合い圧力角（標準の中心距離なら α）</span></div>
+<div class="chart"><h4>図3 かみ合いの様子（z<sub>1</sub> = 20、z<sub>2</sub> = 40、α = 20°）。下のつまみで歯車を回せる</h4><canvas id="cMesh" height="320"></canvas><div class="ctl"><label>回転 <input id="rMesh" type="range" min="0" max="1" step="0.002" value="0.15" style="width:260px"></label><span id="tMesh"></span></div><div class="legend"><span><i style="border-top:3px solid var(--acc3)"></i>かみ合い長さ A–E</span><span><i style="border-top:2px solid var(--muted)"></i>作用線（2 つの基礎円の共通接線）</span><span style="color:#d0402c">● 接触点</span></div></div>
+<div class="ex"><b class="t">例</b>　z<sub>1</sub> = 20、z<sub>2</sub> = 40、m = 1、α = 20° の標準歯車：√(11<sup>2</sup> − 9.397<sup>2</sup>) + √(21<sup>2</sup> − 18.79<sup>2</sup>) − 30 × sin 20° = 5.718 + 9.370 − 10.261 = 4.827、p<sub>b</sub> = π cos 20° = 2.952 → <b>ε<sub>α</sub> = 1.64</b>。つまり、1 ピッチ回る間の 64 % の時間は 2 組で、残りの 36 % は 1 組で力を受け持つ（モジュールを変えても同じ）。</div>
+<ul>
+<li>ε<sub>α</sub> &lt; 1 だと、前の歯が離れてから次の歯がかみ合うまでに隙間ができて、回転が途切れる。実用上は <b>1.2 以上</b>が目安。</li>
+<li>1 組 ↔ 2 組の切り替わりで歯のたわみ方が変わり、回転がわずかに揺れる。これが歯車の音の大きな原因（§8）。</li>
+<li>歯数を増やす（モジュールを小さくする）、圧力角を小さくする、歯を高くすると ε<sub>α</sub> は大きくなる。ε<sub>α</sub> ≥ 2 にした<b>高かみ合い率歯車</b>は、いつも 2 組以上がかみ合うので静か。</li>
+</ul>
+
+<h2 id="s5">5. 切り下げと転位</h2>
+<h3>切り下げ</h3>
+<p>ラック工具で歯数の少ない歯車を削ると、工具の歯先が歯の根元をえぐり取ってしまいます。これを<b>切り下げ</b>（アンダーカット）といい、根元が細くなって折れやすくなり、かみ合い率も減ります。工具の歯先の直線部分が、作用線と基礎円の接点より内側に入ると起きます。</p>
+<div class="eq">切り下げが起きない最少歯数　z<sub>min</sub> = 2 / sin<sup>2</sup>α（α = 20° で 17.1）　　必要な転位係数　x ≥ 1 − z sin<sup>2</sup>α / 2 <span class="c">x：転位係数。工具を外側へ x·m だけずらして削る。実用上は、わずかな切り下げを許して 14 歯程度まで標準のまま使うこともある</span></div>
+<div class="chart"><h4>図4 ラック工具で削った歯の形（z = 10、m = 1）。左：転位なし（x = 0）、右：転位あり（x = 0.5）</h4><canvas id="cCut" height="300"></canvas><div class="legend"><span><i style="border-top:2px dashed var(--acc3)"></i>基礎円</span><span><i style="border-top:2px solid var(--acc)"></i>基準円</span><span>この図は、工具を少しずつ動かしながら歯車を削る計算で描いています</span></div></div>
+<p>左は根元が基礎円の内側でえぐれ、歯が首を絞めたような形になっています。右は工具を 0.5 m 外へずらしたので切り下げがなく、根元が太くなりました。その代わり歯先がとがり気味になります（歯先の厚さは 0.25 m 以上が目安）。</p>
+<h3>転位の使い道</h3>
+<p><b>転位</b>（工具をずらして削ること）は、切り下げを防ぐだけでなく、歯の形と中心距離を調整する道具です。転位した歯車どうしをバックラッシなしでかみ合わせると、かみ合い圧力角 α<sub>w</sub> と中心距離 a が次のように変わります。</p>
+<div class="eq">inv α<sub>w</sub> = inv α + 2 tan α (x<sub>1</sub> + x<sub>2</sub>)/(z<sub>1</sub> + z<sub>2</sub>)，　a = m (z<sub>1</sub> + z<sub>2</sub>)/2 · cos α / cos α<sub>w</sub> <span class="c">x<sub>1</sub> + x<sub>2</sub> = 0 なら中心距離は標準のまま（歯の強さの配分だけを変えられる）</span></div>
+<div class="ex"><b class="t">例</b>　z<sub>1</sub> = 12（x<sub>1</sub> = 0.3）と z<sub>2</sub> = 40（x<sub>2</sub> = 0）、m = 2、α = 20°：inv α<sub>w</sub> = 0.014904 + 2 × 0.36397 × 0.3/52 = 0.019104 → α<sub>w</sub> = 21.66°、a = 52 × cos 20°/cos 21.66° = <b>52.58 mm</b>（標準なら 52 mm）。</div>
+<ul>
+<li><b>中心距離をそろえる</b>：変速機では、1 本の軸の上に歯数の違う歯車が何組も並ぶ。中心距離が全段で同じでないといけないので、各段の歯数を決めたあと、転位で中心距離を合わせる。</li>
+<li><b>遊星歯車</b>：T2 のレペリエ式の例では、ロングピニオンの歯数が (85 − 38)/2 = 23.5 になった。23 歯にすると、大サンとの中心距離は 30.5 m、リングとの中心距離は 31 m になって合わない。この差 0.5 m を、各歯車の転位で埋める。</li>
+<li><b>強さのつり合い</b>：小歯車の歯は根元が細く、回る回数も多いので傷みやすい。小歯車を正、大歯車を負に転位して、強さと摩耗をそろえる。</li>
+</ul>
+
+<h2 id="s6">6. はすば歯車</h2>
+<p>歯すじを軸に対して角度 β（<b>ねじれ角</b>）だけ傾けた歯車が<b>はすば歯車</b>です。MT・AT・DCT の変速用の歯車は、ほとんどがはすば歯車です。</p>
+<div class="eq">m<sub>t</sub> = m<sub>n</sub>/cos β，　tan α<sub>t</sub> = tan α<sub>n</sub>/cos β，　d = z m<sub>n</sub>/cos β，　ε<sub>β</sub> = b sin β/(π m<sub>n</sub>)，　F<sub>a</sub> = F<sub>t</sub> tan β <span class="c">添字 n：歯に直角な断面（歯直角、工具の値）、t：軸に直角な断面（軸直角）。ε<sub>β</sub>：重なりかみ合い率（歯幅 b の中で、歯すじがピッチ何個分ずれるか）。F<sub>a</sub>：軸方向の力（スラスト）</span></div>
+<p>平歯車では、歯は歯幅全体で一度にかみ合い始め、一度に離れます。はすば歯車では、接触線が歯面を<b>斜めに</b>横切り、歯の一端からかみ合い始めて徐々に広がるので、同時に接触している線の長さの合計がなめらかに変わります。</p>
+<div class="chart"><h4>図5 接触線の長さの合計（歯幅 b に対する比）。z<sub>1</sub> = 20、z<sub>2</sub> = 40、α = 20° で比べた（はすば歯車は β = 20°、歯幅で ε<sub>β</sub> を変えた）</h4><canvas id="cHel" height="260"></canvas><div class="legend"><span><i style="border-top:3px solid var(--acc2)"></i>平歯車（β = 0）</span><span><i style="border-top:3px solid var(--acc)"></i>はすば歯車 ε<sub>β</sub> = 0.5</span><span><i style="border-top:3px solid var(--acc3)"></i>はすば歯車 ε<sub>β</sub> = 1.0</span></div></div>
+<ul>
+<li><b>静か</b>：受け持つ長さの変化が小さく、歯のたわみの変動（§8 の伝達誤差）が小さい。ε<sub>β</sub> が整数のとき、接触線の長さの合計は一定になる（図5 の緑）。</li>
+<li><b>強い</b>：全かみ合い率 ε<sub>γ</sub> = ε<sub>α</sub> + ε<sub>β</sub> が大きく、力が多くの歯に分かれる。歯直角で見た歯数（相当平歯車歯数 z<sub>v</sub> = z/cos<sup>3</sup>β）も多くなり、切り下げにくい。</li>
+<li><b>スラストが出る</b>：F<sub>a</sub> = F<sub>t</sub> tan β の力で軸が押されるので、それを受けるテーパーころ軸受などが必要。ねじれの向きを反対にした 2 つを並べる<b>やまば歯車</b>では打ち消し合う。</li>
+<li>変速機では β = 20〜35° がよく使われる。同じ軸の上の歯車どうしでスラストの向きをそろえたり打ち消したりするよう、ねじれの向きを選ぶ。</li>
+</ul>
+
+<h2 id="s7">7. 歯の強度</h2>
+<p>歯車の壊れ方は、大きく 2 つです。歯が根元から折れる<b>曲げ疲労</b>と、歯面に小さな穴があく<b>ピッチング</b>（面圧による疲労）です。どちらも、歯にかかる接線方向の力 F<sub>t</sub> から見積もります。</p>
+<div class="eq">F<sub>t</sub> = 2T/d<sub>1</sub>，　曲げ（ルイスの式）σ<sub>F</sub> = F<sub>t</sub>/(b m Y) <span class="c">T：小歯車のトルク、d<sub>1</sub>：小歯車の基準円直径、b：歯幅、Y：歯形係数（歯の形で決まる数。歯数が少ないほど小さい = 根元が細い）</span></div>
+<div class="eq">歯面の押し付け（ヘルツの接触応力）σ<sub>H</sub> = Z<sub>E</sub> Z<sub>H</sub> Z<sub>ε</sub> √( F<sub>t</sub>/(b d<sub>1</sub>) · (u + 1)/u ) <span class="c">u = z<sub>2</sub>/z<sub>1</sub>（歯数比）、Z<sub>E</sub>：材料の係数（鋼どうしで 189.8 √MPa）、Z<sub>H</sub>：かみ合う点の形の係数（標準の平歯車 α = 20° で 2.495）、Z<sub>ε</sub>：かみ合い率の係数（平歯車で √((4 − ε<sub>α</sub>)/3)）</span></div>
+<div class="tbl"><table class="num">
+<tr><th>歯数 z</th><td>12</td><td>14</td><td>17</td><td>20</td><td>25</td><td>30</td><td>40</td><td>60</td><td>100</td></tr>
+<tr><th>歯形係数 Y（α = 20°）</th><td>0.245</td><td>0.277</td><td>0.303</td><td>0.322</td><td>0.342</td><td>0.359</td><td>0.389</td><td>0.422</td><td>0.447</td></tr>
+</table></div>
+<div class="ex"><b class="t">例</b>　z<sub>1</sub> = 20、z<sub>2</sub> = 40、m = 2.5、b = 25 mm、α = 20°、小歯車のトルク 150 N·m（1 速の入力軸の歯車くらい）<br>
+F<sub>t</sub> = 2 × 150,000/50 = 6,000 N<br>
+曲げ：σ<sub>F1</sub> = 6,000/(25 × 2.5 × 0.322) = <b>298 MPa</b>（大歯車は Y = 0.389 で 247 MPa）<br>
+面圧：Z<sub>ε</sub> = √((4 − 1.64)/3) = 0.888、σ<sub>H</sub> = 189.8 × 2.495 × 0.888 × √(6,000/(25 × 50) × 3/2) = <b>1,128 MPa</b></div>
+<ul>
+<li>変速機の歯車は<b>浸炭焼入れ</b>（表面に炭素をしみ込ませて焼き入れる）した鋼で作り、表面を硬く、芯をねばり強くしている。目安の許容値は、面圧で約 1,500 MPa、この簡単な曲げの式で 400〜500 MPa 程度。</li>
+<li>曲げに強くするには<b>モジュール</b>を大きく、面圧に強くするには<b>直径と歯幅</b>を大きくする。同じ大きさなら、歯数を減らして m を大きくすると曲げに強くなるが、かみ合い率が下がって音が増える。このつり合いが設計の中心。</li>
+<li>実際の設計では、衝撃・速度・歯幅方向の当たりのむらなどを係数で上乗せする規格（ISO 6336、JGMA）を使い、エンジンの最大トルクと、走行中にかかるトルクの頻度（疲労の積み重ね）の両方で確かめる。</li>
+</ul>
+
+<h2 id="s8">8. 歯車の音</h2>
+<p>理想のインボリュート歯車は回転比が完全に一定ですが、実際は歯がたわみ、加工誤差もあるので、出力側の回転がわずかに遅れたり進んだりします。このずれを<b>かみ合い伝達誤差</b>（TE、数 μm 程度）と呼び、歯車の音（<b>ギヤノイズ</b>、うなり音）の主な原因です。</p>
+<div class="eq">かみ合い周波数　f<sub>z</sub> = z n/60 <span class="c">n：回転数 [rpm]。例：z = 20 の歯車が 3,000 rpm で回ると f<sub>z</sub> = 1,000 Hz。その 2 倍・3 倍の周波数（高調波）にも音が出る。車速に比例して音の高さが上がる「ヒューン」という音になる</span></div>
+<div class="tbl"><table>
+<tr><th>対策</th><th>ねらい</th></tr>
+<tr><td>かみ合い率を上げる（はすば歯車、高かみ合い率歯車）</td><td>受け持つ歯の数の変化を小さくして、たわみの変動を減らす</td></tr>
+<tr><td><b>歯形修整</b>（歯先・歯元を数 μm〜数十 μm 削る）</td><td>荷重がかかってたわんだときに、ちょうど正しい形になるように逃がしておく。かみ合い始めの衝突を和らげる</td></tr>
+<tr><td><b>クラウニング</b>（歯すじ方向に中ほどを少し高くする）</td><td>軸のたわみやずれがあっても、歯幅の端に当たりが集中しないようにする</td></tr>
+<tr><td>精度を上げる（歯研削、ホーニング）</td><td>ピッチや歯形の誤差を減らす。熱処理のひずみを後加工で取る</td></tr>
+<tr><td>ケース・軸受・マウントの対策</td><td>出た振動を伝えにくくする（NVH 全体の話は「空力と NVH」のノートへ）</td></tr>
+</table></div>
+<p>MT のアイドリング時の「ガラガラ音」（<b>歯打ち音</b>、ラトル）は別の現象で、エンジンの回転の揺れで、負荷のかかっていない歯車がバックラッシの中で歯をぶつけ合う音です。デュアルマスフライホイールなどで回転の揺れを抑えて対策します。</p>
+
+<h2 id="s9">9. 計算ツール：歯車対の設計</h2>
+<p>歯数・モジュール・圧力角・転位係数・ねじれ角・歯幅・トルクを入れると、寸法・かみ合い率・強度・かみ合い周波数を計算し、かみ合いの図を描きます（はすば歯車は軸直角の断面を描きます）。</p>
+<div class="calc">
+<div><label>小歯車の歯数 z<sub>1</sub></label><input id="z1" type="number" step="1" value="20"></div>
+<div><label>大歯車の歯数 z<sub>2</sub></label><input id="z2" type="number" step="1" value="40"></div>
+<div><label>モジュール m<sub>n</sub> [mm]</label><input id="m" type="number" step="0.25" value="2.5"></div>
+<div><label>圧力角 α<sub>n</sub> [°]</label><input id="al" type="number" step="0.5" value="20"></div>
+<div><label>転位係数 x<sub>1</sub></label><input id="x1" type="number" step="0.05" value="0"></div>
+<div><label>転位係数 x<sub>2</sub></label><input id="x2" type="number" step="0.05" value="0"></div>
+<div><label>ねじれ角 β [°]</label><input id="be" type="number" step="1" value="0"></div>
+<div><label>歯幅 b [mm]</label><input id="b" type="number" step="1" value="25"></div>
+<div><label>小歯車のトルク T [N·m]</label><input id="T" type="number" step="10" value="150"></div>
+<div><label>小歯車の回転数 [rpm]</label><input id="n" type="number" step="100" value="3000"></div>
+</div>
+<div class="kpi" id="tK"></div>
+<div class="chart"><h4 id="tH">かみ合いの図</h4><canvas id="cT" height="320"></canvas><div class="ctl"><label>回転 <input id="rT" type="range" min="0" max="1" step="0.002" value="0.15" style="width:260px"></label><label><input id="aT" type="checkbox"> 自動で回す</label><span id="tT"></span></div></div>
+<div class="tbl" id="tTab"></div>
+<p class="note">歯形係数 Y は転位を考えず、相当平歯車歯数 z<sub>v</sub> で表から読んでいます。応力は衝撃などの係数を含まない基本の値です。強度の色分けは、浸炭焼入れ鋼の目安（面圧 1,500 MPa、曲げ 500 MPa）との比較です。</p>
+</div>
+
+<script>
+const $=id=>document.getElementById(id);
+const css=n=>getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+const PI=Math.PI,TAU=2*PI,{cos,sin,tan,atan,acos,sqrt}=Math,num=id=>parseFloat($(id).value);
+function prep(cv){const dpr=window.devicePixelRatio||1,w=cv.clientWidth,h=+cv.getAttribute('height');cv.width=w*dpr;cv.height=h*dpr;cv.style.height=h+'px';const c=cv.getContext('2d');c.setTransform(dpr,0,0,dpr,0,0);c.clearRect(0,0,w,h);c.font='12px "Yu Gothic UI",sans-serif';return {c,w,h};}
+const ticks=(lo,hi,n)=>{const st=Math.pow(10,Math.floor(Math.log10((hi-lo)/n)));const s=[1,2,2.5,5,10].map(m=>m*st).find(s=>(hi-lo)/s<=n)||st*10;const a=[];for(let x=Math.ceil(lo/s)*s;x<=hi+1e-9;x+=s)a.push(+x.toFixed(6));return a;};
+const rgba=(h,a)=>{h=h.replace('#','');if(h.length===3)h=h.split('').map(c=>c+c).join('');const n=parseInt(h,16);return `rgba(${n>>16},${n>>8&255},${n&255},${a})`};
+
+// ================= 歯車の計算（3D ビューアと同じ） =================
+const inv=a=>tan(a)-a;
+function invInv(v){let a=Math.cbrt(3*v)||1e-6;for(let i=0;i<40;i++)a-=(tan(a)-a-v)/(tan(a)**2);return a}
+const wrapA=a=>{a=(a+PI)%TAU;if(a<0)a+=TAU;return a-PI};
+const YT=[[12,.245],[13,.261],[14,.277],[15,.290],[16,.296],[17,.303],[18,.309],[19,.314],[20,.322],[21,.328],[22,.331],[24,.337],[26,.346],[28,.353],[30,.359],[34,.371],[38,.384],[43,.397],[50,.409],[60,.422],[75,.435],[100,.447],[150,.460],[300,.472],[400,.480]];
+function lewisY(z){if(z<=YT[0][0])return YT[0][1];for(let i=1;i<YT.length;i++)if(z<=YT[i][0]){const[a,ya]=YT[i-1],[b,yb]=YT[i];return ya+(yb-ya)*(z-a)/(b-a)}return .485}
+// p: {z1,z2,m,al[deg],x1,x2,be[deg],b,T[N·m],n[rpm]}
+function gearPair(p){const al=p.al*PI/180,be=(p.be||0)*PI/180,mt=p.m/cos(be),at=atan(tan(al)/cos(be)),bb=atan(tan(be)*cos(at));
+ const g=[[p.z1,p.x1],[p.z2,p.x2]].map(([z,x])=>{const r=mt*z/2,rb=r*cos(at),ra=r+p.m*(1+x),rf=r-p.m*(1.25-x),psr=(PI/2+2*x*cos(be)*tan(at))/z;
+  const o={z,x,r,rb,ra,rf,psr,psi:rho=>psr+inv(at)-inv(acos(Math.min(1,rb/Math.max(rho,rb))))};
+  o.raE=ra;if(o.psi(ra)<0){let lo=rb,hi=ra;for(let i=0;i<50;i++){const md=(lo+hi)/2;o.psi(md)>0?lo=md:hi=md}o.raE=lo}
+  o.sa=2*ra*Math.max(0,o.psi(ra));o.xmin=1-z*sin(at)**2/(2*cos(be));o.zv=z/cos(be)**3;return o});
+ const[g1,g2]=g,awt=invInv(inv(at)+2*tan(al)*(p.x1+p.x2)/(p.z1+p.z2)),a0=g1.r+g2.r,aw=a0*cos(at)/cos(awt),rw1=g1.rb/cos(awt),rw2=g2.rb/cos(awt);
+ const ga=sqrt(g2.ra**2-g2.rb**2)-g2.rb*tan(awt),gr=sqrt(g1.ra**2-g1.rb**2)-g1.rb*tan(awt),pbt=TAU*g1.rb/p.z1,ea=(ga+gr)/pbt,eb=(p.b||0)*sin(be)/(PI*p.m);
+ const R={p,al,be,mt,at,bb,g,awt,a0,aw,rw1,rw2,ga,gr,pbt,ea,eb,psw:g1.psi(rw1),
+  interf:[ga>g1.rb*tan(awt)+1e-9,gr>g2.rb*tan(awt)+1e-9]};
+ if(p.T!==undefined){const d1=2*g1.r,Ft=2000*p.T/d1,u=p.z2/p.z1,ZH=sqrt(2*cos(bb)*cos(awt)/(cos(at)**2*sin(awt))),Ze=eb<1?sqrt((4-ea)/3*(1-eb)+eb/ea):sqrt(1/ea);
+  Object.assign(R,{d1,Ft,Fa:Ft*tan(be),Fr:Ft*tan(awt),u,ZH,Ze,Y:g.map(q=>lewisY(q.zv)),sH:189.8*ZH*Ze*sqrt(Ft/(p.b*d1)*(u+1)/u),fz:p.z1*p.n/60});R.sF=R.Y.map(y=>Ft/(p.b*p.m*y))}
+ return R}
+// 歯の輪郭（中心角 0 の歯、[x,y] の列）：右の歯元 → 右の歯面 → 歯先 → 左の歯面 → 左の歯元
+function toothPts(o,n){n=n||12;const r0=Math.max(o.rf,o.rb),P=[],ps0=o.psi(r0);if(o.rf<o.rb)P.push([o.rf,-ps0]);
+ for(let i=0;i<=n;i++){const rho=r0+(o.raE-r0)*i/n;P.push([rho,-o.psi(rho)])}
+ const pt=o.psi(o.raE);if(pt>1e-6)P.push([o.raE,0]);
+ for(let i=n;i>=0;i--){const rho=r0+(o.raE-r0)*i/n;P.push([rho,o.psi(rho)])}if(o.rf<o.rb)P.push([o.rf,ps0]);
+ return P.map(([r,a])=>[r*cos(a),r*sin(a)])}
+// 歯 k の接触点の作用線上の位置（P から、遠のき側が +）
+function contacts(R,th1,dz){const g1=R.g[0],out=[];for(let k=0;k<g1.z;k++){const c=wrapA(th1+TAU*k/g1.z+(dz||0)),s=g1.rb*(c+R.psw);if(s>=-R.ga-1e-9&&s<=R.gr+1e-9)out.push({k,s})}return out}
+// 接触線の長さの合計（歯幅に対する比）
+function contactLen(R,th1){const b=R.p.b,tb=tan(R.bb),g1=R.g[0];let L=0;for(let k=0;k<g1.z;k++){const s0=g1.rb*(wrapA(th1+TAU*k/g1.z)+R.psw);
+ if(tb<1e-9){if(s0>=-R.ga&&s0<=R.gr)L+=b}else{let z0=(-R.ga-s0)/tb,z1=(R.gr-s0)/tb;z0=Math.max(z0,-b/2);z1=Math.min(z1,b/2);if(z1>z0)L+=(z1-z0)/cos(R.bb)}}
+ return L/(b/cos(R.bb))}
+
+// ================= 図の描画 =================
+// かみ合いの図：ピッチ点のまわりを拡大して描く
+function drawMesh(cv,R,th1,o){o=o||{};const{c,w,h}=prep(cv),[g1,g2]=R.g,Pt=[R.rw1,0],s=Math.min(w/(15*R.mt),(h-24)/((R.ga+R.gr)*cos(R.awt)+2.5*R.mt)),X=x=>w/2+(x-Pt[0])*s,Y=y=>h/2-(y-Pt[1])*s;
+ const th2=-th1*g1.z/g2.z,gear=(q,cx,base,col)=>{const T=toothPts(q,14);c.beginPath();for(let k=0;k<q.z;k++){const a=base+TAU*k/q.z,ca=cos(a),sa=sin(a);
+   T.forEach(([x,y],i)=>{const px=cx+x*ca-y*sa,py=x*sa+y*ca;(k||i)?c.lineTo(X(px),Y(py)):c.moveTo(X(px),Y(py))})}c.closePath();c.fillStyle=rgba(col,.42);c.fill();c.strokeStyle=col;c.lineWidth=1.6;c.stroke()};
+ const circ=(cx,r,col,dash)=>{c.beginPath();c.setLineDash(dash||[]);c.strokeStyle=col;c.lineWidth=1;c.arc(X(cx),Y(0),r*s,0,TAU);c.stroke();c.setLineDash([])};
+ gear(g1,0,th1,css('--acc2'));gear(g2,R.aw,PI+PI/g2.z+th2,css('--acc'));
+ circ(0,g1.rb,css('--acc3'),[5,4]);circ(R.aw,g2.rb,css('--acc3'),[5,4]);circ(0,R.rw1,css('--muted'),[2,3]);circ(R.aw,R.rw2,css('--muted'),[2,3]);
+ const u=[sin(R.awt),cos(R.awt)],L=(sv)=>[Pt[0]+u[0]*sv,Pt[1]+u[1]*sv],T1=L(-g1.rb*tan(R.awt)),T2=L(g2.rb*tan(R.awt)),A=L(-R.ga),E=L(R.gr);
+ c.strokeStyle=css('--muted');c.lineWidth=1.2;c.beginPath();c.moveTo(X(T1[0]),Y(T1[1]));c.lineTo(X(T2[0]),Y(T2[1]));c.stroke();
+ c.strokeStyle=css('--acc3');c.lineWidth=4;c.beginPath();c.moveTo(X(A[0]),Y(A[1]));c.lineTo(X(E[0]),Y(E[1]));c.stroke();
+ c.fillStyle=css('--fg');c.beginPath();c.arc(X(Pt[0]),Y(0),4,0,TAU);c.fill();
+ const lab=(p,t,dx,dy)=>{c.fillStyle=css('--fg');c.font='bold 13px "Yu Gothic UI",sans-serif';c.fillText(t,X(p[0])+dx,Y(p[1])+dy)};
+ c.textAlign='left';c.textBaseline='middle';lab(A,'A',10,0);lab(E,'E',10,0);lab(Pt,'P',8,10);
+ const cs=contacts(R,th1);cs.forEach(q=>{const p=L(q.s);c.fillStyle='#d0402c';c.beginPath();c.arc(X(p[0]),Y(p[1]),5.5,0,TAU);c.fill()});
+ c.font='12px "Yu Gothic UI",sans-serif';c.fillStyle=css('--muted');c.textAlign='left';c.fillText('小歯車（駆動、反時計回り）',8,h-12);c.textAlign='right';c.fillText('大歯車',w-8,h-12);
+ return cs.length}
+// 図1：インボリュート
+function drawInv(){const{c,w,h}=prep($('cInv')),rb=1,s=Math.min(w/4.2,(h-24)/2.45),ox=w*0.28,oy=12+1.35*s,X=x=>ox+x*s,Y=y=>oy-y*s;
+ c.strokeStyle=css('--muted');c.setLineDash([5,4]);c.beginPath();c.arc(ox,oy,rb*s,0,TAU);c.stroke();c.setLineDash([]);
+ c.strokeStyle=css('--acc2');c.lineWidth=3;c.beginPath();for(let i=0;i<=120;i++){const t=1.75*i/120,x=rb*(cos(t)+t*sin(t)),y=rb*(sin(t)-t*cos(t));i?c.lineTo(X(x),Y(y)):c.moveTo(X(x),Y(y))}c.stroke();
+ [0.5,1.0,1.5].forEach((t,i)=>{const tx=rb*cos(t),ty=rb*sin(t),x=rb*(cos(t)+t*sin(t)),y=rb*(sin(t)-t*cos(t));
+  c.strokeStyle=css('--acc');c.lineWidth=2;c.beginPath();c.moveTo(X(tx),Y(ty));c.lineTo(X(x),Y(y));c.stroke();
+  c.strokeStyle=css('--muted');c.lineWidth=1;c.beginPath();c.moveTo(X(0),Y(0));c.lineTo(X(tx),Y(ty));c.stroke();
+  c.fillStyle=css('--acc');c.beginPath();c.arc(X(tx),Y(ty),3.5,0,TAU);c.fill();c.fillStyle=css('--acc2');c.beginPath();c.arc(X(x),Y(y),4.5,0,TAU);c.fill();
+  c.fillStyle=css('--fg');c.textAlign='left';c.textBaseline='middle';c.fillText(`t = ${t}`,X(x)+8,Y(y)+(i?0:-2))});
+ c.fillStyle=css('--fg');c.textAlign='center';c.fillText('基礎円',X(0),Y(0)+14);c.beginPath();c.arc(X(0),Y(0),3,0,TAU);c.fill();
+ c.textAlign='left';c.fillStyle=css('--muted');const tx0=w*0.62;['糸の長さ = 基礎円の半径 × t（ほどいた弧の長さ）','糸は基礎円の接線で、','いつも曲線に垂直（＝歯面の垂線）','tan α = t（α：その点の圧力角）'].forEach((t,i)=>c.fillText(t,tx0,30+i*20))}
+// 図2：各部の円
+function drawDim(){const cv=$('cDim'),{c,w,h}=prep(cv),R=gearPair({z1:20,z2:40,m:2.5,al:20,x1:0,x2:0,be:0}),o=R.g[0],s=h/(o.ra-o.rf+7),X=x=>w*0.4+x*s,Y=y=>h-14-(y-(o.rf-3))*s;
+ const T=toothPts(o,16);c.beginPath();for(let k=-1;k<=1;k++){const a=PI/2+TAU*k/o.z,ca=cos(a),sa=sin(a);T.forEach(([x,y],i)=>{const px=x*ca-y*sa,py=x*sa+y*ca;(k+1||i)?c.lineTo(X(px),Y(py)):c.moveTo(X(px),Y(py))})}
+ for(let a=PI/2+0.5;a<=PI/2+1.0;a+=0.02)c.lineTo(X(o.rf*cos(a)),Y(o.rf*sin(a)));c.lineTo(X(o.rf*cos(PI/2+1)),Y(o.rf-9));c.lineTo(X(o.rf*cos(PI/2-1)),Y(o.rf-9));for(let a=PI/2-1.0;a<=PI/2-0.5;a+=0.02)c.lineTo(X(o.rf*cos(a)),Y(o.rf*sin(a)));c.closePath();c.fillStyle=rgba(css('--muted'),.25);c.fill();c.strokeStyle=css('--fg');c.lineWidth=1.3;c.stroke();
+ [[o.ra,'--acc2',[],'歯先円 d_a = 55.0'],[o.r,'--acc',[],'基準円 d = 50.0'],[o.rb,'--acc3',[5,4],'基礎円 d_b = 47.0'],[o.rf,'--muted',[],'歯底円 d_f = 43.75']].forEach(([r,v,d,t],i)=>{
+  c.setLineDash(d);c.strokeStyle=css(v);c.lineWidth=1.6;c.beginPath();for(let a=PI/2-0.42;a<=PI/2+0.42;a+=0.01)a===PI/2-0.42?c.moveTo(X(r*cos(a)),Y(r*sin(a))):c.lineTo(X(r*cos(a)),Y(r*sin(a)));c.stroke();c.setLineDash([]);
+  c.fillStyle=css(v);c.textAlign='left';c.textBaseline='middle';const a=PI/2-0.62-i*0.0;c.fillText(t,X(r*cos(PI/2-0.42))+6,Y(r*sin(PI/2-0.42))-2)});
+ const a1=PI/2,a2=PI/2+TAU/o.z;c.strokeStyle=css('--fg');c.lineWidth=1;c.beginPath();c.arc(X(0),Y(0),o.r*s,-a2,-a1);c.stroke();
+ c.fillStyle=css('--fg');c.textAlign='center';c.fillText('ピッチ p = πm',X(o.r*cos((a1+a2)/2)),Y(o.r*sin((a1+a2)/2))-12)}
+// 図4：ラック工具で削る
+function genGear(z,x,W,H){const m=1,al=20*PI/180,r=m*z/2,ra=r+m*(1+x),p=PI*m,yref=r+x*m,cv=document.createElement('canvas'),dpr=window.devicePixelRatio||1;cv.width=W*dpr;cv.height=H*dpr;
+ const c=cv.getContext('2d');c.setTransform(dpr,0,0,dpr,0,0);const s=H/4.4,X=u=>W/2+u*s,Y=v=>H-8-(v-(r-2.3))*s;
+ c.fillStyle=css('--acc2');c.beginPath();c.arc(X(0),Y(0),ra*s,0,TAU);c.fill();c.globalCompositeOperation='destination-out';c.fillStyle='#000';
+ const rack=[];rack.push([-8*p,yref+5]);for(let k=-8;k<8;k++){const uc=p/2+k*p,hr=p/4+m*tan(al),ht=p/4-1.25*m*tan(al);rack.push([uc-hr,yref+m],[uc-ht,yref-1.25*m],[uc+ht,yref-1.25*m],[uc+hr,yref+m])}rack.push([8*p,yref+5]);
+ for(let ph=-1.6;ph<=1.6;ph+=0.002){const cp=cos(-ph),sp=sin(-ph);c.beginPath();rack.forEach(([u,v],i)=>{const qx=u-r*ph,qy=v,gx=qx*cp-qy*sp,gy=qx*sp+qy*cp;i?c.lineTo(X(gx),Y(gy)):c.moveTo(X(gx),Y(gy))});c.closePath();c.fill()}
+ c.globalCompositeOperation='source-over';const rb=r*cos(al);
+ [[rb,'--acc3',[5,4]],[r,'--acc',[]]].forEach(([rr,v,d])=>{c.setLineDash(d);c.strokeStyle=css(v);c.lineWidth=1.5;c.beginPath();c.arc(X(0),Y(0),rr*s,0,TAU);c.stroke()});c.setLineDash([]);
+ return{cv,xmin:1-z*sin(al)**2/2}}
+function drawCut(){const cv=$('cCut'),{c,w,h}=prep(cv),W=w/2-6;[[0,'x = 0（転位なし）'],[0.5,'x = 0.5']].forEach(([x,t],i)=>{const G=genGear(10,x,W,h);c.drawImage(G.cv,i*(W+12),0,W,h);
+  c.fillStyle=css('--fg');c.font='bold 13px "Yu Gothic UI",sans-serif';c.textAlign='left';c.fillText(t,i*(W+12)+8,18);c.font='12px "Yu Gothic UI",sans-serif';c.fillStyle=x<G.xmin?'#d0402c':css('--acc3');
+  c.fillText(x<G.xmin?`切り下げあり（必要な x ≥ ${G.xmin.toFixed(2)}）`:'切り下げなし',i*(W+12)+8,36)})}
+// 図5：接触線の長さ
+function drawHel(){const cv=$('cHel'),{c,w,h}=prep(cv),box={l:46,t:12,r:w-12,b:h-34},base={z1:20,z2:40,m:1,al:20,x1:0,x2:0};
+ const cases=[[0,0,'--acc2'],[20,0.5,'--acc'],[20,1.0,'--acc3']].map(([bd,eb,col])=>{const be=bd*PI/180,b=bd?eb*PI/sin(be):10;return{R:gearPair({...base,be:bd,b}),col}});
+ const pb=TAU/20,N=3,X=t=>box.l+t/(N*pb)*(box.r-box.l),lo=0,hi=2.2,Y=v=>box.b-(v-lo)/(hi-lo)*(box.b-box.t);
+ c.strokeStyle=css('--grid');c.fillStyle=css('--muted');c.textAlign='right';c.textBaseline='middle';ticks(lo,hi,5).forEach(v=>{c.beginPath();c.moveTo(box.l,Y(v));c.lineTo(box.r,Y(v));c.stroke();c.fillText(v,box.l-5,Y(v))});
+ c.textAlign='center';c.textBaseline='top';for(let k=0;k<=N;k++){c.textAlign=k===N?'right':'center';c.fillText(k?`${k} ピッチ`:'0',X(k*pb),box.b+4)}c.textAlign='center';c.fillText('小歯車の回転（基礎円ピッチ単位）',(box.l+box.r)/2,box.b+18);
+ cases.forEach(q=>{c.strokeStyle=css(q.col);c.lineWidth=2.5;c.beginPath();for(let i=0;i<=600;i++){const t=N*pb*i/600,v=contactLen(q.R,t);i?c.lineTo(X(t),Y(v)):c.moveTo(X(t),Y(v))}c.stroke()})}
+
+// ================= 9 章：計算ツール =================
+let TR=null,anim=false;
+const f=(x,d)=>x.toFixed(d);
+function runTool(){const p={z1:num('z1'),z2:num('z2'),m:num('m'),al:num('al'),x1:num('x1'),x2:num('x2'),be:num('be'),b:num('b'),T:num('T'),n:num('n')};
+ if(!(p.z1>=6&&p.z2>=6&&p.m>0&&p.al>=10&&p.al<=35&&p.b>0&&Math.abs(p.be)<45)){$('tK').innerHTML='<div><b class="warn">入力を確かめてください</b></div>';return}
+ const R=gearPair(p);TR=R;const[g1,g2]=R.g,ok=(v,lim)=>v>lim?'warn':'okc';
+ const warn=[];R.g.forEach((q,i)=>{if(q.x<q.xmin-1e-9)warn.push(`${i?'大':'小'}歯車に切り下げ（x ≥ ${f(q.xmin,2)} が必要）`);if(q.sa<0.25*p.m)warn.push(`${i?'大':'小'}歯車の歯先がとがっている（歯先の厚さ ${f(q.sa,2)} mm）`)});
+ R.interf.forEach((v,i)=>{if(v)warn.push(`${i?'大':'小'}歯車の歯元で干渉（基礎円の内側でかみ合う）`)});if(R.ea<1.2)warn.push('正面かみ合い率が 1.2 未満');
+ $('tK').innerHTML=`<div><small>正面かみ合い率 ε<sub>α</sub></small><b class="${R.ea<1.2?'warn':''}">${f(R.ea,3)}</b></div><div><small>重なりかみ合い率 ε<sub>β</sub></small><b>${f(R.eb,3)}</b></div>
+ <div><small>中心距離 a</small><b>${f(R.aw,3)}</b> mm</div><div><small>かみ合い圧力角 α<sub>w</sub></small><b>${f(R.awt*180/PI,2)}°</b></div>
+ <div><small>曲げ σ<sub>F</sub> 小／大</small><b class="${ok(Math.max(...R.sF),500)}">${f(R.sF[0],0)} / ${f(R.sF[1],0)}</b> MPa</div><div><small>面圧 σ<sub>H</sub></small><b class="${ok(R.sH,1500)}">${f(R.sH,0)}</b> MPa</div>
+ <div><small>かみ合い周波数 f<sub>z</sub></small><b>${f(R.fz,0)}</b> Hz</div><div><small>判定</small><b class="${warn.length?'warn':'okc'}" style="font-size:1em">${warn.length?warn.join('<br>'):'問題なし'}</b></div>`;
+ const row=(t,a,b)=>`<tr><td>${t}</td><td>${a}</td><td>${b}</td></tr>`,d=x=>f(2*x,3);
+ $('tTab').innerHTML=`<table class="num"><tr><th>項目</th><th>小歯車</th><th>大歯車</th></tr>${row('基準円直径 d [mm]',d(g1.r),d(g2.r))}${row('基礎円直径 d<sub>b</sub> [mm]',d(g1.rb),d(g2.rb))}${row('歯先円直径 d<sub>a</sub> [mm]',d(g1.ra),d(g2.ra))}${row('歯底円直径 d<sub>f</sub> [mm]',d(g1.rf),d(g2.rf))}
+ ${row('歯先の厚さ [mm]',f(g1.sa,2),f(g2.sa,2))}${row('切り下げしない最小の x',f(g1.xmin,3),f(g2.xmin,3))}${row('相当平歯車歯数 z<sub>v</sub>',f(g1.zv,1),f(g2.zv,1))}${row('歯形係数 Y',f(R.Y[0],3),f(R.Y[1],3))}</table>
+ <table class="num"><tr><th>歯車対</th><th>値</th></tr><tr><td>標準の中心距離 m<sub>t</sub>(z<sub>1</sub> + z<sub>2</sub>)/2</td><td>${f(R.a0,3)} mm</td></tr><tr><td>軸直角モジュール m<sub>t</sub>・圧力角 α<sub>t</sub></td><td>${f(R.mt,3)} mm・${f(R.at*180/PI,2)}°</td></tr>
+ <tr><td>かみ合い長さ g<sub>α</sub>（近寄り＋遠のき）</td><td>${f(R.ga,2)} + ${f(R.gr,2)} mm</td></tr><tr><td>全かみ合い率 ε<sub>γ</sub> = ε<sub>α</sub> + ε<sub>β</sub></td><td>${f(R.ea+R.eb,3)}</td></tr>
+ <tr><td>接線力 F<sub>t</sub>・半径方向 F<sub>r</sub>・スラスト F<sub>a</sub></td><td>${f(R.Ft,0)}・${f(R.Fr,0)}・${f(R.Fa,0)} N</td></tr><tr><td>Z<sub>H</sub>・Z<sub>ε</sub></td><td>${f(R.ZH,3)}・${f(R.Ze,3)}</td></tr></table>`;
+ $('tH').textContent=`かみ合いの図（z ${p.z1}/${p.z2}、${p.be?'軸直角断面':'平歯車'}、ε_α = ${f(R.ea,2)}）`;drawTool()}
+function drawTool(){if(!TR)return;const th=+$('rT').value*TAU/TR.g[0].z*3,n=drawMesh($('cT'),TR,th);$('tT').textContent=`かみ合っている歯の組：${n} 組`}
+function drawFig3(){const R=gearPair({z1:20,z2:40,m:1,al:20,x1:0,x2:0,be:0}),th=+$('rMesh').value*TAU/20*3,n=drawMesh($('cMesh'),R,th);$('tMesh').textContent=`かみ合っている歯の組：${n} 組（ε_α = ${R.ea.toFixed(2)}）`}
+['z1','z2','m','al','x1','x2','be','b','T','n'].forEach(id=>$(id).addEventListener('input',runTool));
+$('rT').addEventListener('input',drawTool);$('rMesh').addEventListener('input',drawFig3);
+$('aT').addEventListener('change',e=>{anim=e.target.checked;if(anim)requestAnimationFrame(spin)});
+function spin(){if(!anim)return;const r=$('rT');r.value=(+r.value+0.0015)%1;drawTool();requestAnimationFrame(spin)}
+function drawAll(){drawInv();drawDim();drawFig3();drawCut();drawHel();runTool()}
+drawAll();addEventListener('resize',drawAll);matchMedia('(prefers-color-scheme: dark)').addEventListener('change',drawAll);
+</script>
+</body>
+</html>
