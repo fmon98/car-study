@@ -1,0 +1,304 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>実機ATの構成3Dビューア</title>
+<style>
+:root{--bg:#fbfaf7;--fg:#1f2328;--muted:#5b6470;--line:#d9d5cc;--acc:#1f5fa8;--acc2:#b8561d;--box:#f1eee7;--eq:#eef3fa;--cv:#e9edf2}
+@media (prefers-color-scheme:dark){:root{--bg:#17191c;--fg:#e6e6e3;--muted:#a3a9b1;--line:#3a3d42;--acc:#79aef0;--acc2:#f0a06b;--box:#212328;--eq:#1d2633;--cv:#101418}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:15px/1.7 "Yu Gothic UI","Meiryo",sans-serif}
+.wrap{max-width:1100px;margin:0 auto;padding:16px 16px 60px}
+h1{font-size:1.6em;margin:.2em 0}
+a{color:var(--acc)}
+.tabs{display:flex;flex-wrap:wrap;gap:6px;margin:12px 0}
+.tabs button,.ctl button{font:inherit;padding:6px 14px;border:1px solid var(--line);border-radius:6px;background:var(--box);color:var(--fg);cursor:pointer}
+.tabs button.on,.ctl button.on{background:var(--acc);color:#fff;border-color:var(--acc)}
+#cv{width:100%;height:62vh;min-height:380px;display:block;border-radius:10px;background:var(--cv);touch-action:none;cursor:grab}
+.bar{display:flex;flex-wrap:wrap;gap:14px;align-items:center;margin:10px 0;font-size:.92em;color:var(--muted)}
+.ctl{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:8px 0}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+@media (max-width:800px){.grid{grid-template-columns:1fr}}
+.panel{background:var(--box);border:1px solid var(--line);border-radius:8px;padding:10px 16px}
+.panel h3{margin:.3em 0;color:var(--acc);font-size:1.05em}
+.eq{background:var(--eq);border-left:4px solid var(--acc);padding:6px 12px;margin:8px 0;font-family:"Cambria Math","Cambria","Times New Roman",serif;font-size:1.06em;overflow-x:auto;white-space:nowrap}
+table{border-collapse:collapse;width:100%;font-size:.92em}
+th,td{border:1px solid var(--line);padding:4px 8px;text-align:left}
+td.n{text-align:right;font-variant-numeric:tabular-nums}
+td.c,th.c{text-align:center}
+tr.on td{background:rgba(232,128,48,.22)}
+.lg span{display:inline-block;width:12px;height:12px;border-radius:2px;margin:0 4px 0 10px;vertical-align:-1px}
+</style>
+</head>
+<body>
+<div class="wrap">
+<div style="font-size:.9em;margin:0 0 4px"><a href="../index.html" style="color:var(--acc);text-decoration:none">← トップ（目次）へ戻る</a></div>
+<h1>実機ATの構成3Dビューア</h1>
+<div class="bar">ドラッグで回転／ホイールで拡大縮小（外部ライブラリなし・オフラインで動作）　<a href="note.html">← 学習ノートへ</a>　<a href="../transmission-shift-control/3d.html">T1 変速制御3Dビューア</a>　<a href="../transmission/3d.html">トランスミッション3D構造（基本編）</a></div>
+<div class="tabs" id="tabs"></div>
+<canvas id="cv"></canvas>
+<div class="bar">
+<button id="play" style="font:inherit;padding:4px 12px">一時停止</button>
+<label>速さ <input id="spd" type="range" min="0.2" max="3" step="0.1" value="1"></label>
+<span class="lg"><span style="background:#e88030"></span>入力と同じ回転<span style="background:#4280d6"></span>出力<span style="background:#a0a8b6"></span>そのほかの回転<span style="background:#55585f"></span>止まっている・ケース<span style="background:#46aa6e"></span>締結中のクラッチ・ブレーキ</span>
+</div>
+<div class="ctl" id="ctl"></div>
+<div class="grid">
+<div class="panel" id="desc"></div>
+<div class="panel" id="info"></div>
+</div>
+<div class="panel" id="parts" style="margin-top:16px"></div>
+</div>
+<script>
+// ---------- 数学 ----------
+const PI=Math.PI,TAU=2*PI,cos=Math.cos,sin=Math.sin;
+const I3=[[1,0,0],[0,1,0],[0,0,1]];
+function mm(A,B){const C=[[0,0,0],[0,0,0],[0,0,0]];for(let i=0;i<3;i++)for(let j=0;j<3;j++)for(let k=0;k<3;k++)C[i][j]+=A[i][k]*B[k][j];return C}
+function mv(A,v){return[A[0][0]*v[0]+A[0][1]*v[1]+A[0][2]*v[2],A[1][0]*v[0]+A[1][1]*v[1]+A[1][2]*v[2],A[2][0]*v[0]+A[2][1]*v[1]+A[2][2]*v[2]]}
+function Rx(a){const c=cos(a),s=sin(a);return[[1,0,0],[0,c,-s],[0,s,c]]}
+function Ry(a){const c=cos(a),s=sin(a);return[[c,0,s],[0,1,0],[-s,0,c]]}
+function Rz(a){const c=cos(a),s=sin(a);return[[c,-s,0],[s,c,0],[0,0,1]]}
+const AX=1.5,PX=[[0,0,AX],[1,0,0],[0,1,0]];      // 局所z（軸方向） → 世界x（見やすいように軸方向を 1.5 倍に伸ばして表示）
+const O=[0,0,0];
+const ORANGE=[232,128,48],BLUE=[66,128,214],STEEL=[160,168,182],DARK=[85,88,96],MARK=[250,212,70],GREEN=[70,170,110],PIN=[196,180,140],CASE=[105,108,116];
+// ---------- 形状 ----------
+function lathe(prof,n,c,stripes){const F=[];for(let i=0;i<n;i++){const a0=2*PI*i/n,a1=2*PI*(i+1)/n,d=(stripes&&Math.floor(i*stripes/n)%2)?0.72:1;
+ for(let j=0;j<prof.length-1;j++){const[r0,z0]=prof[j],[r1,z1]=prof[j+1];
+  F.push({v:[[r0*cos(a0),r0*sin(a0),z0],[r0*cos(a1),r0*sin(a1),z0],[r1*cos(a1),r1*sin(a1),z1],[r1*cos(a0),r1*sin(a0),z1]],c,d})}}return F}
+const cyl=(r,z0,z1,n,c,st)=>lathe([[0,z0],[r,z0],[r,z1],[0,z1]],n||14,c,st);
+const tube=(ri,ro,z0,z1,n,c,st)=>lathe([[ri,z0],[ro,z0],[ro,z1],[ri,z1],[ri,z0]],n||40,c,st===undefined?6:st);
+function box(x0,x1,y0,y1,z0,z1,c){const p=(i,j,k)=>[[x0,x1][i],[y0,y1][j],[z0,z1][k]];
+ return[[p(0,0,0),p(1,0,0),p(1,1,0),p(0,1,0)],[p(0,0,1),p(1,0,1),p(1,1,1),p(0,1,1)],[p(0,0,0),p(1,0,0),p(1,0,1),p(0,0,1)],[p(0,1,0),p(1,1,0),p(1,1,1),p(0,1,1)],[p(0,0,0),p(0,1,0),p(0,1,1),p(0,0,1)],[p(1,0,0),p(1,1,0),p(1,1,1),p(1,0,1)]].map(v=>({v,c}))}
+const tr=(F,d)=>F.map(f=>({...f,v:f.v.map(p=>[p[0]+d[0],p[1]+d[1],p[2]+d[2]])}));
+const rz=(F,a)=>{const c=cos(a),s=sin(a);return F.map(f=>({...f,v:f.v.map(p=>[c*p[0]-s*p[1],s*p[0]+c*p[1],p[2]])}))};
+// かご（棒を並べたドラム）：別の部品が間を通り抜けるところに使う
+function cage(r0,r1,z0,z1,n){let F=[];for(let k=0;k<n;k++)F=F.concat(rz(box(r0,r1,-0.7,0.7,z0,z1,null),TAU*k/n+PI/n));return F}
+// 歯形（台形近似）。internal=内歯車
+function prof(z,m,internal){const r=m*z/2,p=PI/z,ra=internal?r-m:r+m,rr=internal?r+1.25*m:r-1.25*m,P=[];
+ for(let k=0;k<z;k++){const c=2*p*k;[[c-0.55*p,rr],[c-0.3*p,ra],[c+0.3*p,ra],[c+0.55*p,rr]].forEach(([a,R])=>P.push([R*cos(a),R*sin(a),a]))}return P}
+function gear(z,m,w,o={}){const P=prof(z,m,o.internal),N=P.length,za=o.z0??-w/2,zb=o.z1??w/2,F=[];
+ for(let i=0;i<N;i++){const j=(i+1)%N,mk=i<4?1:0,p=P[i],q=P[j];
+  F.push({v:[[p[0],p[1],za],[q[0],q[1],za],[q[0],q[1],zb],[p[0],p[1],zb]],m:mk});
+  if(!o.internal){F.push({v:[[0,0,za],[p[0],p[1],za],[q[0],q[1],za]]});F.push({v:[[0,0,zb],[p[0],p[1],zb],[q[0],q[1],zb]]})}
+  else{const R=o.outer,op=[R*cos(p[2]),R*sin(p[2])],oq=[R*cos(q[2]),R*sin(q[2])];
+   F.push({v:[[p[0],p[1],za],[q[0],q[1],za],[oq[0],oq[1],za],[op[0],op[1],za]],m:mk});
+   F.push({v:[[p[0],p[1],zb],[q[0],q[1],zb],[oq[0],oq[1],zb],[op[0],op[1],zb]],m:mk});
+   F.push({v:[[op[0],op[1],za],[oq[0],oq[1],za],[oq[0],oq[1],zb],[op[0],op[1],zb]]})}}
+ return F}
+// 穴あき外歯車（サンギヤ：中を軸が通る）
+function sgear(z,m,za,zb,ri){const P=prof(z,m),N=P.length,F=[];
+ for(let i=0;i<N;i++){const j=(i+1)%N,p=P[i],q=P[j],mk=i<4?1:0,ip=[ri*cos(p[2]),ri*sin(p[2])],iq=[ri*cos(q[2]),ri*sin(q[2])];
+  F.push({v:[[p[0],p[1],za],[q[0],q[1],za],[q[0],q[1],zb],[p[0],p[1],zb]],m:mk});
+  [za,zb].forEach(zz=>F.push({v:[[ip[0],ip[1],zz],[iq[0],iq[1],zz],[q[0],q[1],zz],[p[0],p[1],zz]]}));
+  F.push({v:[[ip[0],ip[1],za],[iq[0],iq[1],za],[iq[0],iq[1],zb],[ip[0],ip[1],zb]]})}return F}
+const meshAng=(a1,z1,z2,al)=>al+PI+PI/z2-(z1/z2)*(a1-al);
+// ---------- 描画（ペインタ法） ----------
+const cv=document.getElementById('cv'),ctx=cv.getContext('2d');
+const cam={yaw:0.5,pitch:0.4,dist:100};let RC=I3,W=0,H=0,FL=1,cur=null;
+const LV=(()=>{const v=[-0.4,0.6,0.7],n=Math.hypot(...v);return v.map(x=>x/n)})();
+function project(p){const q=mv(RC,[p[0]-cur.target[0],p[1]-cur.target[1],p[2]-cur.target[2]]);const d=cam.dist-q[2];return d<5?null:[W/2+FL*q[0]/d,H/2-FL*q[1]/d]}
+function render(){
+ const dpr=window.devicePixelRatio||1,cw=cv.clientWidth,ch=cv.clientHeight;
+ if(cv.width!==Math.round(cw*dpr)||cv.height!==Math.round(ch*dpr)){cv.width=Math.round(cw*dpr);cv.height=Math.round(ch*dpr)}
+ ctx.setTransform(dpr,0,0,dpr,0,0);W=cw;H=ch;FL=Math.min(W,H)*1.25*(cur.zoom||1);ctx.clearRect(0,0,W,H);
+ RC=mm(Rx(cam.pitch),Ry(cam.yaw));const tg=cur.target,list=[];
+ for(const pt of cur.parts){if(pt.hide)continue;
+  let R=I3,T=O,faces=pt.mesh;if(pt.M){const M=pt.M();R=M.R;T=M.T}
+  const RR=mm(RC,R),TT=mv(RC,[T[0]-tg[0],T[1]-tg[1],T[2]-tg[2]]),cut=cur.cut&&!pt.nocut;
+  for(const f of faces){const n=f.v.length,q=new Array(n);let z=0,bad=false;
+   if(cut){let cz=0;for(const p of f.v)cz+=mv(R,p)[2];if(cz/n+T[2]>0.01)continue}  // 手前（z>0）の半分を切り取って断面を見せる
+   for(let i=0;i<n;i++){const p=f.v[i],a=mv(RR,p);a[0]+=TT[0];a[1]+=TT[1];a[2]=cam.dist-(a[2]+TT[2]);if(a[2]<5){bad=true;break}q[i]=a;z+=a[2]}
+   if(bad)continue;
+   let nx=0,ny=0,nz=0;for(let i=0;i<n;i++){const a=q[i],b=q[(i+1)%n];nx+=(a[1]-b[1])*(-a[2]-b[2]);ny+=(-a[2]+b[2])*(a[0]+b[0]);nz+=(a[0]-b[0])*(a[1]+b[1])}
+   const ln=Math.hypot(nx,ny,nz);if(ln<1e-9)continue;
+   const k=(0.3+0.7*Math.abs((nx*LV[0]+ny*LV[1]+nz*LV[2])/ln))*(f.d||1),c=f.m?MARK:(f.c||pt.col);
+   list.push({p:q.map(a=>[W/2+FL*a[0]/a[2],H/2-FL*a[1]/a[2]]),z:z/n,s:`rgb(${c[0]*k|0},${c[1]*k|0},${c[2]*k|0})`,al:pt.alpha||1})}}
+ list.sort((a,b)=>b.z-a.z);ctx.lineJoin='round';ctx.lineWidth=0.6;
+ for(const f of list){ctx.beginPath();ctx.moveTo(f.p[0][0],f.p[0][1]);for(let i=1;i<f.p.length;i++)ctx.lineTo(f.p[i][0],f.p[i][1]);ctx.closePath();
+  ctx.globalAlpha=f.al;ctx.fillStyle=f.s;ctx.fill();if(f.al===1){ctx.strokeStyle=f.s;ctx.stroke()}}
+ ctx.globalAlpha=1;ctx.font='13px "Yu Gothic UI",sans-serif';
+ for(const lb of (cur.labels?cur.labels():[])){const s=project(lb.p);if(!s)continue;const w=ctx.measureText(lb.t).width+10;
+  ctx.fillStyle=lb.on?'rgba(40,120,70,.88)':'rgba(20,24,30,.72)';ctx.fillRect(s[0]-w/2,s[1]-11,w,20);ctx.fillStyle='#fff';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(lb.t,s[0],s[1])}
+ if(cur.hud)cur.hud(ctx,W,H);
+}
+let drag=null;cv.addEventListener('pointerdown',e=>{drag=[e.clientX,e.clientY];cv.setPointerCapture(e.pointerId);cv.style.cursor='grabbing'});
+cv.addEventListener('pointermove',e=>{if(!drag)return;cam.yaw+=(e.clientX-drag[0])*0.008;cam.pitch=Math.max(-1.5,Math.min(1.5,cam.pitch+(e.clientY-drag[1])*0.008));drag=[e.clientX,e.clientY]});
+cv.addEventListener('pointerup',()=>{drag=null;cv.style.cursor='grab'});
+cv.addEventListener('wheel',e=>{e.preventDefault();cam.dist=Math.max(40,Math.min(400,cam.dist*(e.deltaY>0?1.1:1/1.1)))},{passive:false});
+const f2=x=>x.toFixed(2),f3=x=>x.toFixed(3),f0=x=>x.toFixed(0);
+const FN='"Yu Gothic UI",sans-serif';
+function hudBox(c,lines,x,y){let w=0;lines.forEach((t,i)=>{c.font=(i?'13px ':'bold 15px ')+FN;w=Math.max(w,c.measureText(t).width)});
+ c.fillStyle='rgba(20,24,30,.74)';c.fillRect(x,y,w+24,16+lines.length*20);c.fillStyle='#fff';c.textAlign='left';c.textBaseline='alphabetic';
+ lines.forEach((t,i)=>{c.font=(i?'13px ':'bold 15px ')+FN;c.fillText(t,x+12,y+26+i*20)})}
+
+// ================= 歯車列の連立方程式（学習ノート §5 と同じ） =================
+function solveL(L,eng){const N=L.nodes.length,ix={};L.nodes.forEach((n,i)=>ix[n]=i);const A=[],b=[],row=()=>new Array(N).fill(0);
+ L.sets.forEach(s=>{if(s.type==='s'){const r=row();r[ix[s.S]]+=s.zs;r[ix[s.R]]+=s.zr;r[ix[s.C]]-=s.zs+s.zr;A.push(r);b.push(0)}
+  else{let r=row();r[ix[s.SL]]+=s.zSL;r[ix[s.R]]+=s.zR;r[ix[s.C]]-=s.zSL+s.zR;A.push(r);b.push(0);r=row();r[ix[s.Ss]]+=s.zSs;r[ix[s.R]]-=s.zR;r[ix[s.C]]-=s.zSs-s.zR;A.push(r);b.push(0)}});
+ (L.fixed||[]).forEach(n=>{const r=row();r[ix[n]]=1;A.push(r);b.push(0)});
+ {const r=row();r[ix[L.input]]=1;A.push(r);b.push(1)}
+ eng.forEach(e=>{const[t,a,c]=L.elems[e],r=row();r[ix[a]]=1;if(t==='clutch')r[ix[c]]=-1;A.push(r);b.push(0)});
+ if(A.length!==N)return null;
+ for(let k=0;k<N;k++){let p=k;for(let i=k+1;i<N;i++)if(Math.abs(A[i][k])>Math.abs(A[p][k]))p=i;if(Math.abs(A[p][k])<1e-12)return null;[A[k],A[p]]=[A[p],A[k]];[b[k],b[p]]=[b[p],b[k]];
+  for(let i=0;i<N;i++){if(i===k)continue;const f=A[i][k]/A[k][k];if(!f)continue;for(let j=k;j<N;j++)A[i][j]-=f*A[k][j];b[i]-=f*b[k]}}
+ const w={};L.nodes.forEach((n,i)=>w[n]=b[i]/A[i][i]);return{w,ratio:1/w[L.output]}}
+function levers(L){return L.sets.map(s=>{let P;if(s.type==='s')P=[[s.S,'S',0],[s.C,'C',s.zr],[s.R,'R',s.zr+s.zs]];
+  else P=[[s.SL,'SL',-s.zR/s.zSL],[s.C,'C',0],[s.R,'R',1],[s.Ss,'Ss',s.zR/s.zSs]];
+  const lo=P[0][2],hi=P[P.length-1][2];return{label:s.label,pts:P.map(([n,t,x])=>({n,t,x:(x-lo)/(hi-lo)}))}})}
+
+// ================= 共通のモデル（段を選ぶと各要素の回転が変わる） =================
+function makeModel(def){return{...def,cut:true,
+ st:{g:0,auto:true,t:0,dir:1,ang:{},w:{},pk:{}},
+ eng(){return this.L.gears[this.st.g][1]},
+ build(){const s=this.st,L=this.L,parts=[],self=this;this.np=[];this.plates=[];
+  L.nodes.forEach(n=>{s.ang[n]=0});s.ang.case=0;Object.keys(L.elems).forEach(e=>s.pk[e]=this.eng().includes(e)?1:0);
+  s.w=Object.assign({},solveL(L,this.eng()).w,{case:0});
+  const rot=nd=>()=>({R:nd==='case'?PX:mm(PX,Rz(s.ang[nd])),T:O});
+  const add=(nd,mesh,o={})=>{const p={mesh,nd,M:rot(nd),alpha:o.alpha};parts.push(p);this.np.push(p);return p};
+  const api={add,
+   cage:(nd,r0,r1,z0,z1,n)=>add(nd,cage(r0,r1,z0,z1,n||6)),
+   planet(z,w,zs,zp,zr,m,S,C,R,ro,ri){const rc=(zs+zp)*m/2,A0=[0,1,2].map(k=>PI/2+TAU*k/3);
+    add(S,sgear(zs,m,z-w/2,z+w/2,ri||2));add(R,gear(zr,m,w,{internal:true,outer:ro,z0:z-w/2,z1:z+w/2}));
+    let pins=[];A0.forEach(a=>pins=pins.concat(tr(cyl(0.8,z-w/2-0.7,z+w/2+0.7,10,null,0),[rc*cos(a),rc*sin(a),0])));add(C,pins);
+    A0.forEach(a0=>parts.push({mesh:gear(zp,m,w,{z0:z-w/2,z1:z+w/2}),col:PIN,M:()=>{const al=s.ang[C]+a0,ap=meshAng(s.ang[S]-s.ang[C],zs,zp,a0)+s.ang[C];return{R:mm(PX,Rz(ap)),T:mv(PX,[rc*cos(al),rc*sin(al),0])}}}));
+    return{rc,rp:(zp/2+1)*m}},
+   rav(zL,zS,w,m,zSs,zSL,zR,zPL,zPs,Ss,SL,C,R,ro,riS,riL){const zPd=Math.round(zPL),rL=(zSL+zPL)*m/2,rS=(zSs+zPs)*m/2,d=(zPs+zPL)*m/2,dl=Math.acos((rL*rL+rS*rS-d*d)/(2*rL*rS)),A0=[0,1,2].map(k=>PI/2+TAU*k/3);
+    add(SL,sgear(zSL,m,zL-w/2,zL+w/2,riL));add(Ss,sgear(zSs,m,zS-w/2,zS+w/2,riS));add(R,gear(zR,m,w,{internal:true,outer:ro,z0:zS-w/2,z1:zS+w/2}));
+    let pins=[];A0.forEach(a=>{pins=pins.concat(tr(cyl(0.8,zL-w/2-0.7,zS+w/2+0.7,10,null,0),[rL*cos(a),rL*sin(a),0]),tr(cyl(0.8,zS-w/2-0.7,zS+w/2+0.7,10,null,0),[rS*cos(a+dl),rS*sin(a+dl),0]))});add(C,pins);
+    A0.forEach(a0=>{parts.push({mesh:gear(zPd,m,0,{z0:zL-w/2,z1:zS+w/2}),col:PIN,M:()=>{const al=s.ang[C]+a0,ap=meshAng(s.ang[SL]-s.ang[C],zSL,zPd,a0)+s.ang[C];return{R:mm(PX,Rz(ap)),T:mv(PX,[rL*cos(al),rL*sin(al),0])}}});
+     parts.push({mesh:gear(zPs,m,w,{z0:zS-w/2,z1:zS+w/2}),col:[220,200,150],M:()=>{const al=s.ang[C]+a0+dl,ap=meshAng(s.ang[Ss]-s.ang[C],zSs,zPs,a0+dl)+s.ang[C];return{R:mm(PX,Rz(ap)),T:mv(PX,[rS*cos(al),rS*sin(al),0])}}})});
+    return{rL,rS}},
+   // 多板：外側の板（a）と内側の板（b）を交互に並べる。nd が 'case' ならブレーキ
+   clutch(e,z,a,b,n){n=n||2;for(let k=0;k<2*n;k++){const out=k%2===0,[r0,r1,nd]=out?a:b,c=k-(2*n-1)/2;
+    const p={mesh:tube(r0,r1,-0.22,0.22,36,null,4),nd,e,M:()=>{const pitch=1.05-0.32*s.pk[e];return{R:nd==='case'?PX:mm(PX,Rz(s.ang[nd])),T:[(z+c*pitch)*AX,0,0]}}};parts.push(p);self.plates.push(p)}},
+   brake(e,z,h,nd){this.clutch(e,z,[h+1.0,h+3.4,'case'],[h-0.3,h+2.2,nd]);add('case',tube(h+3.4,h+4.4,z-2.6,z+2.6,40,null,0))}};
+  def.geo(api);this.parts=parts;
+  const all=L.gears.map(g=>solveL(L,g[1]).w);this.yr=[Math.min(0,...all.flatMap(w=>Object.values(w)))-0.15,Math.max(1,...all.flatMap(w=>Object.values(w)))+0.15]},
+ col(nd){const s=this.st,w=s.w[nd];if(nd==='case'||Math.abs(w)<0.01)return nd==='case'?CASE:DARK;if(nd===this.L.output)return BLUE;if(Math.abs(w-1)<0.01)return ORANGE;return STEEL},
+ setGear(g){this.st.g=g;this.st.t=0;document.querySelectorAll('#ctl button[data-g]').forEach(b=>b.classList.toggle('on',+b.dataset.g===g));updInfo()},
+ update(dt,w){const s=this.st,L=this.L,v=dt*w/1.1,eng=this.eng();
+  if(s.auto){s.t+=v;if(s.t>3.4){const nf=L.gears.filter(g=>!g[0].includes('後退')).length;let g=s.g+s.dir;if(g>=nf||g<0){s.dir*=-1;g=s.g+s.dir}if(s.g>=nf)g=0;this.setGear(g)}}
+  const tg=solveL(L,eng).w,k=Math.min(1,v*2.5);L.nodes.forEach(n=>{s.w[n]+=(tg[n]-s.w[n])*k;s.ang[n]+=s.w[n]*1.5*v});
+  Object.keys(L.elems).forEach(e=>s.pk[e]+=((eng.includes(e)?1:0)-s.pk[e])*Math.min(1,v*5));
+  this.np.forEach(p=>p.col=this.col(p.nd));this.plates.forEach(p=>p.col=s.pk[p.e]>0.5?GREEN:this.col(p.nd))},
+ ctrl(){return this.L.gears.map((g,k)=>`<button data-g="${k}" class="${k===this.st.g?'on':''}">${g[0]}</button>`).join('')+`<button id="auto" class="${this.st.auto?'on':''}">自動で順に変速</button>`},
+ bind(){document.querySelectorAll('#ctl button[data-g]').forEach(b=>b.onclick=()=>{this.st.auto=false;document.getElementById('auto').classList.remove('on');this.setGear(+b.dataset.g)});
+  document.getElementById('auto').onclick=e=>{this.st.auto=!this.st.auto;e.target.classList.toggle('on',this.st.auto);this.st.t=0}},
+ info(){const L=this.L,E=Object.keys(L.elems),g=L.gears[this.st.g],R=solveL(L,g[1]);
+  let h=`<h3>係合表（いま ${g[0]}、● = 締結）</h3><table><tr><th>段</th>${E.map(e=>`<th class="c">${e}</th>`).join('')}<th>ギヤ比</th></tr>`;
+  L.gears.forEach((q,k)=>{const r=solveL(L,q[1]);h+=`<tr class="${k===this.st.g?'on':''}"><td>${q[0]}</td>${E.map(e=>`<td class="c">${q[1].includes(e)?'●':''}</td>`).join('')}<td class="n">${f3(r.ratio)}</td></tr>`});
+  h+=`</table><h3>${g[0]}の各要素の回転数（入力 3,000 rpm）</h3><table>`+L.nodes.map(n=>`<tr><td>${this.NN[n]||n}</td><td class="n">${f0(R.w[n]*3000)} rpm</td></tr>`).join('')+'</table>';
+  return h+(this.eqs||'')},
+ hud(c,W,H){const s=this.st,L=this.L,g=L.gears[s.g],R=solveL(L,g[1]);
+  hudBox(c,[`${g[0]}（${g[1].join('・')} を締結）`,`ギヤ比 i = ${f3(R.ratio)}　入力 3,000 rpm → 出力 ${f0(3000/R.ratio)} rpm`],10,10);
+  const lv=levers(L),cw=Math.min(lv.length>1?380:250,W*0.46),ch=150,x0=W-cw-10,y0=H-ch-10,b={l:x0+34,r:x0+cw-12,t:y0+26,b:y0+ch-24},[lo,hi]=this.yr,Y=v=>b.b-(v-lo)/(hi-lo)*(b.b-b.t);
+  c.fillStyle='rgba(20,24,30,.78)';c.fillRect(x0,y0,cw,ch);c.fillStyle='#fff';c.font='12px '+FN;c.textAlign='left';c.textBaseline='alphabetic';c.fillText('共線図（入力 = 1）',x0+8,y0+16);
+  c.strokeStyle='rgba(255,255,255,.3)';c.lineWidth=1;[0,1].forEach(v=>{c.beginPath();c.moveTo(b.l,Y(v));c.lineTo(b.r,Y(v));c.stroke();c.textAlign='right';c.textBaseline='middle';c.fillStyle='#ccc';c.fillText(v,b.l-5,Y(v))});
+  const gap=22,pw=(b.r-b.l-gap*(lv.length-1))/lv.length,X=(k,x)=>b.l+k*(pw+gap)+8+x*(pw-16);
+  lv.forEach((v,k)=>{v.pts.forEach(p=>{c.strokeStyle='rgba(255,255,255,.45)';c.beginPath();c.moveTo(X(k,p.x),b.t);c.lineTo(X(k,p.x),b.b);c.stroke();
+    c.fillStyle=p.n===L.output?'#79aef0':p.n===L.input?'#f0a06b':'#fff';c.textAlign='center';c.textBaseline='top';c.fillText(p.t,X(k,p.x),b.b+4)});
+   c.strokeStyle='#fad446';c.lineWidth=2.5;c.beginPath();v.pts.forEach((p,i)=>{const x=X(k,p.x),y=Y(s.w[p.n]);i?c.lineTo(x,y):c.moveTo(x,y)});c.stroke();
+   v.pts.forEach(p=>{c.fillStyle='#fad446';c.beginPath();c.arc(X(k,p.x),Y(s.w[p.n]),3.5,0,7);c.fill()});c.lineWidth=1})},
+ labels(){const eng=this.eng();return this.LB.map(l=>({p:[l[0][0]*AX,l[0][1],l[0][2]],t:l[1],on:l[2]&&eng.includes(l[2])}))}}}
+
+// ================= ① シンプソン式 3 速 =================
+const simpson=makeModel({name:'① シンプソン式 3 速',zoom:1.7,cam:{yaw:-0.18,pitch:0.13,dist:220},target:[8,-7,0],
+ L:{nodes:['In','S','Rf','Out','Cr'],input:'In',output:'Out',
+  sets:[{type:'s',S:'S',C:'Out',R:'Rf',zs:30,zr:66,label:'前側'},{type:'s',S:'S',C:'Cr',R:'Out',zs:30,zr:66,label:'後ろ側'}],
+  elems:{C1:['clutch','In','Rf'],C2:['clutch','In','S'],B1:['brake','S'],B2:['brake','Cr']},
+  gears:[['1 速',['C1','B2']],['2 速',['C1','B1']],['3 速',['C1','C2']],['後退',['C2','B2']]]},
+ NN:{In:'入力',S:'サン（共通）',Rf:'前リング',Out:'出力（前キャリア・後ろリング）',Cr:'後ろキャリア'},
+ geo(P){const m=0.45;
+  P.add('In',cyl(1.3,-54,-30));P.add('In',tube(1.3,9.6,-30.6,-30));P.add('In',tube(9.0,9.6,-30,-21),{alpha:0.35});P.add('In',tube(9.0,11.6,-21.6,-21));P.add('In',tube(11.0,11.6,-21,-13.5));
+  P.clutch('C2',-25.5,[6.2,9.0,'In'],[3.4,7.2,'S']);P.add('S',tube(3.2,3.6,-28,-23,24));
+  P.clutch('C1',-17.2,[13.0,15.6,'Rf'],[11.6,14.2,'In']);P.add('Rf',tube(15.6,16.2,-21,-4),{alpha:0.35});
+  P.add('S',tube(2.0,3.2,-28,14,24));P.planet(-6,4,30,18,66,m,'S','Out','Rf',16,3.2);P.planet(12,4,30,18,66,m,'S','Cr','Out',16,3.2);
+  P.add('Out',tube(3.6,13.2,-9.4,-8.8));P.add('Out',tube(3.6,17.6,-3.2,-2.6));P.cage('Out',17.0,17.6,-2.6,16);P.add('Out',tube(16,17.6,10,14));P.add('Out',tube(1.3,17.6,16,16.6));P.add('Out',cyl(1.3,16,46));
+  P.add('S',tube(3.2,18.8,0.4,1.0));P.add('S',tube(18.2,18.8,-1,3,40,null,0));P.brake('B1',1,18.8,'S');
+  P.add('Cr',tube(3.6,18.8,8.0,8.6));P.add('Cr',tube(3.6,13.2,8.6,9.2));P.add('Cr',tube(3.6,13.2,14.8,15.4));P.add('Cr',tube(18.2,18.8,4.6,8.6,40,null,0));P.brake('B2',6.6,18.8,'Cr')},
+ LB:[[[-48,4,0],'入力（トルコンから）'],[[-25.5,-12,0],'C2','C2'],[[-17.2,-19,0],'C1','C1'],[[1,-26,0],'B1','B1'],[[6.6,27,0],'B2（1 速は F）','B2'],
+  [[-6,24,0],'前側の遊星'],[[12,-23,0],'後ろ側の遊星'],[[38,5,0],'出力']],
+ desc:`<h3>見どころ</h3>手前半分を切り取った断面です。中央の 2 組の遊星歯車が<b>サンギヤを共有</b>し、前側のキャリアと後ろ側のリングが<b>かご状のドラム</b>でつながって出力（青）になっています（学習ノート 図2 と同じ構成）。<br>段ボタンを押すと、その段で締結するクラッチ・ブレーキが<b>緑</b>になり、各要素の回転が変わります。右下の<b>共線図</b>は、いまの各要素の回転数をリアルタイムに表示しています。止まっている要素は濃い灰色です。<br>※ ブレーキはケース（外側の灰色の輪）に板を押し付けて要素を止めます。2 つの部品が同じ場所を通るところ（サンのブレーキ板と出力ドラムなど）は、ドラムを棒のかごで表しています。`,
+ eqs:`<div class="eq">1 速：i = (z<sub>s</sub> + 2z<sub>r</sub>)/z<sub>r</sub>，2 速：i = (z<sub>s</sub> + z<sub>r</sub>)/z<sub>r</sub>，後退：i = −z<sub>r</sub>/z<sub>s</sub></div>`});
+
+// ================= ② ラビニヨ式 4 速 =================
+const rav4=makeModel({name:'② ラビニヨ式 4 速',zoom:1.7,cam:{yaw:-0.18,pitch:0.13,dist:220},target:[-2,-7,0],
+ L:{nodes:['In','Ss','SL','C','Out'],input:'In',output:'Out',
+  sets:[{type:'r',Ss:'Ss',SL:'SL',C:'C',R:'Out',zSs:30,zSL:36,zR:78,label:'ラビニヨ'}],
+  elems:{C1:['clutch','In','Ss'],C2:['clutch','In','SL'],C3:['clutch','In','C'],B1:['brake','SL'],B2:['brake','C']},
+  gears:[['1 速',['C1','B2']],['2 速',['C1','B1']],['3 速',['C1','C3']],['4 速',['C3','B1']],['後退',['C2','B2']]]},
+ NN:{In:'入力',Ss:'小サン Ss',SL:'大サン SL',C:'キャリア',Out:'出力（リング）'},
+ geo(P){const m=0.42;
+  P.add('In',cyl(1.2,-60,-40));P.add('In',tube(1.2,10.8,-40.6,-40));P.cage('In',10.2,10.8,-40,-15);
+  P.add('Ss',tube(1.4,2.4,-37,10,24));P.add('Ss',tube(2.4,5.6,-32.6,-32));P.add('Ss',tube(5.0,5.6,-37,-32,24));P.clutch('C1',-35,[7.4,10.2,'In'],[5.6,8.4,'Ss']);
+  P.add('SL',tube(2.6,3.4,-29,-2,24));P.add('SL',tube(3.4,5.6,-24.6,-24));P.add('SL',tube(5.0,5.6,-29,-24,24));P.clutch('C2',-27,[7.4,10.2,'In'],[5.6,8.4,'SL']);
+  P.add('SL',tube(3.4,18.2,-22.6,-22));P.add('SL',tube(17.6,18.2,-24.5,-20,40,null,0));P.brake('B1',-22.2,18.2,'SL');
+  P.clutch('C3',-17.5,[11.8,13.6,'C'],[10.8,12.8,'In']);P.add('C',tube(13.6,14.2,-20,-2.8),{alpha:0.35});
+  P.add('C',tube(14.2,18.2,-10.6,-10));P.add('C',tube(17.6,18.2,-12.5,-8,40,null,0));P.brake('B2',-10.2,18.2,'C');
+  P.rav(0,8,4,m,30,36,78,21,18,'Ss','SL','C','Out',17.6,2.4,3.4);
+  P.add('C',tube(3.6,14.2,-3.4,-2.8));P.add('C',tube(2.6,13.8,10.6,11.2));
+  P.add('Out',tube(17.6,18.2,6,12.6,40,null,0));P.add('Out',tube(1.3,18.2,12.6,13.2));P.add('Out',cyl(1.3,12.6,46))},
+ LB:[[[-54,4,0],'入力'],[[-35,-12,0],'C1','C1'],[[-27,-12,0],'C2','C2'],[[-17.5,-17,0],'C3','C3'],[[-22.2,27,0],'B1','B1'],[[-10.2,27,0],'B2','B2'],
+  [[-2,-13,0],'大サン SL'],[[12,-4,0],'小サン Ss'],[[4,22,0],'ロング・ショートピニオン'],[[38,5,0],'出力（リング）']],
+ desc:`<h3>見どころ</h3>手前半分を切り取った断面です。右の歯車の組が<b>ラビニヨ式</b>で、左（大サン S<sub>L</sub>）から右（小サン S<sub>s</sub>）まで通る<b>ロングピニオン</b>と、右側だけの<b>ショートピニオン</b>（明るい色）を、1 つのキャリアが支えています。リングギヤ（右、青）が出力です。<br>入力（オレンジ）は左の大きなかごから、C1 で S<sub>s</sub>、C2 で S<sub>L</sub>、C3 でキャリアへつながります。段ボタンで締結する要素を変えると、右下の共線図の 4 点（S<sub>L</sub>・C・R・S<sub>s</sub>）が 1 本の直線のまま動く様子が見られます。<br>※ 構成は学習ノート §4 の例（z<sub>Ss</sub> = 30、z<sub>SL</sub> = 36、z<sub>R</sub> = 78）です。`,
+ eqs:`<div class="eq">z<sub>SL</sub>ω<sub>SL</sub> + z<sub>R</sub>ω<sub>R</sub> = (z<sub>SL</sub> + z<sub>R</sub>)ω<sub>C</sub>，z<sub>Ss</sub>ω<sub>Ss</sub> − z<sub>R</sub>ω<sub>R</sub> = (z<sub>Ss</sub> − z<sub>R</sub>)ω<sub>C</sub></div>`});
+
+// ================= ③ レペリエ式 6 速 =================
+const lep6=makeModel({name:'③ レペリエ式 6 速',zoom:1.7,cam:{yaw:-0.18,pitch:0.13,dist:235},target:[-4,-7,0],
+ L:{nodes:['In','S1','C1','Ss','SL','C2','Out'],fixed:['S1'],input:'In',output:'Out',
+  sets:[{type:'s',S:'S1',C:'C1',R:'In',zs:37,zr:71,label:'前の遊星'},{type:'r',Ss:'Ss',SL:'SL',C:'C2',R:'Out',zSs:31,zSL:38,zR:85,label:'ラビニヨ'}],
+  elems:{A:['clutch','C1','Ss'],B:['clutch','C1','SL'],E:['clutch','In','C2'],C:['brake','SL'],D:['brake','C2']},
+  gears:[['1 速',['A','D']],['2 速',['A','C']],['3 速',['A','B']],['4 速',['A','E']],['5 速',['B','E']],['6 速',['C','E']],['後退',['B','D']]]},
+ NN:{In:'入力（前リング R1）',S1:'前サン S1（固定）',C1:'前キャリア C1（減速）',Ss:'小サン Ss',SL:'大サン SL',C2:'後ろキャリア C2',Out:'出力（後ろリング R2）'},
+ geo(P){const m=0.36;
+  P.add('case',tube(1.3,19,-49.6,-49));P.add('case',tube(19,20,-51,-47,40,null,0));P.add('S1',tube(1.3,2.1,-49,-32,24));
+  P.add('In',cyl(1.0,-64,-52));P.add('In',tube(1.0,15.2,-52.6,-52));P.cage('In',14.6,15.2,-52,-8);P.add('In',tube(14,15.2,-36,-32,40,null,0));
+  P.planet(-34,4,37,17,71,m,'S1','C1','In',14,2.1);
+  P.add('C1',tube(2.4,11.4,-37.0,-36.4));P.add('C1',tube(2.4,11.4,-31.6,-31.0));P.add('C1',tube(10.8,11.4,-31,-15.5),{alpha:0.35});
+  P.add('Ss',tube(1.3,2.0,-28,10,24));P.add('Ss',tube(2.0,5.8,-24.6,-24));P.add('Ss',tube(5.2,5.8,-28,-24,24));P.clutch('A',-26.2,[8.2,10.8,'C1'],[5.8,8.6,'Ss']);
+  P.add('SL',tube(2.2,3.0,-22,-2,24));P.add('SL',tube(3.0,5.8,-17.6,-17));P.add('SL',tube(5.2,5.8,-22,-17,24));P.clutch('B',-19.6,[8.2,10.8,'C1'],[5.8,8.6,'SL']);
+  P.clutch('E',-10,[12.4,14.6,'In'],[10.8,13.2,'C2']);P.cage('C2',10.4,11.0,-12.5,-3.4);
+  P.add('SL',tube(3.0,17.6,-6.3,-5.7));P.add('SL',tube(17.0,17.6,-8,-4,40,null,0));P.brake('C',-6,17.6,'SL');
+  P.add('C2',tube(3.2,17.6,-3.4,-2.8));P.add('C2',tube(17.0,17.6,-2.8,1.6,40,null,0));P.brake('D',-0.6,17.6,'C2');
+  P.rav(0,8,4,m,31,38,85,23.5,19,'Ss','SL','C2','Out',16.4,2.0,3.0);P.add('C2',tube(2.2,12.8,10.6,11.2));
+  P.add('Out',tube(16.4,17.0,6,12.6,40,null,0));P.add('Out',tube(1.3,17.0,12.6,13.2));P.add('Out',cyl(1.3,12.6,44))},
+ LB:[[[-58,4,0],'入力'],[[-48,-23,0],'S1 はケースに固定'],[[-34,19,0],'前の遊星（減速）'],[[-26.2,-12,0],'A','A'],[[-19.6,-12,0],'B','B'],[[-10,-17,0],'E','E'],
+  [[-6,26,0],'C','C'],[[-0.6,-25,0],'D','D'],[[4,20,0],'ラビニヨ式'],[[37,5,0],'出力']],
+ desc:`<h3>見どころ</h3>左が<b>前の遊星</b>（サン S1 はケースに固定、リング R1 が入力）で、キャリア C1 から<b>減速した回転</b>（入力の 0.66 倍）を取り出します。C1 は灰色のドラムで A・B クラッチへつながり、A なら小サン S<sub>s</sub>、B なら大サン S<sub>L</sub> へ減速した回転を送ります。E は入力をそのまま後ろのキャリア C2 へつなぎます。<br>右下の共線図は、左が前の遊星（どの段でも同じ）、右がラビニヨ式です。<b>自動で順に変速</b>すると、1→2→3→4→5→6 速で締結要素が 1 つずつ入れ替わること（係合表の ● の動き）がわかります。<br>※ 歯数は学習ノート §6（ZF 6HP26 と同じギヤ比）です。ロングピニオンの歯数は 23.5 で整数にならないため、実機と同じく転位で中心距離を合わせる前提で 24 歯として描いています。`,
+ eqs:`<div class="eq">r<sub>0</sub> = z<sub>R1</sub>/(z<sub>S1</sub> + z<sub>R1</sub>) = 71/108 = 0.657　（A・B に入る減速した回転）</div>`});
+
+// ---------- 部品の説明 ----------
+const PARTS=[
+ [['入力ドラム','オレンジ・左','トルクコンバータからの回転を受け、C1・C2 の外側の板を回す。','3 速（C1・C2 締結）では、リングとサンが同じ回転になって全体が一体で回る。'],
+  ['C1（フォワードクラッチ）','左から 2 番目の板','入力 → 前リング。前進ではいつも締結する。','N → D のセレクトで締結するクラッチ。'],
+  ['C2（ハイ・リバースクラッチ）','左端の板','入力 → サン。3 速と後退で締結する。','後退では、サンから入れた回転を後ろの遊星で逆転させる。'],
+  ['サンギヤ（共通）','中央の細い軸と 2 つのサン','前後の遊星が共有する。B1 で止めると 2 速。','シンプソン式の特徴。1 本の部品で 2 組をつなぐので軽く簡単。'],
+  ['出力（前キャリア・後ろリング）','青','前側のキャリアと後ろ側のリングを、かご状のドラムでつないで出力する。','1 速では前後の両方で減速し、2 速では前側だけで減速する。'],
+  ['B1・B2（F）','外側の板とケース','B1 はサン、B2 は後ろキャリアを止める。','1 速の反力はワンウェイクラッチ F が受け、エンジンブレーキ時だけ B2 を締結する。']],
+ [['入力ドラム（かご）','オレンジ・左','C1・C2・C3 の 3 つのクラッチへ入力の回転を配る。','かごの間を、B1（大サンのブレーキ）の板が通り抜けている。'],
+  ['小サン S<sub>s</sub>・大サン S<sub>L</sub>','右の 2 つのサン','S<sub>s</sub> はショートピニオンと、S<sub>L</sub> はロングピニオンとかみ合う。','2 本の入力（同心の軸）で、それぞれ別のクラッチにつながる。'],
+  ['ロングピニオン・ショートピニオン','長い歯車と明るい色の短い歯車','ショートはロングと S<sub>s</sub> の両方とかみ合い、回転の向きを 1 回多く反転させる。','S<sub>s</sub> 側から見るとダブルピニオン（S — R — C の並び）の働きになる。'],
+  ['キャリア','灰色の円板と左のドラム','すべてのピニオンを支える。C3 で入力に、B2 でケースにつながる。','3 速ではキャリアと S<sub>s</sub> が同じ回転になり、全体が一体で回る（直結）。'],
+  ['リングギヤ（出力）','青・右','ロングピニオンとかみ合い、出力軸へ回転を送る。','4 速ではキャリアより速く回る（増速、i = 0.684）。']],
+ [['前の遊星（S1・C1・R1）','左の歯車の組','S1 をケースに固定し、R1 に入力、C1 から減速した回転（0.657 倍）を出す。','どの段でも同じ動きをする「減速ユニット」。'],
+  ['A・B クラッチ','C1 ドラムの中の 2 組の板','減速した回転を、A は小サン S<sub>s</sub> へ、B は大サン S<sub>L</sub> へ送る。','1〜4 速は A、3・5 速と後退は B を使う。'],
+  ['E クラッチ','外側の入力かごと C2 かごの間','入力の回転をそのまま後ろのキャリア C2 へ送る。','4〜6 速で締結する（オーバードライブ側）。'],
+  ['C・D ブレーキ','外側の板とケース','C は大サン S<sub>L</sub>、D は後ろキャリア C2 を止める。','1 速と後退は D、2 速と 6 速は C を使う。'],
+  ['ラビニヨ式','右の歯車の組','S<sub>s</sub>・S<sub>L</sub>・C2・R2 の 4 要素。R2 が出力。','右のレバーに「r₀・1・0」のどれを入れるかで 7 つの段ができる。']]];
+function partsHTML(k){return'<h3>部品の説明</h3><div style="overflow-x:auto"><table><tr><th>部品</th><th>図での色・位置</th><th>役割</th><th>ポイント</th></tr>'+PARTS[k].map(r=>`<tr><td><b>${r[0]}</b></td><td>${r[1]}</td><td>${r[2]}</td><td>${r[3]}</td></tr>`).join('')+'</table></div>'}
+const models=[simpson,rav4,lep6];let playing=true;
+function updInfo(){document.getElementById('info').innerHTML=cur.info()}
+function setModel(k){cur=models[k];Object.assign(cam,cur.cam);cur.build();cur.update(0,0);
+ document.getElementById('ctl').innerHTML=cur.ctrl();cur.bind();document.getElementById('desc').innerHTML=cur.desc;document.getElementById('parts').innerHTML=partsHTML(k);updInfo();
+ document.querySelectorAll('#tabs button').forEach((b,i)=>b.classList.toggle('on',i===k))}
+document.getElementById('tabs').innerHTML=models.map(m=>`<button>${m.name}</button>`).join('');
+document.querySelectorAll('#tabs button').forEach((b,k)=>b.onclick=()=>setModel(k));
+document.getElementById('play').onclick=e=>{playing=!playing;e.target.textContent=playing?'一時停止':'再生'};
+let last=performance.now();
+function loop(now){const dt=Math.min(0.05,(now-last)/1000);last=now;
+ if(playing)cur.update(dt,1.1*(+document.getElementById('spd').value));render();requestAnimationFrame(loop)}
+setModel(Math.min(models.length-1,+location.hash.slice(1)||0));requestAnimationFrame(loop);
+</script>
+</body>
+</html>
