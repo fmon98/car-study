@@ -1,0 +1,304 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>パワートレイン連動3D構造</title>
+<style>
+:root{--bg:#fbfaf7;--fg:#1f2328;--muted:#5b6470;--line:#d9d5cc;--acc:#1f5fa8;--acc2:#b8561d;--box:#f1eee7;--eq:#eef3fa;--cv:#e9edf2}
+@media (prefers-color-scheme:dark){:root{--bg:#17191c;--fg:#e6e6e3;--muted:#a3a9b1;--line:#3a3d42;--acc:#79aef0;--acc2:#f0a06b;--box:#212328;--eq:#1d2633;--cv:#101418}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:15px/1.7 "Yu Gothic UI","Meiryo",sans-serif}
+.wrap{max-width:1100px;margin:0 auto;padding:16px 16px 60px}
+h1{font-size:1.6em;margin:.2em 0}
+a{color:var(--acc)}
+.tabs{display:flex;flex-wrap:wrap;gap:6px;margin:12px 0}
+.tabs button,.ctl button{font:inherit;padding:6px 14px;border:1px solid var(--line);border-radius:6px;background:var(--box);color:var(--fg);cursor:pointer}
+.tabs button.on,.ctl button.on{background:var(--acc);color:#fff;border-color:var(--acc)}
+#cv{width:100%;height:62vh;min-height:360px;display:block;border-radius:10px;background:var(--cv);touch-action:none;cursor:grab}
+.bar{display:flex;flex-wrap:wrap;gap:14px;align-items:center;margin:10px 0;font-size:.92em;color:var(--muted)}
+.ctl{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;margin:8px 0}
+.ctl input[type=range]{width:220px}
+.row{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;width:100%}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+@media (max-width:800px){.grid{grid-template-columns:1fr}}
+.panel{background:var(--box);border:1px solid var(--line);border-radius:8px;padding:10px 16px}
+.panel h3{margin:.3em 0;color:var(--acc);font-size:1.05em}
+.eq{background:var(--eq);border-left:4px solid var(--acc);padding:6px 12px;margin:8px 0;font-family:"Cambria Math","Cambria","Times New Roman",serif;font-size:1.06em;overflow-x:auto;white-space:nowrap}
+table{border-collapse:collapse;width:100%;font-size:.92em}
+th,td{border:1px solid var(--line);padding:4px 8px;text-align:left}
+.warn{color:#d0402c;font-weight:bold}
+.lg span{display:inline-block;width:12px;height:12px;border-radius:2px;margin:0 4px 0 10px;vertical-align:-1px}
+</style>
+</head>
+<body>
+<div class="wrap">
+<div style="font-size:.9em;margin:0 0 4px"><a href="../index.html" style="color:var(--acc);text-decoration:none">← トップ（目次）へ戻る</a></div>
+<h1>パワートレイン連動3D構造</h1>
+<div class="bar">ドラッグで回転／ホイールで拡大縮小（外部ライブラリなし・オフラインで動作）　<a href="note.html">← 学習ノートへ</a>　<a href="../driveline/3d.html">ドライブライン3D構造</a>　<a href="../transmission/3d.html">トランスミッション3D構造</a></div>
+<div class="tabs" id="tabs"></div>
+<canvas id="cv"></canvas>
+<div class="bar">
+<button id="play" style="font:inherit;padding:4px 12px">一時停止</button>
+<label>動きの速さ <input id="spd" type="range" min="0.1" max="3" step="0.1" value="1"></label>
+<span class="lg">色：<span style="background:rgb(232,128,48)"></span>エンジン・動力を伝えている歯車<span style="background:rgb(150,110,200)"></span>クラッチ板<span style="background:rgb(250,212,70)"></span>回転の目印・スリーブ<span style="background:rgb(70,190,110)"></span>駆動力の矢印<span style="background:rgb(220,60,50)"></span>限界を超えた分</span>
+</div>
+<div class="ctl" id="ctl"></div>
+<div class="grid">
+<div class="panel" id="desc"></div>
+<div class="panel" id="info"></div>
+</div>
+<div class="panel" id="parts" style="margin-top:16px"></div>
+</div>
+<script>
+// ---------- 数学 ----------
+const PI=Math.PI,cos=Math.cos,sin=Math.sin;
+const I3=[[1,0,0],[0,1,0],[0,0,1]];
+function mm(A,B){const C=[[0,0,0],[0,0,0],[0,0,0]];for(let i=0;i<3;i++)for(let j=0;j<3;j++)for(let k=0;k<3;k++)C[i][j]+=A[i][k]*B[k][j];return C}
+function mv(A,v){return[A[0][0]*v[0]+A[0][1]*v[1]+A[0][2]*v[2],A[1][0]*v[0]+A[1][1]*v[1]+A[1][2]*v[2],A[2][0]*v[0]+A[2][1]*v[1]+A[2][2]*v[2]]}
+function Rx(a){const c=cos(a),s=sin(a);return[[1,0,0],[0,c,-s],[0,s,c]]}
+function Ry(a){const c=cos(a),s=sin(a);return[[c,0,s],[0,1,0],[-s,0,c]]}
+function Rz(a){const c=cos(a),s=sin(a);return[[c,-s,0],[s,c,0],[0,0,1]]}
+const Q1=[[0,1,0],[0,0,1],[1,0,0]];
+const O=[0,0,0],G=9.81,DEG=PI/180;
+const add=(a,b)=>[a[0]+b[0],a[1]+b[1],a[2]+b[2]],sub=(a,b)=>[a[0]-b[0],a[1]-b[1],a[2]-b[2]],scl=(a,k)=>[a[0]*k,a[1]*k,a[2]*k],nrm=a=>Math.hypot(a[0],a[1],a[2]);
+// ---------- 色 ----------
+const ORANGE=[232,128,48],BLUE=[66,128,214],STEEL=[160,168,182],DARK=[85,88,96],MARK=[250,212,70],GREEN=[70,190,110],TIRE=[60,60,66],PURPLE=[150,110,200],REDC=[220,60,50],CYAN=[80,170,230],COPPER=[200,120,70],SBLUE=[60,110,220];
+const PH=[[220,60,50],[70,170,90],[60,110,220]];  // U V W
+const lerpC=(a,b,t)=>{t=Math.max(0,Math.min(1,t));return a.map((x,i)=>x+(b[i]-x)*t)};
+// ---------- 形状生成 ----------
+function lathe(prof,n,c,stripes){const F=[];for(let i=0;i<n;i++){const a0=2*PI*i/n,a1=2*PI*(i+1)/n,d=(stripes&&Math.floor(i*stripes/n)%2)?0.72:1;
+ for(let j=0;j<prof.length-1;j++){const[r0,z0]=prof[j],[r1,z1]=prof[j+1];
+  F.push({v:[[r0*cos(a0),r0*sin(a0),z0],[r0*cos(a1),r0*sin(a1),z0],[r1*cos(a1),r1*sin(a1),z1],[r1*cos(a0),r1*sin(a0),z1]],c,d})}}return F}
+const cyl=(r,z0,z1,n,c,st)=>lathe([[0,z0],[r,z0],[r,z1],[0,z1]],n,c,st);
+const tube=(ri,ro,z0,z1,n,c,st)=>lathe([[ri,z0],[ro,z0],[ro,z1],[ri,z1],[ri,z0]],n,c,st);
+function tr(F,t){return F.map(f=>({...f,v:f.v.map(p=>[p[0]+t[0],p[1]+t[1],p[2]+t[2]])}))}
+function xf(F,R,T){return F.map(f=>({...f,v:f.v.map(p=>{const q=mv(R,p);return[q[0]+T[0],q[1]+T[1],q[2]+T[2]]})}))}
+function box(x0,x1,y0,y1,z0,z1,c){const p=(i,j,k)=>[[x0,x1][i],[y0,y1][j],[z0,z1][k]];
+ return[[p(0,0,0),p(1,0,0),p(1,1,0),p(0,1,0)],[p(0,0,1),p(1,0,1),p(1,1,1),p(0,1,1)],[p(0,0,0),p(1,0,0),p(1,0,1),p(0,0,1)],[p(0,1,0),p(1,1,0),p(1,1,1),p(0,1,1)],[p(0,0,0),p(0,1,0),p(0,1,1),p(0,0,1)],[p(1,0,0),p(1,1,0),p(1,1,1),p(1,0,1)]].map(v=>({v,c}))}
+function orientY(u){const ax=[u[2],0,-u[0]],s=Math.hypot(...ax),c=u[1];if(s<1e-6)return c<0?Rx(PI):I3;
+ const k=ax.map(x=>x/s),a=Math.atan2(s,c),C=cos(a),S=sin(a),V=1-C;
+ return[[C+k[0]*k[0]*V,k[0]*k[1]*V-k[2]*S,k[0]*k[2]*V+k[1]*S],[k[1]*k[0]*V+k[2]*S,C+k[1]*k[1]*V,k[1]*k[2]*V-k[0]*S],[k[2]*k[0]*V-k[1]*S,k[2]*k[1]*V+k[0]*S,C+k[2]*k[2]*V]]}
+function rod(P,Q,r,c,n){const d=sub(Q,P),len=nrm(d);if(len<0.05)return[];return xf(xf(cyl(r,0,len,n||8,c),Q1,O),orientY(scl(d,1/len)),P)}
+function arrow(P,d,w){const len=nrm(d);if(len<0.5)return[];const hd=Math.min(len*0.45,w*3.2),M=orientY(scl(d,1/len));
+ return xf(xf(cyl(w/2,0,len-hd,8),Q1,O).concat(xf(lathe([[0,len-hd],[w*1.6,len-hd],[0,len]],10),Q1,O)),M,P)}
+function tireMesh(r,w){const h=w/2;return lathe([[r*0.6,-h*0.8],[r*0.63,-h],[r*0.9,-h],[r*0.98,-h*0.85],[r,-h*0.55],[r,h*0.55],[r*0.98,h*0.85],[r*0.9,h],[r*0.63,h],[r*0.6,h*0.8]],36,TIRE,18)}
+function wheelMesh(r,w){const h=w/2;return tireMesh(r,w).concat(lathe([[0,-h*0.75],[r*0.6,-h*0.75],[r*0.6,h*0.75],[0,h*0.75]],18,STEEL,5),box(r*0.3,r*0.55,-r*0.06,r*0.06,h*0.75,h*0.8,MARK))}
+// エネルギーの流れ（折れ線に沿って動く粒）
+function flow(path,ph,n,sz,c){const seg=[],F=[];let L=0;for(let i=0;i<path.length-1;i++){const l=nrm(sub(path[i+1],path[i]));seg.push(l);L+=l}
+ for(let k=0;k<n;k++){let s=((ph+k/n)%1+1)%1*L,i=0;while(i<seg.length-1&&s>seg[i]){s-=seg[i];i++}const p=add(path[i],scl(sub(path[i+1],path[i]),s/seg[i]));F.push(...box(p[0]-sz,p[0]+sz,p[1]-sz,p[1]+sz,p[2]-sz,p[2]+sz,c))}return F}
+
+// ---------- 描画エンジン（ペインタ法：トランスミッション3D構造と共通） ----------
+const cv=document.getElementById('cv'),ctx=cv.getContext('2d');
+const cam={yaw:0.5,pitch:0.4,dist:100};let RC=I3,W=0,H=0,FL=1,cur=null;
+const LT=(()=>{const v=[-0.4,0.6,0.7],n=Math.hypot(...v);return v.map(x=>x/n)})();
+function project(p){const q=mv(RC,[p[0]-cur.target[0],p[1]-cur.target[1],p[2]-cur.target[2]]);const d=cam.dist-q[2];return d<5?null:[W/2+FL*q[0]/d,H/2-FL*q[1]/d]}
+function render(){
+ const dpr=window.devicePixelRatio||1,cw=cv.clientWidth,ch=cv.clientHeight;
+ if(cv.width!==Math.round(cw*dpr)||cv.height!==Math.round(ch*dpr)){cv.width=Math.round(cw*dpr);cv.height=Math.round(ch*dpr)}
+ ctx.setTransform(dpr,0,0,dpr,0,0);W=cw;H=ch;FL=Math.min(W,H)*1.25;ctx.clearRect(0,0,W,H);
+ RC=mm(Rx(cam.pitch),Ry(cam.yaw));const tg=cur.target,list=[];
+ for(const pt of cur.parts){if(pt.hide)continue;
+  let R=I3,T=O,faces=pt.mesh;if(pt.dyn)faces=pt.dyn();else if(pt.M){const M=pt.M();R=M.R;T=M.T}
+  const RR=mm(RC,R),TT=mv(RC,[T[0]-tg[0],T[1]-tg[1],T[2]-tg[2]]),al=pt.alpha||1;
+  for(const f of faces){const n=f.v.length,q=new Array(n);let z=0,bad=false;
+   for(let i=0;i<n;i++){const p=f.v[i],a=mv(RR,p);a[0]+=TT[0];a[1]+=TT[1];a[2]=cam.dist-(a[2]+TT[2]);if(a[2]<5){bad=true;break}q[i]=a;z+=a[2]}
+   if(bad)continue;
+   let nx=0,ny=0,nz=0;for(let i=0;i<n;i++){const a=q[i],b=q[(i+1)%n];nx+=(a[1]-b[1])*(-a[2]-b[2]);ny+=(-a[2]+b[2])*(a[0]+b[0]);nz+=(a[0]-b[0])*(a[1]+b[1])}
+   const ln=Math.hypot(nx,ny,nz);if(ln<1e-9)continue;
+   const k=(0.3+0.7*Math.abs((nx*LT[0]+ny*LT[1]+nz*LT[2])/ln))*(f.d||1),c=f.c||pt.col;
+   list.push({p:q.map(a=>[W/2+FL*a[0]/a[2],H/2-FL*a[1]/a[2]]),z:z/n,s:`rgb(${c[0]*k|0},${c[1]*k|0},${c[2]*k|0})`,al,L:pt.bg||0})}}
+ list.sort((a,b)=>a.L!==b.L?b.L-a.L:b.z-a.z);ctx.lineJoin='round';ctx.lineWidth=0.6;
+ for(const f of list){ctx.beginPath();ctx.moveTo(f.p[0][0],f.p[0][1]);for(let i=1;i<f.p.length;i++)ctx.lineTo(f.p[i][0],f.p[i][1]);ctx.closePath();
+  ctx.globalAlpha=f.al;ctx.fillStyle=f.s;ctx.fill();if(f.al===1){ctx.strokeStyle=f.s;ctx.stroke()}}
+ ctx.globalAlpha=1;ctx.font='13px "Yu Gothic UI",sans-serif';
+ for(const lb of (cur.labels?cur.labels():[])){const s=project(lb.p);if(!s)continue;const w=ctx.measureText(lb.t).width+10;
+  ctx.fillStyle=lb.warn?'rgba(200,50,40,.85)':'rgba(20,24,30,.72)';ctx.fillRect(s[0]-w/2,s[1]-11,w,20);ctx.fillStyle='#fff';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(lb.t,s[0],s[1])}
+ if(cur.hud)cur.hud(ctx,W,H);
+}
+let drag=null;cv.addEventListener('pointerdown',e=>{drag=[e.clientX,e.clientY];cv.setPointerCapture(e.pointerId);cv.style.cursor='grabbing'});
+cv.addEventListener('pointermove',e=>{if(!drag)return;cam.yaw+=(e.clientX-drag[0])*0.008;cam.pitch=Math.max(-1.5,Math.min(1.5,cam.pitch+(e.clientY-drag[1])*0.008));drag=[e.clientX,e.clientY]});
+cv.addEventListener('pointerup',()=>{drag=null;cv.style.cursor='grab'});
+cv.addEventListener('wheel',e=>{e.preventDefault();cam.dist=Math.max(30,Math.min(2000,cam.dist*(e.deltaY>0?1.1:1/1.1)))},{passive:false});
+const f1=x=>x.toFixed(1),f2=x=>x.toFixed(2),f0=x=>x.toFixed(0),$=id=>document.getElementById(id);
+function hudBox(c,x,y,w,h){c.fillStyle='rgba(20,24,30,.8)';c.fillRect(x,y,w,h);c.font='12px "Yu Gothic UI",sans-serif';c.textBaseline='middle'}
+function hudBar(c,x,y,w,label,val,min,max,col,txt){c.fillStyle='rgba(255,255,255,.8)';c.textAlign='left';c.fillText(label,x,y);
+ const bx=x+96,bw=w-160,z=bx+bw*(-min)/(max-min);c.fillStyle='rgba(255,255,255,.15)';c.fillRect(bx,y-6,bw,12);c.fillStyle=col;const vx=bx+bw*(Math.max(min,Math.min(max,val))-min)/(max-min);c.fillRect(Math.min(z,vx),y-6,Math.abs(vx-z),12);
+ c.fillStyle='#fff';c.textAlign='right';c.fillText(txt,x+w-6,y)}
+const btns=(key,list,curv)=>list.map(([v,n])=>`<button data-${key}="${v}" class="${String(v)===String(curv)?'on':''}">${n}</button>`).join('');
+
+// ================= 共通：パワートレインの組立（FR 配置。単位 cm、x：前、y：上、z：右） =================
+const PT={ig:[3.5,1.95,1.3,1.0,0.8],fi:4.1,r:0.305,eta:0.9,m:1300,wf:0.53,h:0.55,L:2.7,Je:0.15,Jw:0.9,
+ tn:[1000,2000,3000,4000,4400,5000,6000,6500],tt:[105,120,132,141,145,142,130,118]};
+const tq=N=>{const a=PT.tn,b=PT.tt;if(N<=a[0])return b[0];if(N>a[a.length-1])return 0;for(let k=1;k<a.length;k++)if(N<=a[k]){const t=(N-a[k-1])/(a[k]-a[k-1]);return b[k-1]+t*(b[k]-b[k-1])}};
+const RPM=60/(2*PI),AX=Ry(PI/2),K=1/60;  // AX：部品の z 軸を車の前後（x）方向へ。K：回転を 1/60 に遅くして表示
+const YI=45,YO=25,GX=[34,21,8,-5,-18],ROADC=[[78,80,86],[70,86,104],[236,238,242]];
+const ROAD=[{n:'乾燥アスファルト',c:[1.2801,23.99,0.52]},{n:'湿潤アスファルト',c:[0.857,33.822,0.347]},{n:'雪',c:[0.1946,94.129,0.0646]}];
+const muB=(c,s)=>{const a=Math.abs(s);return Math.sign(s)*(c[0]*(1-Math.exp(-c[1]*a))-c[2]*a)};
+ROAD.forEach(rd=>{let pk=[0,0];for(let s=0;s<=1;s+=0.0005){const m=muB(rd.c,s);if(m>pk[1])pk=[s,m]}rd.sp=pk[0];rd.mp=pk[1]});
+const spinX=(th,T)=>()=>({R:mm(AX,Rz(th())),T});      // x 軸まわりに回る部品
+const spinZ=(th,T)=>()=>({R:Rz(-th()),T});             // z 軸（車軸）まわりに回る部品。前進方向に転がる向き
+// st が持つ角度：e（クランク）、c（クラッチ板・入力軸）、o（出力軸・プロペラシャフト）、w（後輪）、f（前輪）、x（進んだ距離 cm）、g（ギヤ段 0〜4）
+function ptParts(P,st,o){
+ P.push({mesh:box(-230,230,-1.5,-0.5,-115,115),col:[150,154,150],bg:3});
+ const rd={dyn:()=>{rd.col=ROADC[o&&o.road?o.road():0];return box(-230,230,-0.5,0,-100,-50).concat(box(-230,230,-0.5,0,50,100))},col:ROADC[0],bg:2};P.push(rd);
+ P.push({dyn:()=>{const F=[],ph=((-st.x)%60+60)%60;for(let x=-230+ph;x<230;x+=60)F.push(...box(x,x+10,0,0.3,-100,100,MARK));return F},col:MARK,bg:1});
+ // エンジン：半透明のブロック、ピストン 4 個、クランク軸
+ P.push({mesh:box(55,135,30,100,-20,20),col:[232,128,48],alpha:0.13});
+ const crank=cyl(2.5,0,80,10,STEEL,4);[0,PI,PI,0].forEach((ph,k)=>{const z=10+k*17,y=6*cos(ph);crank.push(...box(-3,3,y-3,y+3,z-3,z+3,ORANGE))});
+ P.push({mesh:crank,col:STEEL,M:spinX(()=>st.e,[55,YI,0])});
+ [0,PI,PI,0].forEach((ph,k)=>P.push({mesh:box(-6,6,-5,5,-6,6,[200,204,212]).concat(rod([0,-5,0],[0,-24,0],1.2,STEEL)),col:STEEL,M:()=>({R:I3,T:[65+k*17,YI+30+6*cos(st.e+ph)-(1-cos(st.e+ph))*0.6,0]})}));
+ // フライホイールとクラッチ板
+ P.push({mesh:cyl(18,0,3,28,DARK,8),col:DARK,M:spinX(()=>st.e,[51,YI,0])});
+ P.push({mesh:cyl(15,0,2.5,28,PURPLE,8),col:PURPLE,M:spinX(()=>st.c,[47.5,YI,0])});
+ // 変速機：半透明のケース、入力軸・出力軸、5 組の常時かみ合い歯車
+ P.push({mesh:box(-30,46,8,62,-22,22),col:[66,128,214],alpha:0.1});
+ P.push({mesh:cyl(1.8,0,72,8,STEEL,4),col:STEEL,M:spinX(()=>st.c,[-25,YI,0])});
+ P.push({mesh:cyl(1.8,0,70,8,STEEL,4),col:STEEL,M:spinX(()=>-st.o,[-28,YO,0])});
+ PT.ig.forEach((i,k)=>{const r1=20/(1+i),r2=20*i/(1+i),on=()=>st.g===k;
+  const g1=cyl(r1,-3,3,24,STEEL,12),g2=cyl(r2,-3,3,36,STEEL,18),paint=(m,M)=>()=>{const col=on()?ORANGE:STEEL;m.forEach(f=>f.c=col);return M()};
+  P.push({mesh:g1,col:STEEL,M:paint(g1,spinX(()=>st.c,[GX[k],YI,0]))},{mesh:g2,col:STEEL,M:paint(g2,spinX(()=>-st.c/i,[GX[k],YO,0]))});
+  // 締結スリーブ（選んだ段の出力側歯車の横の黄色の輪）
+  P.push({mesh:tube(2,5,3.2,5.2,12,MARK),col:MARK,get hide(){return !on()},M:spinX(()=>-st.o,[GX[k],YO,0])})});
+ // プロペラシャフトとデフ
+ P.push({mesh:cyl(2.6,0,90,10,STEEL,4).concat(box(-3,3,2,3.6,40,50,MARK)),col:STEEL,M:spinX(()=>-st.o,[-120,YO,0])});
+ P.push({mesh:lathe([[0,0],[4,0],[7,9],[7,11],[0,11]],16,ORANGE,8),col:ORANGE,M:()=>({R:mm(mm(AX,Ry(PI)),Rz(st.o)),T:[-115,YO,0]})});
+ P.push({mesh:tube(11,18,-11,-6,40,ORANGE,20),col:ORANGE,M:spinZ(()=>st.w,[-135,30,0])});
+ P.push({mesh:lathe([[5,-12],[13,-12],[16,-5],[16,8],[10,13],[5,13]],24,STEEL),col:STEEL,alpha:0.25,M:spinZ(()=>st.w,[-135,30,0])});
+ P.push({mesh:cyl(2.2,-70,70,8,STEEL,4),col:STEEL,M:spinZ(()=>st.w,[-135,30,0])});
+ // タイヤ：後ろ 2 本が駆動輪、前 2 本は転がるだけ
+ [-75,75].forEach(z=>{P.push({mesh:wheelMesh(30.5,20),col:TIRE,M:spinZ(()=>st.w,[-135,30.5,z])});P.push({mesh:wheelMesh(30.5,20),col:TIRE,M:spinZ(()=>st.f,[135,30.5,z])})});
+ // 駆動力の矢印（後輪の接地点、緑＝タイヤが出した力、赤＝限界を超えた分）
+ [-75,75].forEach(z=>{const a={dyn:()=>{const F=(st.Fx||0)/2;return F>20?arrow([-135,2,z+(z>0?13:-13)],[F/45,0,0],4):[]},col:GREEN},
+   b={dyn:()=>{const ex=Math.max(0,((st.Fd||0)-(st.Fx||0))/2);return ex>40?arrow([-135+(st.Fx||0)/90,2,z+(z>0?13:-13)],[ex/45,0,0],4):[]},col:REDC};P.push(a,b)});
+}
+function ptLabels(st,t){const L=[{p:[95,108,0],t:t.e},{p:[49,72,0],t:t.c},{p:[8,70,0],t:t.g},{p:[-70,8,-30],t:t.o},{p:[-150,75,0],t:t.d},{p:[-135,78,-75],t:t.w}];if(t.f)L.push({p:[135,72,75],t:t.f});return L.filter(l=>l.t)}
+const advance=(st,dt,we,wc,wo,ww,wf,v)=>{st.e+=we*dt*K;st.c+=wc*dt*K;st.o+=wo*dt*K;st.w+=ww*dt*K;st.f+=wf*dt*K;st.x+=v*100*dt*K};
+const gearBtns=g=>`<span>ギヤ：</span>${btns('g',PT.ig.map((i,k)=>[k,`${k+1}速（${i}）`]),g)}`;
+function bindGears(st,cb){document.querySelectorAll('[data-g]').forEach(b=>b.onclick=()=>{st.g=+b.dataset.g;document.querySelectorAll('[data-g]').forEach(x=>x.classList.toggle('on',x===b));cb&&cb()})}
+const stageTable=rows=>`<table><tr><th>位置</th><th>回転数 [rpm]</th><th>トルク [N·m]</th><th>出力 [kW]</th></tr>${rows.map(r=>`<tr><td>${r[0]}</td><td style="text-align:right">${r[1]}</td><td style="text-align:right">${r[2]}</td><td style="text-align:right">${r[3]}</td></tr>`).join('')}</table>`;
+function chain(Ne,Te,g){const i=PT.ig[g],ng=0.97,nf=PT.eta/ng,Nw=Ne/i/PT.fi,Tw=Te*i*PT.fi*PT.eta,P=Te*Ne/RPM/1000;
+ return{i,Nw,Tw,v:Nw/RPM*PT.r,F:Tw/PT.r,rows:[['エンジン',f0(Ne),f0(Te),f1(P)],['変速機の出力軸',f0(Ne/i),f0(Te*i*ng),f1(P*ng)],['デフの出力（左右計）',f0(Nw),f0(Tw),f1(P*PT.eta)],['駆動輪 1 本',f0(Nw),f0(Tw/2),f1(P*PT.eta/2)]]}}
+
+// ================= モデル1：回転の連動 =================
+const m1={name:'① 回転の連動（ギヤ段と回転数）',live:true,st:{e:0,c:0,o:0,w:0,f:0,x:0,g:0,N:2000},cam:{yaw:0.62,pitch:0.38,dist:560},target:[-5,35,0],
+ build(){const P=[];ptParts(P,this.st);this.parts=P},
+ update(dt,w){const s=this.st,we=s.N/RPM,i=PT.ig[s.g],ww=we/i/PT.fi;s.Fx=0;s.Fd=0;advance(s,dt*w,we,we,we/i,ww,ww,ww*PT.r)},
+ ctrl(){const s=this.st;return`<div class="row">${gearBtns(s.g)}</div><div class="row"><label>エンジン回転数 <input id="n1" type="range" min="800" max="6500" step="50" value="${s.N}"> <b id="n1v">${s.N}</b> rpm</label></div>`},
+ bind(){const s=this.st;bindGears(s,updInfo);$('n1').oninput=e=>{s.N=+e.target.value;$('n1v').textContent=s.N}},
+ desc:`<h3>見どころ</h3>FR 車（エンジンが前、後輪駆動）のパワートレインを斜めから見ています（右が車の前）。前から<b>エンジン</b>（半透明のオレンジの箱、中にピストン 4 個とクランク軸）→ <b>フライホイール</b>（黒）と<b>クラッチ板</b>（紫）→ <b>変速機</b>（半透明の青い箱）→ <b>プロペラシャフト</b> → <b>デフ</b>（後ろのオレンジのリングギヤ）→ <b>後輪</b>の順につながっています。<br>
+ 変速機の中の 5 組の歯車は<b>常にかみ合って回っています</b>。上の軸の歯車はエンジンと同じ速さ、下の歯車は段ごとに違う速さで空回りしていて、<b>オレンジに光った 1 組だけ</b>が黄色のスリーブで下の軸に固定され、動力を伝えます。<br>
+ ギヤを変えると、エンジン回転数が同じでも<b>プロペラシャフトとタイヤの速さ（＝車速）</b>が変わります。地面の黄色の線の流れる速さが車速です。回転はすべて 1/60 に遅くして表示しています。`,
+ info(){const s=this.st,q=chain(s.N,tq(s.N),s.g);
+  return`<h3>${s.g+1} 速：総減速比 ${f2(q.i*PT.fi)}（= ${q.i} × ${PT.fi}）</h3>
+  <div class="eq">N<sub>e</sub> = (v/r)·i<sub>g</sub>·i<sub>f</sub>·60/(2π) → 車速 <b>${f1(q.v*3.6)} km/h</b></div>
+  <table><tr><th>位置</th><th>回転数 [rpm]</th><th>エンジンとの比</th></tr>
+  <tr><td>クランク軸・入力軸</td><td style="text-align:right">${f0(s.N)}</td><td>1</td></tr>
+  ${PT.ig.map((i,k)=>`<tr${k===s.g?' style="font-weight:bold"':''}><td>${k+1} 速の出力側歯車${k===s.g?'（締結中）':'（空回り）'}</td><td style="text-align:right">${f0(s.N/i)}</td><td>1/${i}</td></tr>`).join('')}
+  <tr><td>プロペラシャフト</td><td style="text-align:right">${f0(s.N/q.i)}</td><td>1/${q.i}</td></tr>
+  <tr><td>リングギヤ・車軸・タイヤ</td><td style="text-align:right">${f0(q.Nw)}</td><td>1/${f2(q.i*PT.fi)}</td></tr></table>
+  <p style="margin:.4em 0;font-size:.9em">${s.N>6000?'<span class="warn">レッドゾーン付近</span>：これ以上の車速には上のギヤが必要。':''}同じ車速なら、ギヤを上げるほどエンジン回転数は下がります。</p>`},
+ labels(){const s=this.st,i=PT.ig[s.g],Nw=s.N/i/PT.fi;return ptLabels(s,{e:`エンジン ${f0(s.N)} rpm`,g:`変速機 ${s.g+1}速（÷${i}）`,o:`プロペラシャフト ${f0(s.N/i)} rpm`,d:`デフ（÷${PT.fi}）`,w:`後輪 ${f0(Nw)} rpm`,f:`車速 ${f1(Nw/RPM*PT.r*3.6)} km/h`})},
+ hud(c,W,H){const s=this.st,i=PT.ig[s.g],w=Math.min(340,W-20),x=W-w-10,y=H-70;hudBox(c,x,y,w,60);
+  hudBar(c,x+10,y+18,w-10,'エンジン',s.N,0,7000,'rgb(232,128,48)',f0(s.N)+' rpm');
+  hudBar(c,x+10,y+40,w-10,'車速',s.N/i/PT.fi/RPM*PT.r*3.6,0,250,'rgb(70,190,110)',f1(s.N/i/PT.fi/RPM*PT.r*3.6)+' km/h')}};
+
+// ================= モデル2：トルクの連動 =================
+const m2={name:'② トルクの連動（駆動力とタイヤの限界）',live:true,st:{e:0,c:0,o:0,w:0,f:0,x:0,g:0,N:3000,acc:100,road:0},cam:{yaw:0.85,pitch:0.32,dist:540},target:[-20,30,0],
+ build(){const me=this,P=[];ptParts(P,this.st,{road:()=>me.st.road});this.parts=P},
+ calc(){const s=this.st,Te=tq(s.N)*s.acc/100,q=chain(s.N,Te,s.g),Fz=PT.m*G*(1-PT.wf),lim=ROAD[s.road].mp*Fz/(1-ROAD[s.road].mp*PT.h/PT.L);
+  return{...q,Te,lim:Math.min(lim,PT.m*G*ROAD[s.road].mp),Fz}},
+ update(dt,w){const s=this.st,q=this.calc(),we=s.N/RPM,i=PT.ig[s.g],ww=we/i/PT.fi;s.Fd=q.F;s.Fx=Math.min(q.F,q.lim);advance(s,dt*w,we,we,we/i,ww,ww,ww*PT.r)},
+ ctrl(){const s=this.st;return`<div class="row">${gearBtns(s.g)}</div><div class="row"><label>エンジン回転数 <input id="n2" type="range" min="1000" max="6500" step="50" value="${s.N}"> <b id="n2v">${s.N}</b> rpm</label>
+  <label>アクセル開度 <input id="a2" type="range" min="0" max="100" step="5" value="${s.acc}"> <b id="a2v">${s.acc}</b> %</label></div>
+  <div class="row"><span>路面：</span>${btns('rd',ROAD.map((r,k)=>[k,r.n]),s.road)}</div>`},
+ bind(){const s=this.st;bindGears(s,updInfo);$('n2').oninput=e=>{s.N=+e.target.value;$('n2v').textContent=s.N};$('a2').oninput=e=>{s.acc=+e.target.value;$('a2v').textContent=s.acc};
+  document.querySelectorAll('[data-rd]').forEach(b=>b.onclick=()=>{s.road=+b.dataset.rd;document.querySelectorAll('[data-rd]').forEach(x=>x.classList.toggle('on',x===b))})},
+ desc:`<h3>見どころ</h3>回転とは逆に、<b>トルクは下流へ行くほど大きく</b>なります。後輪の横の<b>緑の矢印</b>がタイヤが路面に伝えている駆動力、<b>赤い矢印</b>は駆動系が出そうとしているのにタイヤの限界（μ × 後輪荷重）を超えてしまった分です。<br>
+ 1 速・全開で路面を「湿潤」や「雪」にすると赤い矢印が現れます。この分は車を押さずに<b>タイヤを空転させる</b>ことに使われます（③で実際に空転させられます）。<br>
+ 右の表で、<b>出力 [kW] は変速しても（効率の分しか）変わらない</b>ことも確かめてください。変速機はトルクと回転数を交換しているだけです。`,
+ info(){const s=this.st,q=this.calc(),over=q.F>q.lim;
+  return`<h3>${s.g+1} 速・${s.N} rpm・アクセル ${s.acc}%</h3>${stageTable(q.rows)}
+  <div class="eq">F<sub>d</sub> = T<sub>e</sub>·i<sub>g</sub>·i<sub>f</sub>·η/r = ${f0(q.Te)} × ${q.i} × ${PT.fi} × ${PT.eta} / ${PT.r} = <b>${f0(q.F)} N</b></div>
+  <div class="eq">タイヤの限界（${ROAD[s.road].n}、荷重移動込み）≈ <b>${f0(q.lim)} N</b></div>
+  <p style="margin:.4em 0">${over?`<span class="warn">駆動力が限界を ${f0(q.F-q.lim)} N 超過 → 空転する</span>：ギヤを上げる・アクセルを戻す・TCS でトルクを下げる、のどれかが必要。`:`限界内：駆動力はすべて路面に伝わる（車速 ${f1(q.v*3.6)} km/h、余裕 ${f0(q.lim-q.F)} N）。`}</p>`},
+ labels(){const s=this.st,q=this.calc(),i=PT.ig[s.g];return ptLabels(s,{e:`エンジン ${f0(q.Te)} N·m`,g:`変速機 ×${i}`,o:`プロペラシャフト ${f0(q.Te*i*0.97)} N·m`,d:`デフ ×${PT.fi}`,w:`駆動力 ${f0(q.F)} N`}).concat(q.F>q.lim?[{p:[-135,80,75],t:'限界超え：空転',warn:true}]:[])},
+ hud(c,W,H){const q=this.calc(),w=Math.min(340,W-20),x=W-w-10,y=H-70,mx=Math.max(7000,q.F*1.1);hudBox(c,x,y,w,60);
+  hudBar(c,x+10,y+18,w-10,'駆動系の力',q.F,0,mx,q.F>q.lim?'rgb(220,60,50)':'rgb(232,128,48)',f0(q.F)+' N');
+  hudBar(c,x+10,y+40,w-10,'タイヤの限界',q.lim,0,mx,'rgb(70,190,110)',f0(q.lim)+' N')}};
+
+// ================= モデル3：発進と空転 =================
+const m3={name:'③ 発進と空転（クラッチ・タイヤ・TCS）',live:true,st:{e:0,c:0,o:0,w:0,f:0,x:0,g:0,road:2,tcs:true,acc:100,run:false},cam:{yaw:0.7,pitch:0.34,dist:560},target:[-10,32,0],
+ reset(){Object.assign(this.st,{t:0,v:0,ww:0,a:0,g:0,ph:'idle',Ne:800,kT:1,Fx:0,Fd:0,sw:0,s:0,run:false,st:0,Nf:0,tSpin:0,t60:null})},
+ build(){const me=this,P=[];if(this.st.t===undefined)this.reset();ptParts(P,this.st,{road:()=>me.st.road});this.parts=P},
+ step(dt){const s=this.st,rd=ROAD[s.road],nl=1000+s.acc/100*2000,nsh=2500+s.acc/100*3500,i=PT.ig[s.g]*PT.fi,r=PT.r;
+  const Fz=Math.max(0,PT.m*G*(1-PT.wf)+PT.m*s.a*PT.h/PT.L),u=s.ww*r,sl=(u-s.v)/Math.max(u,s.v,2),Fx=muB(rd.c,sl)*Fz;
+  let Ta=0,J=2*PT.Jw,Te=0;
+  if(s.ph==='launch'){s.Ne=nl;Te=s.acc/100*tq(nl)*s.kT;Ta=Te*i*PT.eta;if(s.ww*i*RPM>=nl)s.ph='lock'}
+  else if(s.ph==='lock'){s.Ne=s.ww*i*RPM;Te=s.Ne>6500?0:s.acc/100*tq(s.Ne)*s.kT;Ta=Te*i*PT.eta;J+=PT.Je*i*i;if(s.Ne>=nsh&&s.g<2){s.ph='shift';s.st=0;s.Nf=s.Ne}}
+  else if(s.ph==='shift'){s.st+=dt;const iN=PT.ig[s.g+1]*PT.fi;s.Ne=s.Nf+(s.ww*iN*RPM-s.Nf)*Math.min(1,s.st/0.35);if(s.st>=0.35){s.g++;s.ph='lock'}}
+  if(s.tcs&&s.ph!=='idle'){const e=(sl-rd.sp)/rd.sp;s.kT=Math.min(1,Math.max(0.05,s.kT+dt*(e>0?-6*Math.min(e,3):1.5)))}
+  s.ww=Math.max(0,s.ww+(Ta-Fx*r)/J*dt);s.a=(Fx-0.012*PT.m*G-0.39*s.v*s.v)/(PT.m+2*PT.Jw/(r*r));s.v=Math.max(0,s.v+s.a*dt);s.t+=dt;
+  if(sl>0.2)s.tSpin+=dt;if(!s.t60&&s.v>=60/3.6)s.t60=s.t;
+  Object.assign(s,{Fx,Fd:Ta/r,s:sl,Te})},
+ update(dt,w){const s=this.st,h=dt*w;let we,wc,wo;
+  if(s.run&&s.ph!=='idle'){for(let k=0,n=Math.ceil(h/1e-4);k<n;k++)this.step(h/n);if(s.v>=90/3.6||s.t>12)s.run=false}
+  const i=PT.ig[s.g];we=s.ph==='idle'?800/RPM:s.Ne/RPM;wc=s.ph==='idle'||s.ph==='shift'?s.ww*i*PT.fi:s.ww*i*PT.fi;
+  if(!s.run&&s.ph!=='idle'&&s.v>=89/3.6){/* 停止表示のまま */}
+  advance(s,h,we,wc,s.ww*PT.fi,s.ww,s.v/PT.r,s.v)},
+ ctrl(){const s=this.st;return`<div class="row"><button id="go" class="on">▶ 発進</button><button id="rs">リセット</button>
+  <span>路面：</span>${btns('rd',ROAD.map((r,k)=>[k,r.n]),s.road)}</div>
+  <div class="row"><label><input type="checkbox" id="tc" ${s.tcs?'checked':''}> TCS（トラクションコントロール）</label>
+  <label>アクセル開度 <input id="a3" type="range" min="20" max="100" step="5" value="${s.acc}"> <b id="a3v">${s.acc}</b> %</label></div>`},
+ bind(){const s=this.st,me=this;$('go').onclick=()=>{me.reset();s.ph='launch';s.run=true};$('rs').onclick=()=>{me.reset();updInfo()};
+  $('tc').onchange=e=>{s.tcs=e.target.checked};$('a3').oninput=e=>{s.acc=+e.target.value;$('a3v').textContent=s.acc};
+  document.querySelectorAll('[data-rd]').forEach(b=>b.onclick=()=>{s.road=+b.dataset.rd;document.querySelectorAll('[data-rd]').forEach(x=>x.classList.toggle('on',x===b))})},
+ desc:`<h3>見どころ</h3>「▶ 発進」を押すと、時間を追って次の順に動きます（回転は 1/60 で表示、時間の進みは「動きの速さ」で調整）。<br>
+ <b>① 半クラッチ</b>：黒いフライホイール（エンジン）は回っているのに、紫のクラッチ板はゆっくり回り始める ＝ 回転差をクラッチの滑りで吸収。<br>
+ <b>② 締結</b>：クラッチ板がフライホイールに追いつくと一体で回り、以後エンジン回転数はタイヤの回転で決まる。<br>
+ <b>③ 空転</b>：雪では後輪（駆動輪）が前輪より速く回り、<b>エンジン回転も一緒に吹け上がる</b>。TCS を入れるとトルクが下げられて空転が収まる。湿潤路ではわずかに滑る程度です（FR は加速すると後輪に荷重が乗るので滑りにくい。FF で計算する学習ノート §11 と比べてみてください）。<br>
+ <b>④ シフトアップ</b>：クラッチを切って歯車を掛け替え、エンジン回転が下がる（3 速まで）。`,
+ info(){const s=this.st,ph={idle:'停止中（「▶ 発進」を押す）',launch:'① 半クラッチで発進中',lock:'クラッチ締結',shift:'シフトアップ中（駆動力 0）'}[s.ph];
+  return`<h3>${ph}　${s.g+1} 速　t = ${f2(s.t)} s</h3>
+  <table><tr><th>項目</th><th>値</th></tr>
+  <tr><td>エンジン回転数 / クラッチ板の回転数</td><td>${f0(s.ph==='idle'?800:s.Ne)} / ${f0(s.ww*PT.ig[s.g]*PT.fi*RPM)} rpm</td></tr>
+  <tr><td>車速 / 後輪の周速 r·ω</td><td>${f1(s.v*3.6)} / ${f1(s.ww*PT.r*3.6)} km/h</td></tr>
+  <tr><td>スリップ率（路面のピーク ${f0(ROAD[s.road].sp*100)}%）</td><td${s.s>0.2?' class="warn"':''}>${f1(s.s*100)} %</td></tr>
+  <tr><td>駆動系が出そうとする力 / タイヤが出した力</td><td>${f0(s.Fd)} / ${f0(s.Fx)} N</td></tr>
+  <tr><td>TCS のトルク倍率</td><td>${s.tcs?f2(s.kT):'—（オフ）'}</td></tr>
+  <tr><td>空転していた時間（スリップ率 20% 超）</td><td>${f2(s.tSpin)} s</td></tr>
+  <tr><td>0-60 km/h</td><td>${s.t60?f2(s.t60)+' s':'—'}</td></tr></table>`},
+ labels(){const s=this.st,i=PT.ig[s.g]*PT.fi,Nc=s.ww*i*RPM,L=ptLabels(s,{e:`エンジン ${f0(s.ph==='idle'?800:s.Ne)} rpm`,c:s.ph==='launch'?`クラッチ滑り ${f0(s.Ne-Nc)} rpm`:s.ph==='shift'?'クラッチ切り':'',w:`後輪 ${f1(s.ww*PT.r*3.6)} km/h`,f:`前輪＝車速 ${f1(s.v*3.6)} km/h`});
+  if(s.s>0.2)L.push({p:[-135,90,75],t:`空転！ スリップ率 ${f0(s.s*100)}%`,warn:true});return L},
+ hud(c,W,H){const s=this.st,w=Math.min(340,W-20),x=W-w-10,y=H-92;hudBox(c,x,y,w,82);
+  hudBar(c,x+10,y+18,w-10,'エンジン',s.ph==='idle'?800:s.Ne,0,7000,'rgb(232,128,48)',f0(s.ph==='idle'?800:s.Ne)+' rpm');
+  hudBar(c,x+10,y+40,w-10,'スリップ率',s.s*100,0,100,s.s>0.2?'rgb(220,60,50)':'rgb(70,190,110)',f0(s.s*100)+' %');
+  hudBar(c,x+10,y+62,w-10,'TCS 倍率',s.tcs?s.kT:0,0,1,'rgb(66,128,214)',s.tcs?f2(s.kT):'オフ')}};
+
+// ---------- 部品の説明 ----------
+const PARTS=[['エンジン','前の半透明のオレンジの箱。ピストン 4 個とクランク軸（オレンジの腕）','ピストンの往復をクランク軸で回転にし、トルクを作る。','直列 4 気筒は 1・4 番と 2・3 番が逆向きに動く。'],
+ ['フライホイール','エンジン後ろの黒い円板','回転のむらをならし、クラッチの摩擦面になる。','慣性 J<sub>e</sub> の大部分。重いと発進は楽だが加速が鈍る（ノート §7）。'],
+ ['クラッチ板','フライホイールの後ろの紫の円板','押し付けられて滑りながらエンジンと変速機をつなぐ。','フライホイールと速さが違う間は「半クラッチ」（ノート §5）。'],
+ ['変速機の歯車','半透明の青い箱の中の 5 組','常にかみ合って回り、選んだ 1 組だけ（オレンジ）を黄色のスリーブで軸に固定する。','実際の FR 用 MT は副軸を介して入出力が同じ軸線になる（図は簡略化した 2 軸式）。'],
+ ['プロペラシャフト','車体中央の長い軸（黄色の印）','変速機の出力を後ろのデフへ送る。','回転は速く（エンジン ÷ i<sub>g</sub>）トルクは小さめ。'],
+ ['デフ（リングギヤ）','後ろのオレンジの大きな歯車とピニオン','回転の向きを 90° 変えて i<sub>f</sub> 倍に減速し、左右に配る。','詳しくはドライブライン3D構造。'],
+ ['後輪（駆動輪）・前輪','後ろの 2 本・前の 2 本','後輪は駆動系の回転、前輪は車速で回る。','後輪が前輪より速く回っていたら空転している。'],
+ ['矢印','後輪の横','緑：タイヤが路面に伝えた駆動力。赤：限界を超えて空転に使われた分。','長さは力に比例（左右 1 本あたり）。']];
+function partsHTML(){return'<h3>部品・記号の説明</h3><div style="overflow-x:auto"><table><tr><th>名称</th><th>図での色・位置</th><th>役割</th><th>ポイント</th></tr>'+PARTS.map(r=>`<tr><td><b>${r[0]}</b></td><td>${r[1]}</td><td>${r[2]}</td><td>${r[3]}</td></tr>`).join('')+'</table></div>'}
+// ---------- アプリ ----------
+const models=[m1,m2,m3];let playing=true;
+function updInfo(){$('info').innerHTML=cur.info()}
+function setModel(k){cur=models[k];Object.assign(cam,cur.cam);cur.build();cur.update(0,0);
+ $('ctl').innerHTML=cur.ctrl();cur.bind();$('desc').innerHTML=cur.desc;$('parts').innerHTML=partsHTML();updInfo();
+ document.querySelectorAll('#tabs button').forEach((b,i)=>b.classList.toggle('on',i===k))}
+$('tabs').innerHTML=models.map((m,k)=>`<button>${m.name}</button>`).join('');
+document.querySelectorAll('#tabs button').forEach((b,k)=>b.onclick=()=>setModel(k));
+$('play').onclick=e=>{playing=!playing;e.target.textContent=playing?'一時停止':'再生'};
+let last=performance.now(),acc=0;
+function loop(now){const dt=Math.min(0.05,(now-last)/1000);last=now;
+ if(playing)cur.update(dt,+$('spd').value);render();
+ if(cur.live&&(acc+=dt)>0.25){acc=0;updInfo()}requestAnimationFrame(loop)}
+setModel(Math.min(models.length-1,+location.hash.slice(1)||0));requestAnimationFrame(loop);
+</script>
+</body>
+</html>

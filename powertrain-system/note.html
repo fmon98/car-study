@@ -1,0 +1,419 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>パワートレイン連動学習ノート</title>
+<style>
+:root{--bg:#fbfaf7;--fg:#1f2328;--muted:#5b6470;--line:#d9d5cc;--acc:#1f5fa8;--acc2:#b8561d;--acc3:#2f7d4a;--acc4:#7a4fb0;--box:#f1eee7;--eq:#eef3fa;--grid:#e4e0d8;--band:rgba(184,86,29,.13)}
+@media (prefers-color-scheme:dark){:root{--bg:#17191c;--fg:#e6e6e3;--muted:#a3a9b1;--line:#3a3d42;--acc:#79aef0;--acc2:#f0a06b;--acc3:#6cc58a;--acc4:#b896e8;--box:#212328;--eq:#1d2633;--grid:#2c2f34;--band:rgba(240,160,107,.16)}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.8 "Yu Gothic UI","Meiryo",sans-serif}
+.wrap{max-width:920px;margin:0 auto;padding:24px 16px 80px}
+h1{font-size:1.9em;margin:.2em 0 .1em}
+h2{font-size:1.4em;margin:2.2em 0 .6em;padding-bottom:.2em;border-bottom:2px solid var(--acc)}
+h3{font-size:1.12em;margin:1.6em 0 .4em;color:var(--acc)}
+.lead{color:var(--muted)}
+nav{background:var(--box);border:1px solid var(--line);border-radius:8px;padding:12px 18px;margin:20px 0}
+nav ol{margin:0;padding-left:1.4em;columns:2}
+nav a,.lead a{color:var(--acc);text-decoration:none}
+.eq{background:var(--eq);border-left:4px solid var(--acc);padding:10px 16px;margin:12px 0;font-family:"Cambria Math","Cambria","Times New Roman",serif;font-size:1.12em;overflow-x:auto;white-space:nowrap}
+.eq .c{font-family:"Yu Gothic UI",sans-serif;font-size:.8em;color:var(--muted);margin-left:1.2em}
+.var{font-size:.92em;color:var(--muted);margin:-4px 0 12px 4px}
+.ex{background:var(--box);border:1px solid var(--line);border-left:4px solid var(--acc2);border-radius:6px;padding:10px 16px;margin:14px 0}
+.ex b.t{color:var(--acc2)}
+table{border-collapse:collapse;width:100%;margin:10px 0;font-size:.95em}
+th,td{border:1px solid var(--line);padding:6px 10px;text-align:left;vertical-align:top}
+th{background:var(--box)}
+.tbl{overflow-x:auto}
+figure{margin:16px 0;text-align:center}
+figure svg{max-width:100%;height:auto}
+figcaption{font-size:.9em;color:var(--muted)}
+svg text{fill:var(--fg);font-family:"Yu Gothic UI",sans-serif}
+.s{stroke:var(--fg);fill:none;stroke-width:2}
+.f1{fill:var(--acc);opacity:.25;stroke:var(--acc);stroke-width:2}
+.f2{fill:var(--acc2);opacity:.25;stroke:var(--acc2);stroke-width:2}
+.f3{fill:var(--acc3);opacity:.25;stroke:var(--acc3);stroke-width:2}
+.f4{fill:var(--acc4);opacity:.25;stroke:var(--acc4);stroke-width:2}
+.calc{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px;background:var(--box);padding:14px;border-radius:8px;border:1px solid var(--line)}
+.calc label{font-size:.9em;color:var(--muted);display:block}
+.calc input,.calc select{width:100%;padding:5px 8px;font-size:1em;border:1px solid var(--line);border-radius:4px;background:var(--bg);color:var(--fg)}
+.num td:nth-child(n+2){text-align:right;font-variant-numeric:tabular-nums}
+.note{font-size:.9em;color:var(--muted)}
+.chart{position:relative;background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:8px;margin:12px 0}
+.chart h4{margin:0 0 4px;font-size:.95em}
+.chart canvas{width:100%;display:block}
+.tip{position:absolute;pointer-events:none;background:var(--box);border:1px solid var(--line);border-radius:6px;padding:4px 8px;font-size:.82em;line-height:1.5;display:none;white-space:nowrap;box-shadow:0 2px 6px rgba(0,0,0,.15);z-index:2}
+.legend{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:.82em;color:var(--muted);margin-top:4px;align-items:center}
+.legend i{display:inline-block;width:20px;height:0;margin-right:4px;vertical-align:middle}
+.kpi{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin:12px 0}
+.kpi div{background:var(--box);border:1px solid var(--line);border-radius:8px;padding:8px 12px}
+.kpi small{display:block;color:var(--muted);font-size:.82em}
+.kpi b{font-size:1.5em;font-variant-numeric:tabular-nums}
+@media print{.eq{white-space:normal;overflow:visible}.tbl{overflow:visible}.chart,.kpi div,.calc,.eq,.tbl,table tr,figure,svg{break-inside:avoid}h2,h3,h4{break-after:avoid}}
+</style>
+</head>
+<body>
+<div class="wrap">
+<div style="font-size:.9em;margin:0 0 4px"><a href="../index.html" style="color:var(--acc);text-decoration:none">← トップ（目次）へ戻る</a></div>
+<h1>パワートレイン連動学習ノート</h1>
+<p class="lead">エンジン・トランスミッション・タイヤは、それぞれ単独ではなく<b>1 本の回転の鎖</b>としてつながって動いています。このノートでは、各部の「回転数」と「トルク」がどう連動するか、その鎖がどこで滑り、どこで限界に当たり、どう制御されるかを通しでまとめます。ブラウザでそのまま開けます（オフライン可）。<br>
+<b>▶ <a href="3d.html">3D構造ビューア</a></b>（エンジン・変速機・デフ・タイヤが同時に回る様子を、ギヤ段・回転数・路面を変えながら見られます）<br>
+各部の詳細：<b><a href="../engine/note.html">エンジン</a></b>／<b><a href="../transmission/note.html">トランスミッション</a></b>／<b><a href="../driveline/note.html">ドライブライン</a></b>／<b><a href="../vehicle-dynamics/note.html">タイヤと車両運動</a></b>／<b><a href="../transmission-shift-control/note.html">変速制御（応用編）</a></b></p>
+
+<nav><b>目次</b>
+<ol>
+<li><a href="#s1">全体像：動力の鎖</a></li>
+<li><a href="#s2">回転数のつながり</a></li>
+<li><a href="#s3">トルクと駆動力のつながり</a></li>
+<li><a href="#s4">出力は変速しても変わらない</a></li>
+<li><a href="#s5">発進：回転差を吸収する滑り要素</a></li>
+<li><a href="#s6">タイヤの限界と空転</a></li>
+<li><a href="#s7">回転部品の慣性</a></li>
+<li><a href="#s8">変速の瞬間に起きること</a></li>
+<li><a href="#s9">逆向きの連動（タイヤ → エンジン）</a></li>
+<li><a href="#s10">制御の連携（ECU 間の協調）</a></li>
+<li><a href="#s11">計算ツール：発進から加速までの連動シミュレーション</a></li>
+</ol></nav>
+
+<h2 id="s1">1. 全体像：動力の鎖</h2>
+<p>エンジンが作った回転は、次の順に伝わって最後にタイヤが路面を蹴ります。途中のどの部品も<b>「回転数を変える」か「回転差を吸収する」</b>のどちらかの役割を持っています。</p>
+<figure>
+<svg viewBox="0 0 900 250" width="900" role="img" aria-label="動力の流れ">
+<defs><marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="var(--acc2)"/></marker></defs>
+<g font-size="14" text-anchor="middle">
+<rect x="10" y="40" width="120" height="70" rx="8" class="f2"/><text x="70" y="70">エンジン</text><text x="70" y="92" font-size="12">トルクを作る</text>
+<rect x="160" y="40" width="130" height="70" rx="8" class="f4"/><text x="225" y="66">クラッチ／</text><text x="225" y="84">トルコン</text><text x="225" y="102" font-size="12">回転差を吸収</text>
+<rect x="320" y="40" width="130" height="70" rx="8" class="f1"/><text x="385" y="70">変速機</text><text x="385" y="92" font-size="12">比 i<tspan font-size="9" dy="3">g</tspan><tspan dy="-3"> を切り替え</tspan></text>
+<rect x="480" y="40" width="130" height="70" rx="8" class="f1"/><text x="545" y="66">終減速機</text><text x="545" y="84">＋デフ</text><text x="545" y="102" font-size="12">比 i<tspan font-size="9" dy="3">f</tspan><tspan dy="-3">・左右差を吸収</tspan></text>
+<rect x="640" y="40" width="110" height="70" rx="8" class="f4"/><text x="695" y="66">ドライブ</text><text x="695" y="84">シャフト</text><text x="695" y="102" font-size="12">角度差を吸収</text>
+<rect x="780" y="40" width="110" height="70" rx="8" class="f3"/><text x="835" y="70">タイヤ</text><text x="835" y="92" font-size="12">半径 r・滑り</text>
+<g stroke="var(--acc2)" stroke-width="3" marker-end="url(#ar)"><line x1="130" y1="75" x2="158" y2="75"/><line x1="290" y1="75" x2="318" y2="75"/><line x1="450" y1="75" x2="478" y2="75"/><line x1="610" y1="75" x2="638" y2="75"/><line x1="750" y1="75" x2="778" y2="75"/></g>
+<line x1="780" y1="160" x2="890" y2="160" class="s"/><text x="835" y="182" font-size="12">路面（摩擦 μ）</text>
+<line x1="835" y1="112" x2="835" y2="156" stroke="var(--acc3)" stroke-width="3" marker-end="url(#ar)"/>
+<text x="450" y="150" font-size="13" fill="var(--muted)">回転数：エンジンから下流へ行くほど <tspan font-weight="bold">遅く</tspan>（÷ 減速比）</text>
+<text x="450" y="174" font-size="13" fill="var(--muted)">トルク：下流へ行くほど <tspan font-weight="bold">大きく</tspan>（× 減速比 × 効率）</text>
+<text x="450" y="198" font-size="13" fill="var(--muted)">出力（パワー）：ほぼ一定（損失の分だけ減る）</text>
+<text x="450" y="230" font-size="13" fill="var(--muted)">駆動輪の位置で FF・FR・4WD が分かれる（デフの数や配置が変わるだけで、鎖の考え方は同じ）</text>
+</g></svg>
+<figcaption>図 1　パワートレイン（動力伝達系）の鎖。紫は「滑りで回転差を吸収する要素」、青は「回転比を決める要素」</figcaption>
+</figure>
+<div class="tbl"><table>
+<tr><th>部品</th><th>入力 → 出力の回転数</th><th>入力 → 出力のトルク</th><th>連動での役割</th></tr>
+<tr><td>エンジン</td><td>—（回転数 N<sub>e</sub> はつながった先で決まる）</td><td>アクセル開度と N<sub>e</sub> で T<sub>e</sub> が決まる</td><td>動力源。単独では回転数を決められない（§2）</td></tr>
+<tr><td>クラッチ／トルコン</td><td>滑っている間は入出力で回転数が違う</td><td>クラッチ：伝わるトルクは押し付け力で決まる。トルコン：トルクを増幅</td><td>止まった車と回っているエンジンをつなぐ（§5）</td></tr>
+<tr><td>変速機</td><td>÷ i<sub>g</sub></td><td>× i<sub>g</sub> × η<sub>g</sub></td><td>エンジンの得意な回転数を車速に合わせる</td></tr>
+<tr><td>終減速機・デフ</td><td>÷ i<sub>f</sub>（左右の平均）</td><td>× i<sub>f</sub> × η<sub>f</sub>（左右に等分）</td><td>最後の減速と、旋回時の左右の回転差の吸収</td></tr>
+<tr><td>タイヤ</td><td>v = r · ω<sub>w</sub>（滑りがなければ）</td><td>F = T<sub>w</sub> / r</td><td>回転を直進の力に変える。路面 μ が上限（§6）</td></tr>
+</table></div>
+<p class="note">η（イータ）：伝達効率。歯車のかみ合いや油のかき混ぜで失われる分を除いた割合（変速機で 0.95〜0.98 程度、全体で 0.85〜0.92 程度）。</p>
+
+<h2 id="s2">2. 回転数のつながり</h2>
+<p>クラッチがつながり（ロックアップし）、タイヤが滑っていなければ、鎖のすべての回転数は<b>車速 1 つで決まります</b>。</p>
+<div class="eq">N<sub>e</sub> = (v / r) · i<sub>g</sub> · i<sub>f</sub> · 60 / (2π) <span class="c">N<sub>e</sub>：エンジン回転数 [rpm]、v：車速 [m/s]、r：タイヤ動荷重半径 [m]</span></div>
+<p>i<sub>g</sub> · i<sub>f</sub> を<b>総減速比</b>と呼びます。総減速比が大きい（低いギヤ）ほど、同じ車速でもエンジンは速く回ります。</p>
+<div class="ex"><b class="t">例：60 km/h（16.67 m/s）、r = 0.305 m、i<sub>f</sub> = 4.1 のときのエンジン回転数</b>
+<div class="tbl"><table class="num">
+<tr><th>ギヤ</th><th>i<sub>g</sub></th><th>総減速比</th><th>N<sub>e</sub> [rpm]</th></tr>
+<tr><td>1 速</td><td>3.50</td><td>14.35</td><td>7,488（レッドゾーン超え：使えない）</td></tr>
+<tr><td>2 速</td><td>1.95</td><td>8.00</td><td>4,172</td></tr>
+<tr><td>3 速</td><td>1.30</td><td>5.33</td><td>2,781</td></tr>
+<tr><td>4 速</td><td>1.00</td><td>4.10</td><td>2,140</td></tr>
+<tr><td>5 速</td><td>0.80</td><td>3.28</td><td>1,712</td></tr>
+</table></div></div>
+<p><b>ポイント：エンジン回転数は運転者が直接決めているのではない。</b>アクセルで決めるのはトルク（力の大きさ）で、回転数は「車速 × 総減速比」で決まります。アクセルを踏むと回転数が上がるのは、トルクが増えて車速（または滑り）が増えた<b>結果</b>です。</p>
+
+<h2 id="s3">3. トルクと駆動力のつながり</h2>
+<p>トルクは回転数と逆に、下流へ行くほど減速比の分だけ大きくなります。</p>
+<div class="eq">F<sub>d</sub> = T<sub>e</sub> · i<sub>g</sub> · i<sub>f</sub> · η / r <span class="c">F<sub>d</sub>：駆動系が出そうとする駆動力 [N]、T<sub>e</sub>：エンジントルク [N·m]</span></div>
+<div class="ex"><b class="t">例：2 速（i<sub>g</sub> = 1.95）、エンジン 3,000 rpm・140 N·m のときの各段の値</b>
+<div class="tbl"><table class="num">
+<tr><th>位置</th><th>回転数 [rpm]</th><th>トルク [N·m]</th><th>計算</th></tr>
+<tr><td>エンジン（クランク軸）</td><td>3,000</td><td>140</td><td>—</td></tr>
+<tr><td>変速機の出力軸</td><td>1,538</td><td>265</td><td>3000 ÷ 1.95、140 × 1.95 × 0.97</td></tr>
+<tr><td>デフの出力（左右合計）</td><td>375</td><td>1,007</td><td>1538 ÷ 4.1、265 × 4.1 × 0.927</td></tr>
+<tr><td>駆動輪 1 本あたり</td><td>375</td><td>504</td><td>デフが左右に等分</td></tr>
+<tr><td>路面に伝わる駆動力</td><td colspan="2">F<sub>d</sub> = 1,007 / 0.305 ≈ <b>3,300 N</b>（車速 43 km/h）</td><td>全体の効率 0.9</td></tr>
+</table></div></div>
+<p>エンジンのトルクカーブ（回転数ごとの最大トルク）を、ギヤごとに「車速」と「駆動力」に読み替えたものが<b>駆動力線図</b>です。下の図は §11 の計算ツールの入力値から描いています。</p>
+<div class="chart"><h4>駆動力線図（全開時）と走行抵抗・タイヤの限界</h4><canvas id="cDF" height="320"></canvas><div class="tip"></div><div class="legend" id="dfLegend"></div></div>
+<ul>
+<li>各ギヤの曲線と<b>走行抵抗</b>の差が、加速に使える余力です。</li>
+<li>1 速の駆動力は乾燥路のタイヤ限界に近く、<b>濡れた路面や雪ではタイヤ限界を大きく超えます</b>。超えた分は加速にならず、タイヤが空転します（§6）。</li>
+</ul>
+
+<h2 id="s4">4. 出力は変速しても変わらない</h2>
+<p>出力（仕事率）P は「トルク × 角速度」です。変速機はトルクを i 倍にする代わりに回転を 1/i にするので、<b>出力そのものは増やせません</b>（効率の分だけ減る）。</p>
+<div class="eq">P = T<sub>e</sub> · ω<sub>e</sub> = (T<sub>e</sub> · i · η) · (ω<sub>e</sub> / i) / η = F<sub>d</sub> · v / η <span class="c">i = i<sub>g</sub> · i<sub>f</sub></span></div>
+<div class="ex"><b class="t">例</b>　§3 の例：エンジン出力 = 140 × 3000 × 2π/60 = 44.0 kW。路面では 3,300 N × 12.0 m/s ≈ 39.6 kW（= 44.0 × 0.9）。</div>
+<p>変速機は<b>「てこ」</b>のようなものです。てこは力を大きくできますが、その分だけ動く距離が短くなり、仕事は増えません。だから「速く走る」には、<b>出力が最大になる回転数付近を使い続けられるようにギヤを選ぶ</b>ことが大事になります（段数が多い AT や CVT が加速・燃費に有利な理由）。</p>
+
+<h2 id="s5">5. 発進：回転差を吸収する滑り要素</h2>
+<p>止まっている車では v = 0 なので、§2 の式ではエンジン回転数も 0 になってしまいます。しかしエンジンはアイドリング（約 700 rpm）以下では回り続けられません。そこで、<b>回っているエンジンと止まっているタイヤの回転差を吸収する部品</b>が必要になります。</p>
+<div class="tbl"><table>
+<tr><th>方式</th><th>回転差の吸収のしかた</th><th>発進時のトルク</th><th>損失</th></tr>
+<tr><td>MT・DCT の摩擦クラッチ</td><td>摩擦板を滑らせながら押し付ける（半クラッチ）</td><td>伝わるトルク ≒ エンジントルク（エンジン回転を保つように押し付けを調整）</td><td>滑り分の熱：T<sub>c</sub> × (ω<sub>e</sub> − ω<sub>入力軸</sub>)</td></tr>
+<tr><td>AT のトルクコンバータ</td><td>オイルの流れで動力を伝える。回転差があっても常に動力が伝わる</td><td><b>トルクを最大約 2 倍に増幅</b>（停止時：トルク比 1.8〜2.2）</td><td>流体の滑り。速度比が上がったらロックアップで直結</td></tr>
+<tr><td>CVT</td><td>トルコン（または発進クラッチ）＋変速比を連続的に変える</td><td>トルコンと同じ</td><td>同上</td></tr>
+<tr><td>電気モーター（参考）</td><td>回転 0 から最大トルクを出せるので不要</td><td>最大トルクを直接</td><td>—</td></tr>
+</table></div>
+<p>クラッチの伝えるトルクとその間のエンジン・車輪の動きは次の 2 本の式で表せます。</p>
+<div class="eq">J<sub>e</sub> · dω<sub>e</sub>/dt = T<sub>e</sub> − T<sub>c</sub> <span class="c">エンジン側：T<sub>c</sub>（クラッチトルク）が大きすぎるとエンジン回転が下がってエンスト</span></div>
+<div class="eq">J<sub>w</sub> · dω<sub>w</sub>/dt = T<sub>c</sub> · i · η − F<sub>x</sub> · r <span class="c">車輪側：クラッチが伝えたトルクで車輪が回り始める</span></div>
+<p>入力軸側の回転（ω<sub>w</sub> × i）がエンジン回転に追いついた瞬間に滑りがなくなり、以後は §2 の「回転数は車速で決まる」状態に入ります（<b>クラッチの締結</b>）。</p>
+<div class="ex"><b class="t">半クラッチで失われる熱の例</b>　エンジン 2,000 rpm・100 N·m で、入力軸が 0 → 2,000 rpm まで 1.5 秒で直線的に上がると、平均の回転差は 1,000 rpm（105 rad/s）。熱 ≒ 100 × 105 × 1.5 ≈ 16 kJ。坂道発進を繰り返すとクラッチが焼けるのはこの熱のためです。</div>
+
+<h2 id="s6">6. タイヤの限界と空転</h2>
+<p>タイヤが路面に伝えられる力には上限があります。駆動系が出そうとする力（§3）がそれを超えると、超えた分は車を押さずに<b>車輪を空回りさせる</b>ことに使われます。</p>
+<div class="eq">F<sub>x</sub> = μ(s) · F<sub>z,駆動輪</sub>　，　s = (r ω<sub>w</sub> − v) / (r ω<sub>w</sub>) <span class="c">s：スリップ率、μ(s)：スリップ率で変わる摩擦係数</span></div>
+<ul>
+<li>μ(s) は s ≈ 5〜20% でピークになり、それ以上滑ると<b>かえって下がります</b>（詳細は<a href="../vehicle-dynamics/note.html#s4">タイヤと車両運動 §4</a>）。</li>
+<li>F<sub>z,駆動輪</sub> は加速中に<b>荷重移動</b>で変わります。FF は加速すると前輪の荷重が減り、FR は後輪の荷重が増えます。</li>
+</ul>
+<p><b>空転すると鎖全体が連動して動きます。</b>車輪の回転が車速より速くなるので、クラッチがつながっていれば<b>エンジン回転数も急上昇</b>します（「タイヤが滑って回転だけ上がる」状態）。この回転上昇はエンジンと駆動系の慣性に運動エネルギーとして溜まり、路面が乾いた所に戻った瞬間に急に大きな駆動力として出てくることがあります。</p>
+<div class="eq">J<sub>eq</sub> · dω<sub>w</sub>/dt = F<sub>d</sub> · r − F<sub>x</sub> · r <span class="c">F<sub>d</sub> &gt; F<sub>x</sub> の分だけ車輪（とエンジン）が加速 ＝ 空転</span></div>
+<p>これを防ぐのが <b>TCS（トラクションコントロール）</b>です。車輪速センサーで s を見張り、ピーク付近を超えたらエンジントルクを下げたり、ブレーキで車輪を押さえたりします（§10）。</p>
+
+<h2 id="s7">7. 回転部品の慣性</h2>
+<p>車を加速させるには、車体を前に押すだけでなく、<b>エンジン・変速機・タイヤなど回転する部品の回転も速くする</b>必要があります。回転部品の慣性モーメント J は、車輪位置での「見かけの質量」に換算すると次のようになります。</p>
+<div class="eq">m<sub>eq</sub> = m + J<sub>w,全輪</sub> / r<sup>2</sup> + J<sub>e</sub> · (i<sub>g</sub> i<sub>f</sub>)<sup>2</sup> / r<sup>2</sup> <span class="c">エンジン側の慣性は減速比の<b>2 乗</b>で効く</span></div>
+<p>減速比の 2 乗がかかるのは、エンジン側は「i 倍速く回す」必要があり（エネルギーは速度の 2 乗）、さらに「i 倍のトルク」で押されるためです。</p>
+<div class="ex"><b class="t">例：J<sub>e</sub> = 0.15 kg·m²（クランク・フライホイール・クラッチ）、車輪 4 本で 3.6 kg·m²、r = 0.305 m、車重 1,300 kg</b>
+<div class="tbl"><table class="num">
+<tr><th>ギヤ</th><th>総減速比</th><th>追加の見かけ質量 [kg]</th><th>車重に対する割合</th></tr>
+<tr><td>1 速</td><td>14.35</td><td>371</td><td>29%</td></tr>
+<tr><td>2 速</td><td>8.00</td><td>142</td><td>11%</td></tr>
+<tr><td>3 速</td><td>5.33</td><td>85</td><td>6.5%</td></tr>
+<tr><td>4 速</td><td>4.10</td><td>66</td><td>5.1%</td></tr>
+<tr><td>5 速</td><td>3.28</td><td>56</td><td>4.3%</td></tr>
+</table></div></div>
+<p>低いギヤでは駆動力は大きいものの、その一部は「エンジンを回すこと」に取られます。軽いフライホイールや軽いホイールで加速が良くなるのはこのためです。</p>
+
+<h2 id="s8">8. 変速の瞬間に起きること</h2>
+<p>変速すると総減速比が変わるので、<b>車速は（ほぼ）そのままで、エンジン回転数だけが飛ぶ</b>ことになります。</p>
+<div class="eq">N<sub>e,後</sub> = N<sub>e,前</sub> · i<sub>g,後</sub> / i<sub>g,前</sub> <span class="c">例：1 速 6,000 rpm → 2 速：6,000 × 1.95 / 3.50 = 3,343 rpm</span></div>
+<p>エンジンは慣性を持つので、回転数を瞬時には変えられません。この回転差を誰かが吸収しなければなりません。</p>
+<div class="tbl"><table>
+<tr><th>方式</th><th>回転合わせのしかた</th><th>その間の駆動力</th></tr>
+<tr><td>MT</td><td>クラッチを切って、シンクロ（同期装置）の摩擦で変速機内の回転を合わせる。エンジンは自然に回転が落ちる</td><td>0（トルクが途切れる）</td></tr>
+<tr><td>AT・DCT</td><td>2 つのクラッチを掛け替えながら滑らせて回転を合わせる（トルクフェーズ → イナーシャフェーズ）</td><td>途切れないが、エンジンのトルクダウンが必要</td></tr>
+<tr><td>CVT</td><td>変速比を連続的に変えるので回転の飛びがない</td><td>連続</td></tr>
+</table></div>
+<p>アップシフトでエンジン回転を 6,000 → 3,343 rpm に下げるとき、エンジン側の慣性が持っている運動エネルギーの差は ½ × 0.15 × (278 rad/s)² ≈ <b>5.8 kJ</b> です。このエネルギーを急に車輪へ流すと<b>変速ショック</b>（ガクッという衝撃）になるため、AT・DCT では変速中にエンジンの点火時期を遅らせてトルクを一時的に下げます（<b>トルクダウン</b>）。詳しくは<a href="../transmission-shift-control/note.html">変速制御（応用編 T1）</a>。</p>
+
+<h2 id="s9">9. 逆向きの連動（タイヤ → エンジン）</h2>
+<p>鎖は双方向につながっているので、<b>タイヤ側の出来事もエンジンに伝わります</b>。</p>
+<div class="tbl"><table>
+<tr><th>タイヤ・車両側の出来事</th><th>エンジン・変速機側への影響</th><th>関係する制御</th></tr>
+<tr><td>上り坂で走行抵抗が増える</td><td>車速が落ち → エンジン回転が下がる → トルク不足ならシフトダウン</td><td>AT の変速線図（アクセル開度と車速でギヤを決める）</td></tr>
+<tr><td>アクセルを離す（下り坂）</td><td>タイヤがエンジンを回す向きにトルクが流れる → <b>エンジンブレーキ</b>（燃料カット中もポンプ損失・摩擦で抵抗）</td><td>燃料カット、ブリッピング</td></tr>
+<tr><td>低 μ 路で駆動輪が空転</td><td>エンジン回転が急上昇</td><td>TCS のトルクダウン（§10）</td></tr>
+<tr><td>急ブレーキで車輪がロックしかける</td><td>クラッチ直結のままだとエンジンも止められてエンスト</td><td>AT はロックアップ解除、MT は運転者がクラッチを切る</td></tr>
+<tr><td>シフトダウンで回転を合わせずにつなぐ</td><td>エンジン慣性で後輪が急に減速 → FR では後輪が滑りスピンの危険</td><td>回転合わせ（自動ブリッピング）、スリッパークラッチ（二輪）</td></tr>
+<tr><td>段差で車輪の回転が揺れる</td><td>駆動系のねじれ振動（ばね＝ドライブシャフト、質量＝エンジン）で車体が前後に揺れる</td><td>駆動系の制振制御（トルクを細かく補正）</td></tr>
+</table></div>
+
+<h2 id="s10">10. 制御の連携（ECU 間の協調）</h2>
+<p>現代の車では、エンジン・変速機・ブレーキがそれぞれ専用の <b>ECU</b>（電子制御ユニット：小さなコンピューター）で制御され、<b>CAN</b>（車内の通信ネットワーク）で 10〜20 ms ごとに情報をやり取りしながら連動しています。</p>
+<figure>
+<svg viewBox="0 0 900 300" width="900" role="img" aria-label="トルク要求の調停">
+<defs><marker id="ar2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="var(--fg)"/></marker></defs>
+<g font-size="13" text-anchor="middle">
+<rect x="10" y="20" width="170" height="44" rx="6" class="f3"/><text x="95" y="47">アクセル開度（運転者）</text>
+<rect x="10" y="80" width="170" height="44" rx="6" class="f3"/><text x="95" y="107">ACC（車間距離制御）</text>
+<rect x="10" y="150" width="170" height="44" rx="6" class="f1"/><text x="95" y="171">変速機 ECU</text><text x="95" y="187" font-size="11">変速中のトルクダウン要求</text>
+<rect x="10" y="210" width="170" height="44" rx="6" class="f1"/><text x="95" y="231">ブレーキ ECU（TCS・ESC）</text><text x="95" y="247" font-size="11">空転・横滑り時の上限要求</text>
+<rect x="290" y="60" width="200" height="80" rx="8" class="f2"/><text x="390" y="92">① 最大値選択</text><text x="390" y="114" font-size="11">運転者と ACC の大きい方</text>
+<rect x="290" y="170" width="200" height="80" rx="8" class="f2"/><text x="390" y="202">② 最小値選択</text><text x="390" y="224" font-size="11">安全側の上限で頭打ち</text>
+<rect x="590" y="120" width="140" height="80" rx="8" class="f2"/><text x="660" y="152">エンジン ECU</text><text x="660" y="174" font-size="11">吸気量・点火・燃料で</text><text x="660" y="190" font-size="11">目標トルクを実現</text>
+<rect x="780" y="120" width="110" height="80" rx="8" class="f3"/><text x="835" y="158">駆動輪</text><text x="835" y="178" font-size="11">（変速機経由）</text>
+<g stroke="var(--fg)" stroke-width="1.6" fill="none" marker-end="url(#ar2)">
+<path d="M180 42 H240 V85 H288"/><path d="M180 102 H240 V115 H288"/><path d="M390 140 V168"/><path d="M180 172 H240 V195 H288"/><path d="M180 232 H240 V225 H288"/><path d="M490 210 H540 V160 H588"/><path d="M730 160 H778"/>
+<path d="M835 200 V280 H95 V256" stroke-dasharray="5 4"/></g>
+<text x="460" y="295" font-size="11" fill="var(--muted)">車輪速・車速・ギヤ段などのフィードバック（CAN で共有）</text>
+</g></svg>
+<figcaption>図 2　トルクベース制御の調停（アービトレーション）。要求を集めて 1 つの目標トルクに決め、エンジン ECU が実現する</figcaption>
+</figure>
+<ul>
+<li><b>トルクベース制御</b>：アクセル開度を直接スロットル開度にするのではなく、まず「目標トルク」に変換し、他の ECU からの要求と調停してから、エンジンが吸気量・点火時期・燃料噴射で実現する考え方。複数の要求を同じ単位（トルク）で比べられるのが利点です。</li>
+<li><b>応答の速さの使い分け</b>：吸気量でトルクを下げると 0.1〜0.3 秒かかる（吸気管の空気が入れ替わるまで）。点火時期の遅角や燃料カットなら次の燃焼（数 ms）で下がるので、変速中や TCS の急なトルクダウンにはこちらを使います。</li>
+<li><b>ブレーキとの併用</b>：TCS は左右片方の空転にはブレーキで空転側を押さえ（デフの弱点を補う、<a href="../driveline/note.html#s4">ドライブライン §4</a>）、両輪の空転にはエンジントルクを下げます。</li>
+</ul>
+<div class="tbl"><table>
+<tr><th>CAN でやり取りされる主な信号</th><th>送り手 → 受け手</th><th>使い道</th></tr>
+<tr><td>エンジン回転数・実トルク</td><td>エンジン → 変速機・ブレーキ</td><td>変速の油圧決め、TCS の制御量</td></tr>
+<tr><td>ギヤ段・変速中フラグ・トルクダウン要求</td><td>変速機 → エンジン</td><td>変速ショックの低減</td></tr>
+<tr><td>車輪速（4 輪）・TCS トルク上限</td><td>ブレーキ → エンジン・変速機</td><td>空転の抑制、車速の算出</td></tr>
+<tr><td>アクセル開度・ブレーキ踏み込み</td><td>ペダルのセンサー → 各 ECU</td><td>運転者の意図</td></tr>
+</table></div>
+<p class="note">通信の遅れや周期が制御に与える影響は <a href="../ee-architecture/note.html">E/E アーキテクチャ学習ノート</a> を参照。</p>
+
+<h2 id="s11">11. 計算ツール：発進から加速までの連動シミュレーション</h2>
+<p>クラッチ発進 → 締結 → 自動シフトアップ と進む MT（自動で操作する AMT を想定）の FF 車について、<b>エンジン・変速機・タイヤ・車体を同時に</b>計算します。路面を雪にしたり、TCS を切ったりして、空転がエンジン回転にどう跳ね返るかを見てください。</p>
+<div class="calc">
+<div><label>アクセル開度 [%]</label><input id="acc" type="number" value="100" min="10" max="100" step="5"></div>
+<div><label>路面</label><select id="road"><option value="0">乾燥アスファルト</option><option value="1" selected>湿潤アスファルト</option><option value="2">雪</option></select></div>
+<div><label>TCS（トラクションコントロール）</label><select id="tcs"><option value="1">あり</option><option value="0">なし</option></select></div>
+<div><label>発進時のエンジン回転数 [rpm]（全開時）</label><input id="nl" type="number" value="3000" step="100"></div>
+<div><label>シフトアップ回転数 [rpm]（全開時）</label><input id="ns" type="number" value="6000" step="100"></div>
+<div><label>変速にかかる時間 [s]</label><input id="ts" type="number" value="0.35" step="0.05"></div>
+<div><label>トルクカーブの回転数 [rpm]</label><input id="tn" value="1000,2000,3000,4000,4400,5000,6000,6500"></div>
+<div><label>トルクカーブの最大トルク [N·m]</label><input id="tt" value="105,120,132,141,145,142,130,118"></div>
+<div><label>変速比（1 速から）</label><input id="ig" value="3.5,1.95,1.3,1.0,0.8"></div>
+<div><label>終減速比 i<sub>f</sub></label><input id="if" type="number" value="4.1" step="0.1"></div>
+<div><label>伝達効率 η</label><input id="eta" type="number" value="0.9" step="0.01"></div>
+<div><label>タイヤ半径 r [m]</label><input id="r" type="number" value="0.305" step="0.005"></div>
+<div><label>車両質量 m [kg]</label><input id="m" type="number" value="1300" step="50"></div>
+<div><label>前輪の荷重配分（静止時）</label><input id="wf" type="number" value="0.6" step="0.02"></div>
+<div><label>重心高さ h / ホイールベース L [m]</label><input id="hl" value="0.55,2.6"></div>
+<div><label>慣性 J<sub>e</sub> / 車輪 1 本 J<sub>w</sub> [kg·m²]</label><input id="jj" value="0.15,0.9"></div>
+</div>
+<div class="kpi" id="kpi"></div>
+<div class="chart"><h4>速度：車体の速度 と 駆動輪の周速（r·ω）</h4><canvas id="cV" height="250"></canvas><div class="tip"></div><div class="legend" id="lgV"></div></div>
+<div class="chart"><h4>エンジン回転数（カーソルを合わせるとギヤ段も表示）</h4><canvas id="cN" height="230"></canvas><div class="tip"></div><div class="legend" id="lgN"></div></div>
+<div class="chart"><h4>力：駆動系が出そうとする力・タイヤが実際に出した力・タイヤの限界</h4><canvas id="cF" height="250"></canvas><div class="tip"></div><div class="legend" id="lgF"></div></div>
+<div id="out"></div>
+<div class="ex"><b class="t">見どころ</b>
+<ul style="margin:.3em 0">
+<li><b>湿潤路・TCS なし</b>：1 速で駆動力がタイヤ限界を超え、周速が車速を大きく上回る（空転）。同時にエンジン回転がすぐシフト回転数に届き、早めにシフトアップしてしまう。</li>
+<li><b>TCS あり</b>：エンジントルクが下げられ、スリップ率がピーク付近に保たれる。空転より加速が良くなることが多い。発進直後に駆動力が細かく上下するのは、TCS が「下げる → 戻す」を繰り返して限界を探っているため。</li>
+<li><b>乾燥路</b>：変速の瞬間に駆動力が 0 になり（MT・AMT の特徴）、エンジン回転が段差状に落ちる（§8）。</li>
+</ul></div>
+<p class="note">モデルの前提：発進中はエンジン回転を一定に保つようにクラッチを滑らせる（伝達トルク ＝ エンジントルク）。締結後はエンジンから車輪まで 1 つの回転体（慣性 J<sub>w</sub>×2 + J<sub>e</sub>·i²）。変速中はクラッチを切って駆動力 0、変速の最後にシンクロで回転を合わせる。タイヤは Burckhardt モデル（<a href="../vehicle-dynamics/note.html#s4">タイヤと車両運動 §4</a>）、荷重移動を考慮。TCS はスリップ率がピークを超えた量に応じてエンジントルクを下げる簡易モデル。走行抵抗は転がり抵抗 0.012 と CdA = 0.65 m²。アクセル開度は全開トルクに掛けるだけの簡略化です。</p>
+
+</div>
+<script>
+const $=id=>document.getElementById(id);
+const dark=matchMedia('(prefers-color-scheme: dark)');
+const css=n=>getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+const G=9.81,TAU=2*Math.PI;
+function prep(cv){const dpr=window.devicePixelRatio||1,w=cv.clientWidth,h=+cv.getAttribute('height');cv.width=w*dpr;cv.height=h*dpr;cv.style.height=h+'px';const c=cv.getContext('2d');c.setTransform(dpr,0,0,dpr,0,0);c.clearRect(0,0,w,h);c.font='12px "Yu Gothic UI",sans-serif';return {c,w,h};}
+const ticks=(lo,hi,n)=>{const st=Math.pow(10,Math.floor(Math.log10((hi-lo)/n)));const s=[1,2,2.5,5,10].map(m=>m*st).find(s=>(hi-lo)/s<=n)||st*10;const a=[];for(let x=Math.ceil(lo/s)*s;x<=hi+1e-9;x+=s)a.push(+x.toFixed(6));return a;};
+function frame(c,box,xr,yr,xl,yl){
+  const {l,t,r,b}=box,X=x=>l+(x-xr[0])/(xr[1]-xr[0])*(r-l),Y=y=>b-(y-yr[0])/(yr[1]-yr[0])*(b-t);
+  c.strokeStyle=css('--grid');c.lineWidth=1;c.fillStyle=css('--muted');c.textAlign='right';c.textBaseline='middle';
+  ticks(yr[0],yr[1],5).forEach(y=>{c.beginPath();c.moveTo(l,Y(y));c.lineTo(r,Y(y));c.stroke();c.fillText(y,l-5,Y(y));});
+  c.textAlign='center';c.textBaseline='top';ticks(xr[0],xr[1],7).forEach(x=>c.fillText(x,X(x),b+5));
+  c.strokeStyle=css('--muted');c.beginPath();c.moveTo(l,b);c.lineTo(r,b);c.stroke();
+  c.fillText(xl,(l+r)/2,b+20);c.save();c.translate(12,(t+b)/2);c.rotate(-Math.PI/2);c.fillText(yl,0,-6);c.restore();
+  return {X,Y};
+}
+function tip(cv,html,x,y){const t=cv.parentNode.querySelector('.tip');if(!html){t.style.display='none';return;}t.innerHTML=html;t.style.display='block';const pw=cv.parentNode.clientWidth;t.style.left=Math.max(4,Math.min(x+14,pw-t.offsetWidth-4))+'px';t.style.top=(y+10)+'px';}
+function line(c,pts,X,Y,col,w,dash){c.strokeStyle=col;c.lineWidth=w;c.lineJoin='round';c.setLineDash(dash||[]);c.beginPath();pts.forEach(([x,y],k)=>k?c.lineTo(X(x),Y(y)):c.moveTo(X(x),Y(y)));c.stroke();c.setLineDash([]);}
+const lg=(id,items)=>{$(id).innerHTML=items.map(([n,col,d])=>`<span><i style="border-top:2px ${d||'solid'} var(${col})"></i>${n}</span>`).join('');};
+
+// ---- タイヤ（Burckhardt）
+const ROADS=[{n:'乾燥',c:[1.2801,23.99,0.52]},{n:'湿潤',c:[0.857,33.822,0.347]},{n:'雪',c:[0.1946,94.129,0.0646]}];
+const muS=(c,s)=>{const a=Math.abs(s);return Math.sign(s)*(c[0]*(1-Math.exp(-c[1]*a))-c[2]*a);};
+ROADS.forEach(rd=>{let pk=[0,0];for(let s=0;s<=1;s+=0.0005){const m=muS(rd.c,s);if(m>pk[1])pk=[s,m];}rd.sp=pk[0];rd.mp=pk[1];});
+
+// ---- 入力
+function params(){
+  const g=id=>parseFloat($(id).value),pair=id=>$(id).value.split(',').map(Number);
+  const tn=pair('tn'),tt=pair('tt'),pts=[];
+  for(let k=0;k<Math.min(tn.length,tt.length);k++) if(isFinite(tn[k])&&isFinite(tt[k])) pts.push([tn[k],tt[k]]);
+  pts.sort((a,b)=>a[0]-b[0]);
+  const [h,L]=pair('hl'),[Je,Jw]=pair('jj');
+  return {pts,gears:pair('ig').filter(x=>x>0),fi:g('if'),eta:g('eta'),r:g('r'),m:g('m'),wf:g('wf'),h,L,Je,Jw,
+    acc:Math.min(1,Math.max(0.05,g('acc')/100)),road:ROADS[+$('road').value],tcs:$('tcs').value==='1',nl:g('nl'),ns:g('ns'),ts:Math.max(0.05,g('ts'))};
+}
+function tmax(p,N){const a=p.pts;if(!a.length)return 0;if(N<=a[0][0])return a[0][1];if(N>a[a.length-1][0])return 0;
+  for(let k=1;k<a.length;k++)if(N<=a[k][0]){const t=(N-a[k-1][0])/(a[k][0]-a[k-1][0]);return a[k-1][1]+t*(a[k][1]-a[k-1][1]);}}
+const resist=(p,v)=>0.012*p.m*G+0.5*1.2*0.65*v*v;
+const ffLimit=(p,mu)=>mu*p.m*G*p.wf/(1+mu*p.h/p.L); // 荷重移動込みの FF 限界駆動力
+const toRpm=w=>w*60/TAU;
+
+// ---- §3 駆動力線図
+function dfChart(p){
+  const cv=$('cDF'),{c,w,h}=prep(cv),box={l:56,t:12,r:w-14,b:h-42};
+  if(!p.pts.length||!p.gears.length)return;
+  const nMin=p.pts[0][0],nMax=p.pts[p.pts.length-1][0];
+  const curves=p.gears.map(g=>{const i=g*p.fi,pts=[];for(let N=nMin;N<=nMax+1e-6;N+=(nMax-nMin)/80){pts.push([N*TAU/60/i*p.r*3.6,tmax(p,N)*i*p.eta/p.r]);}return pts;});
+  const vMax=Math.max(...curves.map(cc=>cc[cc.length-1][0])),fMax=Math.max(...curves[0].map(q=>q[1]),ffLimit(p,ROADS[0].mp))*1.08;
+  const {X,Y}=frame(c,box,[0,Math.ceil(vMax/20)*20],[0,fMax],'車速 [km/h]','駆動力 [N]');
+  curves.forEach((cc,k)=>{line(c,cc,X,Y,css('--acc'),2);const q=cc[Math.floor(cc.length*0.55)];c.fillStyle=css('--acc');c.textAlign='center';c.textBaseline='bottom';c.fillText(`${k+1}速`,X(q[0]),Y(q[1])-4);});
+  const rp=[];for(let v=0;v<=vMax;v+=2)rp.push([v,resist(p,v/3.6)]);line(c,rp,X,Y,css('--acc2'),2,[8,4]);
+  ROADS.forEach((rd,k)=>{const F=ffLimit(p,rd.mp);line(c,[[0,F],[vMax,F]],X,Y,css('--acc3'),1.5,[2,3]);c.fillStyle=css('--acc3');c.textAlign='right';c.textBaseline='bottom';c.fillText(`タイヤ限界（${rd.n}）`,X(vMax)-2,Y(F)-2);});
+  lg('dfLegend',[['各ギヤの駆動力（全開）','--acc'],['走行抵抗（平坦路）','--acc2','dashed'],['FF のタイヤ限界（荷重移動込み）','--acc3','dotted']]);
+  const snap=c.getImageData(0,0,cv.width,cv.height);
+  cv.onmousemove=e=>{const rc=cv.getBoundingClientRect(),mx=e.clientX-rc.left;const v=Math.max(0,(mx-box.l)/(box.r-box.l)*Math.ceil(vMax/20)*20);
+    c.putImageData(snap,0,0);c.strokeStyle=css('--muted');c.lineWidth=1;c.beginPath();c.moveTo(X(v),box.t);c.lineTo(X(v),box.b);c.stroke();
+    let html=`<b>${v.toFixed(0)} km/h</b>（走行抵抗 ${resist(p,v/3.6).toFixed(0)} N）`;
+    p.gears.forEach((g,k)=>{const i=g*p.fi,N=v/3.6/p.r*i*60/TAU;if(N<nMin||N>nMax)return;const F=tmax(p,N)*i*p.eta/p.r;html+=`<br>${k+1}速：${N.toFixed(0)} rpm、${F.toFixed(0)} N`;});
+    tip(cv,html,X(v),e.clientY-rc.top);};
+  cv.onmouseleave=()=>{c.putImageData(snap,0,0);tip(cv);};
+}
+
+// ---- §11 連動シミュレーション
+function simulate(p){
+  const dt=0.0001,T=20,rec=0.02,nG=p.gears.length,nMax=p.pts.length?p.pts[p.pts.length-1][0]:6500;
+  const nl=1000+p.acc*(p.nl-1000),ns=Math.min(nMax,2500+p.acc*(p.ns-2500)),mv=p.m+2*p.Jw/(p.r*p.r);
+  let v=0,w=0,a=0,k=0,ph='launch',st=0,Ne=nl,Nfrom=0,kT=1,x=0;
+  const out={t:[],v:[],u:[],N:[],g:[],Fd:[],Fx:[],Fl:[],s:[],kT:[],ph:[],shifts:[],t60:null,t100:null,smax:0,tSpin:0,tTcs:0};
+  let next=0;
+  for(let t=0;t<=T;t+=dt){
+    const i=p.gears[k]*p.fi;
+    const Fz=Math.max(0,p.m*G*p.wf-p.m*a*p.h/p.L);
+    const u=w*p.r,s=(u-v)/Math.max(u,v,2);
+    const Fx=muS(p.road.c,s)*Fz;
+    let Te=0,J,Ta;
+    if(ph==='launch'){Ne=nl;Te=p.acc*tmax(p,Ne)*kT;Ta=Te*i*p.eta;J=2*p.Jw;if(toRpm(w*i)>=nl){ph='lock';}}
+    else if(ph==='lock'){Ne=toRpm(w*i);Te=Ne>nMax?0:p.acc*tmax(p,Ne)*kT;Ta=Te*i*p.eta;J=2*p.Jw+p.Je*i*i;
+      if(Ne>=ns&&k<nG-1){ph='shift';st=0;Nfrom=Ne;out.shifts.push({t,g:k+1,v,N:Ne});}}
+    else{ // shift：クラッチを切って駆動力 0
+      st+=dt;Ta=0;J=2*p.Jw;const iN=p.gears[k+1]*p.fi;Ne=Nfrom+(toRpm(w*iN)-Nfrom)*Math.min(1,st/p.ts);
+      if(st>=p.ts){k++;ph='lock';}}
+    // TCS：スリップ率がピークを超えたらエンジントルクを下げる
+    if(p.tcs){const e=(s-p.road.sp)/p.road.sp;kT+=dt*(e>0?-6*Math.min(e,3):1.5);kT=Math.min(1,Math.max(0.05,kT));if(kT<0.999)out.tTcs+=dt;}
+    const dw=(Ta-Fx*p.r)/J;
+    a=(Fx-resist(p,v))/mv;
+    w=Math.max(0,w+dw*dt);v=Math.max(0,v+a*dt);x+=v*dt;
+    if(ph==='lock'&&toRpm(w*p.gears[k]*p.fi)<nl*0.9&&k===0){ph='launch';} // 低速に戻ったら再び半クラッチ
+    if(s>0.2)out.tSpin+=dt;out.smax=Math.max(out.smax,s);
+    if(!out.t60&&v>=60/3.6)out.t60=t;if(!out.t100&&v>=100/3.6)out.t100=t;
+    if(t>=next-1e-9){next+=rec;out.t.push(t);out.v.push(v*3.6);out.u.push(u*3.6);out.N.push(Ne);out.g.push(ph==='shift'?k+1.5:k+1);
+      out.Fd.push(Ta/p.r);out.Fx.push(Fx);out.Fl.push(p.road.mp*Fz);out.s.push(s);out.kT.push(kT);out.ph.push(ph);}
+  }
+  return out;
+}
+function tsChart(id,sim,series,yl,lgId,yMaxFix){
+  const cv=$(id),{c,w,h}=prep(cv),box={l:56,t:12,r:w-14,b:h-42};
+  const ymax=yMaxFix||Math.max(1,...series.flatMap(sr=>sim[sr.k]))*1.08;
+  const {X,Y}=frame(c,box,[0,sim.t[sim.t.length-1]],[0,ymax],'時間 [s]',yl);
+  // 変速中の帯
+  c.fillStyle=css('--band');sim.ph.forEach((ph,j)=>{if(ph==='shift'&&j>0)c.fillRect(X(sim.t[j-1]),box.t,X(sim.t[j])-X(sim.t[j-1])+0.5,box.b-box.t);});
+  series.forEach(sr=>line(c,sim.t.map((t,j)=>[t,sim[sr.k][j]]),X,Y,css(sr.col),2,sr.dash));
+  lg(lgId,series.map(sr=>[sr.n,sr.col,sr.dash?(sr.dash[0]>4?'dashed':'dotted'):'solid']).concat([['変速中（駆動力 0）','--acc2']]));
+  $(lgId).lastChild.querySelector('i').style.cssText='width:14px;height:10px;border:0;background:var(--band)';
+  const snap=c.getImageData(0,0,cv.width,cv.height);
+  cv.onmousemove=e=>{const rc=cv.getBoundingClientRect(),mx=e.clientX-rc.left;const j=Math.max(0,Math.min(sim.t.length-1,Math.round((mx-box.l)/(box.r-box.l)*(sim.t.length-1))));
+    c.putImageData(snap,0,0);c.strokeStyle=css('--muted');c.lineWidth=1;c.beginPath();c.moveTo(X(sim.t[j]),box.t);c.lineTo(X(sim.t[j]),box.b);c.stroke();
+    const g=sim.g[j],gs=g%1?`${g-0.5}→${g+0.5}速 変速中`:`${g}速${sim.ph[j]==='launch'?'（半クラッチ）':''}`;
+    let html=`<b>t = ${sim.t[j].toFixed(2)} s</b>　${gs}`;
+    series.forEach(sr=>{c.fillStyle=css(sr.col);c.beginPath();c.arc(X(sim.t[j]),Y(sim[sr.k][j]),4,0,7);c.fill();html+=`<br>${sr.n}：${sim[sr.k][j].toFixed(sr.k==='s'?3:0)}`;});
+    html+=`<br>スリップ率：${(sim.s[j]*100).toFixed(1)}%　TCS トルク倍率：${sim.kT[j].toFixed(2)}`;
+    tip(cv,html,X(sim.t[j]),e.clientY-rc.top);};
+  cv.onmouseleave=()=>{c.putImageData(snap,0,0);tip(cv);};
+}
+function calc(){
+  const p=params();dfChart(p);
+  if(!p.pts.length||!p.gears.length)return;
+  const sim=simulate(p);
+  $('kpi').innerHTML=`<div><small>0-60 km/h</small><b>${sim.t60?sim.t60.toFixed(2)+' s':'未到達'}</b></div>
+<div><small>0-100 km/h</small><b>${sim.t100?sim.t100.toFixed(2)+' s':'未到達'}</b></div>
+<div><small>最大スリップ率</small><b>${(sim.smax*100).toFixed(0)} %</b><small>路面のピーク ${(p.road.sp*100).toFixed(0)} %</small></div>
+<div><small>空転時間（スリップ率 20% 超）</small><b>${sim.tSpin.toFixed(2)} s</b></div>
+<div><small>TCS がトルクを下げた時間</small><b>${p.tcs?sim.tTcs.toFixed(2)+' s':'—'}</b></div>`;
+  tsChart('cV',sim,[{k:'v',n:'車体の速度 [km/h]',col:'--acc'},{k:'u',n:'駆動輪の周速 r·ω [km/h]',col:'--acc2',dash:[8,4]}],'速度 [km/h]','lgV');
+  tsChart('cN',sim,[{k:'N',n:'エンジン回転数 [rpm]',col:'--acc4'}],'回転数 [rpm]','lgN');
+  tsChart('cF',sim,[{k:'Fd',n:'駆動系が出そうとする力 [N]',col:'--acc'},{k:'Fx',n:'タイヤが出した力 [N]',col:'--acc3'},{k:'Fl',n:'タイヤの限界 μ<sub>peak</sub>·F<sub>z</sub> [N]',col:'--acc2',dash:[2,3]}],'力 [N]','lgF');
+  let h='<div class="tbl"><table class="num"><tr><th>シフトアップ</th><th>時刻 [s]</th><th>車速 [km/h]</th><th>変速前の回転数 [rpm]</th><th>変速後の回転数 [rpm]</th></tr>';
+  sim.shifts.forEach(s=>{h+=`<tr><td>${s.g}速 → ${s.g+1}速</td><td>${s.t.toFixed(2)}</td><td>${(s.v*3.6).toFixed(1)}</td><td>${s.N.toFixed(0)}</td><td>${(s.N*p.gears[s.g]/p.gears[s.g-1]).toFixed(0)}</td></tr>`;});
+  $('out').innerHTML=h+'</table></div>';
+}
+document.querySelectorAll('.calc input,.calc select').forEach(e=>e.addEventListener('input',calc));
+addEventListener('resize',calc);dark.addEventListener('change',calc);
+calc();
+</script>
+</body>
+</html>
