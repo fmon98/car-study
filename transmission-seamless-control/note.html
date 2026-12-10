@@ -1,0 +1,443 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>シームレス変速の制御設計学習ノート</title>
+<style>
+:root{--bg:#fbfaf7;--fg:#1f2328;--muted:#5b6470;--line:#d9d5cc;--acc:#1f5fa8;--acc2:#b8561d;--acc3:#2f7d4a;--acc4:#7a4fb0;--box:#f1eee7;--eq:#eef3fa;--grid:#e4e0d8;--band:rgba(184,86,29,.13);--band2:rgba(31,95,168,.10);--band3:rgba(47,125,74,.13)}
+@media (prefers-color-scheme:dark){:root{--bg:#17191c;--fg:#e6e6e3;--muted:#a3a9b1;--line:#3a3d42;--acc:#79aef0;--acc2:#f0a06b;--acc3:#6cc58a;--acc4:#b896e8;--box:#212328;--eq:#1d2633;--grid:#2c2f34;--band:rgba(240,160,107,.16);--band2:rgba(121,174,240,.13);--band3:rgba(108,197,138,.15)}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.8 "Yu Gothic UI","Meiryo",sans-serif}
+.wrap{max-width:920px;margin:0 auto;padding:24px 16px 80px}
+h1{font-size:1.9em;margin:.2em 0 .1em}
+h2{font-size:1.4em;margin:2.2em 0 .6em;padding-bottom:.2em;border-bottom:2px solid var(--acc)}
+h3{font-size:1.12em;margin:1.6em 0 .4em;color:var(--acc)}
+.lead{color:var(--muted)}
+nav{background:var(--box);border:1px solid var(--line);border-radius:8px;padding:12px 18px;margin:20px 0}
+nav ol{margin:0;padding-left:1.4em;columns:2}
+nav a,.lead a{color:var(--acc);text-decoration:none}
+.eq{background:var(--eq);border-left:4px solid var(--acc);padding:10px 16px;margin:12px 0;font-family:"Cambria Math","Cambria","Times New Roman",serif;font-size:1.12em;overflow-x:auto;white-space:nowrap}
+.eq .c{font-family:"Yu Gothic UI",sans-serif;font-size:.8em;color:var(--muted);margin-left:1.2em}
+.var{font-size:.92em;color:var(--muted);margin:-4px 0 12px 4px}
+.ex{background:var(--box);border:1px solid var(--line);border-left:4px solid var(--acc2);border-radius:6px;padding:10px 16px;margin:14px 0}
+.ex b.t{color:var(--acc2)}
+table{border-collapse:collapse;width:100%;margin:10px 0;font-size:.95em}
+th,td{border:1px solid var(--line);padding:6px 10px;text-align:left;vertical-align:top}
+th{background:var(--box)}
+.tbl{overflow-x:auto}
+figure{margin:16px 0;text-align:center}
+figure svg{max-width:100%;height:auto}
+figcaption{font-size:.9em;color:var(--muted)}
+svg text{fill:var(--fg);font-family:"Yu Gothic UI",sans-serif}
+.s{stroke:var(--fg);fill:none;stroke-width:2}
+.f1{fill:var(--acc);opacity:.25;stroke:var(--acc);stroke-width:2}
+.f2{fill:var(--acc2);opacity:.25;stroke:var(--acc2);stroke-width:2}
+.f3{fill:var(--acc3);opacity:.25;stroke:var(--acc3);stroke-width:2}
+.f4{fill:var(--acc4);opacity:.25;stroke:var(--acc4);stroke-width:2}
+.calc{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px;background:var(--box);padding:14px;border-radius:8px;border:1px solid var(--line)}
+.calc label{font-size:.9em;color:var(--muted);display:block}
+.calc input,.calc select{width:100%;padding:5px 8px;font-size:1em;border:1px solid var(--line);border-radius:4px;background:var(--bg);color:var(--fg)}
+.calc label.ck{display:flex;gap:6px;align-items:center;color:var(--fg)}
+.calc label.ck input{width:auto}
+.btns{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0}
+.btns button{font:inherit;font-size:.9em;padding:4px 12px;border:1px solid var(--line);border-radius:6px;background:var(--box);color:var(--fg);cursor:pointer}
+.btns button:hover{border-color:var(--acc)}
+.num td:nth-child(n+2){text-align:right;font-variant-numeric:tabular-nums}
+.note{font-size:.9em;color:var(--muted)}
+.chart{position:relative;background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:8px;margin:12px 0}
+.chart h4{margin:0 0 4px;font-size:.95em}
+.chart canvas{width:100%;display:block}
+.tip{position:absolute;pointer-events:none;background:var(--box);border:1px solid var(--line);border-radius:6px;padding:4px 8px;font-size:.82em;line-height:1.5;display:none;white-space:nowrap;box-shadow:0 2px 6px rgba(0,0,0,.15);z-index:2}
+.legend{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:.82em;color:var(--muted);margin-top:4px;align-items:center}
+.legend i{display:inline-block;width:20px;height:0;margin-right:4px;vertical-align:middle}
+.legend b.sw{display:inline-block;width:12px;height:12px;border-radius:2px;margin-right:4px;vertical-align:-1px}
+.kpi{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin:12px 0}
+.kpi div{background:var(--box);border:1px solid var(--line);border-radius:8px;padding:8px 12px}
+.kpi small{display:block;color:var(--muted);font-size:.82em}
+.kpi b{font-size:1.5em;font-variant-numeric:tabular-nums}
+.warn{color:#d0402c;font-weight:bold}
+.eq .c{display:block;margin:4px 0 0;white-space:normal}
+@media print{.eq{white-space:normal;overflow:visible}.tbl{overflow:visible}.chart,.kpi div,.calc,.eq,.tbl,table tr,figure,svg{break-inside:avoid}h2,h3,h4{break-after:avoid}.btns{display:none}}
+pre{background:var(--box);border:1px solid var(--line);border-radius:6px;padding:10px 14px;overflow-x:auto;font-size:.84em;line-height:1.55;margin:12px 0}
+code{font-family:Consolas,"BIZ UDGothic",monospace}
+pre .cm{color:var(--acc3)}
+@media print{pre{white-space:pre-wrap;break-inside:avoid}}
+</style>
+</head>
+<body>
+<div class="wrap">
+<div style="font-size:.9em;margin:0 0 4px"><a href="../index.html" style="color:var(--acc);text-decoration:none">← トップ（目次）へ戻る</a></div>
+<h1>トランスミッション応用編 T5：シームレス変速の制御設計 学習ノート</h1>
+<p class="lead">T4 で見たとおり、ドグ式シームレス機構は「どのドグを、どの順番で、いつ動かすか」を間違えなければトルクを途切れさせずに変速できますが、衝撃をやわらげる仕組みを機構が持っていません。このノートでは、TCU（Transmission Control Unit：変速機の ECU）が行う制御を、<b>変速シーケンス（状態遷移）</b>、<b>アクチュエータの制御</b>、<b>かみ込みの検出</b>、<b>エンジンとのトルク協調</b>、<b>主クラッチによる衝撃の吸収</b>、<b>パワーオン・ダウンシフトの回転合わせ</b>、<b>学習制御</b>の順に設計します。最後に、<b>パラメータを変えて変速させるシミュレーター</b>があります。<br>
+前に読む：<b><a href="../transmission-seamless-principle/note.html">T4 シームレス変速の原理</a></b>、制御工学 <b>B6 PID 制御</b>・<b>B8 ディジタル制御</b><br>
+次に読む：<b><a href="../transmission-tcu-software/note.html">T6 ソフトウェアの構成と実装</a></b></p>
+
+<nav><b>目次</b><ol>
+<li><a href="#s1">TCU の制御の全体像</a></li>
+<li><a href="#s2">変速の判断（いつ変速するか）</a></li>
+<li><a href="#s3">変速シーケンスの状態遷移</a></li>
+<li><a href="#s4">アクチュエータの位置制御</a></li>
+<li><a href="#s5">かみ込みと解放の検出</a></li>
+<li><a href="#s6">エンジンとのトルク協調と遅れの補償</a></li>
+<li><a href="#s7">主クラッチで衝撃を吸収する</a></li>
+<li><a href="#s8">パワーオン・ダウンシフトの回転合わせ</a></li>
+<li><a href="#s9">学習制御</a></li>
+<li><a href="#s10">変速品質の指標と制御の目標値</a></li>
+<li><a href="#s11">シミュレーター：シームレス変速</a></li>
+</ol></nav>
+
+<h2 id="s1">1. TCU の制御の全体像</h2>
+<figure><svg viewBox="0 0 660 230" width="660">
+<rect x="10" y="20" width="130" height="44" rx="6" fill="var(--box)" stroke="var(--line)"/><text x="20" y="40" font-size="12">運転者・上位の制御</text><text x="20" y="56" font-size="11">パドル、アクセル、車速</text>
+<rect x="170" y="20" width="130" height="44" rx="6" class="f1"/><text x="180" y="40" font-size="12">変速の判断</text><text x="180" y="56" font-size="11">変速線図、禁止条件</text>
+<rect x="330" y="20" width="150" height="44" rx="6" class="f1"/><text x="340" y="40" font-size="12">変速シーケンス</text><text x="340" y="56" font-size="11">状態遷移（3 章）</text>
+<rect x="510" y="10" width="140" height="40" rx="6" class="f2"/><text x="520" y="35" font-size="12">ドラム位置制御（4 章）</text>
+<rect x="510" y="60" width="140" height="40" rx="6" class="f2"/><text x="520" y="85" font-size="12">主クラッチ容量（7 章）</text>
+<rect x="510" y="110" width="140" height="40" rx="6" class="f4"/><text x="520" y="128" font-size="12">エンジンへの要求</text><text x="520" y="144" font-size="11">CAN（6・8 章）</text>
+<rect x="330" y="120" width="150" height="44" rx="6" class="f3"/><text x="340" y="140" font-size="12">状態の推定（5 章）</text><text x="340" y="156" font-size="11">回転比、かみ込み判定</text>
+<rect x="170" y="170" width="130" height="44" rx="6" class="f3"/><text x="180" y="190" font-size="12">学習（9 章）</text><text x="180" y="206" font-size="11">遅れ・ばらつきの補正</text>
+<rect x="510" y="170" width="140" height="44" rx="6" fill="var(--box)" stroke="var(--line)"/><text x="520" y="190" font-size="12">センサー</text><text x="520" y="206" font-size="11">回転、ドラム角、CAN</text>
+<line x1="140" y1="42" x2="170" y2="42" class="s"/><line x1="300" y1="42" x2="330" y2="42" class="s"/><line x1="480" y1="35" x2="510" y2="30" class="s"/><line x1="480" y1="45" x2="510" y2="80" class="s"/><line x1="480" y1="55" x2="510" y2="130" class="s"/>
+<line x1="510" y1="185" x2="480" y2="150" class="s"/><line x1="405" y1="120" x2="405" y2="64" class="s"/><line x1="330" y1="150" x2="300" y2="185" class="s"/><line x1="235" y1="170" x2="390" y2="64" class="s" stroke-dasharray="4 4"/>
+</svg><figcaption>図1 TCU の制御の構成</figcaption></figure>
+<p>中心は<b>変速シーケンス</b>です。AT の変速制御（T1）は「油圧を連続的に調整するフィードバック制御」が中心でしたが、ドグ式シームレスでは<b>「どの状態にいて、次に何を待つか」という離散的な制御（状態遷移）</b>が中心になり、その中に位置制御・トルク要求などの連続的な制御が入ります。</p>
+
+<h2 id="s2">2. 変速の判断（いつ変速するか）</h2>
+<p>自動変速モードでは T1 と同じ<b>変速線図</b>（車速とアクセル開度で変速する点を決めた図）を使い、パドルなどの手動モードでは運転者の要求を受け付けます。どちらの場合も、TCU は<b>変速してよいか</b>を必ず確認します。</p>
+<div class="tbl"><table>
+<tr><th>確認すること</th><th>理由</th><th>例</th></tr>
+<tr><td>変速後のエンジン回転がレッドライン（許容最高回転）を超えないか</td><td>ダウンシフトでエンジンが壊れる、エンジンブレーキで駆動輪がロックする</td><td>予測回転 = 出力軸回転 × 新しいギヤ比 &lt; 7,800 rpm</td></tr>
+<tr><td>変速後の回転がエンストしないか</td><td>アップシフトで回転が下がりすぎる</td><td>予測回転 &gt; 1,500 rpm</td></tr>
+<tr><td>前の変速が終わっているか</td><td>状態遷移の途中で次の変速を始めない</td><td>シーケンスが「待機」のときだけ受け付ける</td></tr>
+<tr><td>部品が正常か</td><td>故障中は変速を制限する（T7）</td><td>センサー異常のときは変速禁止</td></tr>
+<tr><td>車両の状態</td><td>旋回中や ABS 作動中に駆動力を乱さない</td><td>横加速度が大きいときは変速を遅らせる</td></tr>
+</table></div>
+<p>変速の種類（パワーオン／オフ、アップ／ダウン）は、<b>要求トルクの符号</b>と変速の向きで決めます。種類によってシーケンスが変わるので、変速を始める時点で確定させます。</p>
+
+<h2 id="s3">3. 変速シーケンスの状態遷移</h2>
+<p><b>状態遷移</b>（ステートマシン）は、「いまの状態」「次の状態へ移る条件（ガード）」「状態に入るとき・いる間・出るときにする処理」で制御を表す方法です。パワーオン・アップシフトは次のようになります。</p>
+<figure><svg viewBox="0 0 660 260" width="660">
+<rect x="10" y="20" width="100" height="44" rx="20" fill="var(--box)" stroke="var(--line)"/><text x="40" y="47" font-size="12">待機</text>
+<rect x="150" y="20" width="130" height="44" rx="20" style="fill:var(--band);stroke:var(--acc2)"/><text x="160" y="40" font-size="12">準備・かみ込み</text><text x="160" y="56" font-size="10">C抜き→D入れ・トルク要求</text>
+<rect x="320" y="20" width="130" height="44" rx="20" style="fill:var(--band2);stroke:var(--acc)"/><text x="330" y="40" font-size="12">旧ギヤを抜く</text><text x="330" y="56" font-size="10">D旧を抜く→C新を入れる</text>
+<rect x="490" y="20" width="110" height="44" rx="20" style="fill:var(--band3);stroke:var(--acc3)"/><text x="500" y="40" font-size="12">トルクを戻す</text><text x="500" y="56" font-size="10">クラッチ・トルク復帰</text>
+<rect x="320" y="150" width="130" height="44" rx="20" style="fill:rgba(208,64,44,.15);stroke:#d0402c"/><text x="330" y="170" font-size="12">中止・戻す</text><text x="330" y="186" font-size="10">元のギヤへ／安全側へ</text>
+<path d="M110 42 H150" class="s" marker-end="url(#ar)"/><path d="M280 42 H320" class="s" marker-end="url(#ar)"/><path d="M450 42 H490" class="s" marker-end="url(#ar)"/><path d="M545 64 V100 H60 V64" class="s" marker-end="url(#ar)"/>
+<path d="M215 64 L330 150" class="s" stroke-dasharray="4 4" marker-end="url(#ar)"/><path d="M385 64 V150" class="s" stroke-dasharray="4 4" marker-end="url(#ar)"/>
+<text x="112" y="15" font-size="10">変速要求かつ許可</text><text x="270" y="15" font-size="10">回転比が新ギヤに一致</text><text x="452" y="15" font-size="10">C新の位置OK</text><text x="440" y="114" font-size="10">トルク復帰の完了</text>
+<text x="150" y="130" font-size="10">時間切れ・異常</text><text x="392" y="138" font-size="10">抜けない時間切れ</text>
+<defs><marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="currentColor"/></marker></defs>
+<text x="10" y="230" font-size="11" fill="var(--muted)">実線：通常の遷移　破線：異常時の遷移（どの状態にも時間切れを付ける）</text>
+</svg><figcaption>図2 パワーオン・アップシフトの状態遷移</figcaption></figure>
+<div class="tbl"><table>
+<tr><th>状態</th><th>入るときの処理</th><th>いる間の処理</th><th>出る条件（ガード）</th><th>時間切れ</th></tr>
+<tr><td>準備・かみ込み</td><td>C<sub>n</sub> を抜く指令、トルクダウン要求の予約</td><td>ドラムの位置制御、回転比の監視</td><td>回転比が i<sub>n+1</sub> の ±3% に入った</td><td>例 60 ms：かみ込まない → 中止</td></tr>
+<tr><td>旧ギヤを抜く</td><td>D<sub>n</sub> を抜き、C<sub>n+1</sub> を入れる指令</td><td>ドラムの位置制御</td><td>ドラムの位置が C<sub>n+1</sub> の範囲に入った</td><td>例 50 ms：抜けない → 故障として扱う</td></tr>
+<tr><td>トルクを戻す</td><td>主クラッチの容量を戻す</td><td>トルク要求をなめらかに戻す</td><td>要求トルク＝運転者の要求</td><td>—</td></tr>
+</table></div>
+<div class="ex"><b class="t">設計のポイント</b><br>
+① <b>すべての状態に時間切れを付ける</b>。センサーの故障や機構の引っかかりで「永遠に待つ」状態を作らない。<br>
+② <b>出る条件は、指令ではなく結果で判定する</b>。「抜く指令を出した」ではなく「回転比やドラム位置が変わった」で次へ進む。<br>
+③ <b>中止のときに戻る先を決めておく</b>。どの状態からでも、ロックにならない安全な組み合わせ（T4 の 7 章）に戻れるようにする。</div>
+
+<h2 id="s4">4. アクチュエータの位置制御</h2>
+<p>シフトドラムを回す DC モーターは、<b>カスケード制御</b>（外側のループが内側のループの目標を作る 2 重の制御）で動かすのが一般的です。</p>
+<figure><svg viewBox="0 0 660 130" width="660">
+<text x="4" y="60" font-size="11">目標角度</text><path d="M50 65 H80" class="s" marker-end="url(#ar)"/><circle cx="90" cy="65" r="10" class="s"/>
+<rect x="115" y="45" width="100" height="40" rx="5" class="f1"/><text x="122" y="62" font-size="11">位置制御</text><text x="122" y="78" font-size="11">P＋速度 FF</text>
+<path d="M100 65 H115" class="s"/><path d="M215 65 H245" class="s" marker-end="url(#ar)"/><circle cx="255" cy="65" r="10" class="s"/><text x="222" y="55" font-size="10">目標電流</text>
+<rect x="280" y="45" width="100" height="40" rx="5" class="f2"/><text x="287" y="62" font-size="11">電流制御</text><text x="287" y="78" font-size="11">PI（1 kHz 以上）</text>
+<path d="M265 65 H280" class="s"/><path d="M380 65 H410" class="s" marker-end="url(#ar)"/>
+<rect x="410" y="45" width="90" height="40" rx="5" fill="var(--box)" stroke="var(--line)"/><text x="417" y="62" font-size="11">PWM・</text><text x="417" y="78" font-size="11">H ブリッジ</text>
+<path d="M500 65 H530" class="s" marker-end="url(#ar)"/><rect x="530" y="45" width="110" height="40" rx="5" class="f3"/><text x="537" y="62" font-size="11">モーター＋</text><text x="537" y="78" font-size="11">ドラム・フォーク</text>
+<path d="M600 85 V115 H255 V75" class="s" marker-end="url(#ar)"/><text x="420" y="110" font-size="10">電流センサー</text>
+<path d="M620 85 V125 H90 V75" class="s" marker-end="url(#ar)"/><text x="130" y="122" font-size="10">ドラム角度センサー</text>
+</svg><figcaption>図3 ドラムの位置制御（カスケード制御）</figcaption></figure>
+<ul>
+<li><b>速度のフィードフォワード</b>：目標角度をステップで変えるのではなく、決まった時間で動く軌道（目標の角度と速度）を作り、速度に比例した電流を先に加える。動き出しが速くなり、行き過ぎ（オーバーシュート）も減る</li>
+<li><b>電流の上限</b>：ドグが突き当たったときにモーターが無理に押し込まないよう、電流（＝力）に上限を設ける。突き当たりはばね付きフォークに任せ、窓が来たら自然に入る</li>
+<li><b>停止位置の保持</b>：ドラムには山と谷（ディテント）があり、谷に入れば電流 0 でも止まる。位置に着いたら電流を下げ、発熱と消費電力を抑える</li>
+<li><b>積分のワインドアップ対策</b>：突き当たりで位置偏差が残っても積分が溜まり続けないよう、電流が上限に張り付いている間は積分を止める（B6）</li>
+</ul>
+<div class="eq">i<sub>ref</sub> = K<sub>p</sub>(θ<sub>ref</sub> − θ) + K<sub>v</sub>(ω<sub>ref</sub> − ω) + K<sub>ff</sub> ω<sub>ref</sub>,　|i<sub>ref</sub>| ≤ i<sub>max</sub><span class="c">θ：ドラム角度、ω：その変化の速さ（角度を差分して求める）</span></div>
+
+<h2 id="s5">5. かみ込みと解放の検出</h2>
+<p>T4 の 9 章のとおり、ドグのかみ込みを直接測るセンサーはありません。TCU は次の情報を組み合わせて判定します。</p>
+<div class="tbl"><table>
+<tr><th>判定したいこと</th><th>主な手がかり</th><th>補助の手がかり</th></tr>
+<tr><td>新ギヤ（D<sub>n+1</sub>）がかみ込んだ</td><td><b>回転比</b> r = ω<sub>g</sub>/ω<sub>o</sub> が i<sub>n</sub> から離れ始めた（例 1% 下がった）</td><td>入力軸の減速度が急に大きくなった</td></tr>
+<tr><td>新ギヤで駆動している</td><td>回転比が i<sub>n+1</sub> の ±3% に入り、一定時間続いた</td><td>ドラム位置が D<sub>n+1</sub> の範囲</td></tr>
+<tr><td>旧ギヤ（D<sub>n</sub>）が外れた</td><td>ドラム位置が「抜けた」範囲</td><td>回転比が i<sub>n+1</sub> のまま変わらない</td></tr>
+<tr><td>ドグに荷重がない（抜いてよい）</td><td>エンジントルクとクラッチの状態から推定したドグのトルクが小さい</td><td>回転比の変化の向き</td></tr>
+</table></div>
+<div class="eq">r = ω<sub>g</sub> / ω<sub>o</sub>　　「かみ込んだ」：r &lt; (1 − ε<sub>1</sub>) i<sub>n</sub>　　「新ギヤで駆動」：|r − i<sub>n+1</sub>| &lt; ε<sub>2</sub> i<sub>n+1</sub> が t<sub>d</sub> 続く</div>
+<p>しきい値 ε と継続時間 t<sub>d</sub> の決め方は、<b>速さと確実さの取り引き</b>です。小さくすれば早く判定できますが、回転センサーの雑音や駆動系の揺れで誤判定します。回転の測り方と遅れは T6 で詳しく扱います。</p>
+
+<h2 id="s6">6. エンジンとのトルク協調と遅れの補償</h2>
+<p>TCU は CAN でエンジン ECU に<b>トルク要求</b>（「この時間はトルクをこの値まで下げて」）を送ります。エンジン側の手段によって、効くまでの時間が大きく違います。</p>
+<div class="tbl"><table>
+<tr><th>エンジンの手段</th><th>効くまでの時間</th><th>下げられる量</th><th>注意</th></tr>
+<tr><td>点火時期の遅角（点火を遅らせる）</td><td>1〜2 燃焼（数 ms〜10 ms）</td><td>中程度</td><td>排気温度が上がるので長くは使えない</td></tr>
+<tr><td>点火・燃料のカット</td><td>1 燃焼</td><td>大（ほぼ 0 まで）</td><td>触媒への影響、再開時のショック</td></tr>
+<tr><td>スロットル（空気量）</td><td>100 ms 以上</td><td>大</td><td>変速には遅すぎる</td></tr>
+<tr><td>モーター（電動車・ハイブリッド）</td><td>1〜5 ms</td><td>大（負のトルクも可）</td><td>最も扱いやすい</td></tr>
+</table></div>
+<p>トルクダウンが効くまでには、<b>TCU の処理 → CAN の送信周期 → エンジン ECU の処理 → 燃焼</b>の遅れが積み重なり、合計で 10〜20 ms になります。かみ込みは指令から 10〜15 ms で起きるので、<b>同時に要求したのでは間に合いません</b>。</p>
+<div class="ex"><b class="t">遅れの補償の 3 つの方法</b><br>
+① <b>先に要求する</b>：トルクダウンを先に要求し、リングを動かし始めるのを遅らせる（シミュレーターの「リングの動き出しを遅らせる」）。変速時間は延びるが、衝撃の瞬間に間に合う。<br>
+② <b>予測で決め打ち</b>：かみ込みの時刻を予測して、その分だけ前に要求する。かみ込みが突き当たりで遅れると外れる（T4 の 2 章）。<br>
+③ <b>検出してから要求</b>：確実だが、効くのは衝撃が終わったあと。衝撃のあとの揺れを抑える効果だけになる。</div>
+<p>また、<b>遅れて効いたトルクダウンは、変速が終わったあとに駆動力の谷を作ります</b>（シミュレーターの「トルクダウンのみ」で確認できます）。トルクダウンを長く続けすぎないことも大切です。</p>
+<p>さらに、間に合ったとしても、<b>トルクダウンで下がるのはドグを通るトルクの定常分だけ</b>です。かみ込みの衝撃の大部分は入力側の慣性の勢い（T4 の 8 章）なので、ピークは数％〜1 割程度しか下がりません。衝撃そのものを小さくするには、次の 7 章の方法が必要です。</p>
+
+<h2 id="s7">7. 主クラッチで衝撃を吸収する</h2>
+<p>T4 の 8 章のとおり、かみ込みの衝撃は入力側の慣性の勢いから来ます。そこで、変速の直前に<b>主クラッチの容量</b>（滑らずに伝えられる最大トルク）を「ふだんのエンジントルクより少し大きい値」まで下げておきます。</p>
+<ul>
+<li>ふだんの走行中は、容量がエンジントルクより大きいので滑らない（駆動力は途切れない）</li>
+<li>かみ込みの瞬間、入力軸だけがドグで止められ、エンジンはクラッチを滑らせながら<b>決まったトルク（容量）で</b>減速する</li>
+<li>エンジンの回転が入力軸に追いつくとクラッチは再びつながり、容量を元に戻す</li>
+</ul>
+<div class="eq">t<sub>sync</sub> ≈ J<sub>e</sub> Δω<sub>e</sub> / (T<sub>cap</sub> − T<sub>e</sub>)　　Q ≈ ½ (T<sub>cap</sub>) Δω<sub>e</sub> t<sub>sync</sub><span class="c">エンジンが新しい回転に下がるまでの時間・クラッチの発熱（目安）</span></div>
+<p>ここで<b>トルクダウンが活きます</b>。T<sub>e</sub> を下げると T<sub>cap</sub> − T<sub>e</sub> が大きくなり、エンジンが早く減速するので、滑りの時間と発熱が減ります。<b>「クラッチで衝撃を切り、トルクダウンで同期を速める」</b>という組み合わせが、AT のイナーシャフェーズの制御（T1）と同じ考え方です。</p>
+<div class="ex"><b class="t">例</b> 2 速 → 3 速、6,000 rpm、エンジン 200 N·m、J<sub>e</sub> = 0.13 kg·m²、Δω<sub>e</sub> = 120 rad/s。容量を 1.3 倍（260 N·m）にすると、トルクダウンなしでは t<sub>sync</sub> = 0.13 × 120 / 60 = 0.26 s と長く、発熱も大きい。トルクを 70% 下げる（60 N·m）と 0.13 × 120 / 200 = 78 ms になります。</div>
+
+<h2 id="s8">8. パワーオン・ダウンシフトの回転合わせ</h2>
+<p>アクセルを踏んだまま下のギヤに落とす<b>パワーオン・ダウンシフト</b>は、新しいギヤが出力軸より遅く回っているので、自然にはトルクが移りません（T4 の 6 章）。TCU は次の手順で回転を合わせます。</p>
+<ol>
+<li><b>トルクを抜く</b>：トルクを 0 付近まで下げ、D<sub>n</sub> の荷重をなくす。同時に C<sub>n</sub> を抜き、D<sub>n−1</sub> を「待ち構え」の位置に入れる（ギヤが遅いので、まだ空回りしている）</li>
+<li><b>D<sub>n</sub> を抜く</b>：荷重が抜けたら外す。ここから入力軸は自由に回れる</li>
+<li><b>ブリッピング</b>：エンジンのトルクを上げ、入力軸の回転を n−1 速の回転まで上げる</li>
+<li><b>同期の手前で絞る</b>：目標回転の少し手前（例 3%）でトルクを下げておく。D<sub>n−1</sub> は回転が追いついた瞬間にかみ合うので、そのときのエンジンの勢いが小さいほど衝撃が小さい</li>
+<li><b>トルクを戻す</b>：かみ込んだら（回転比が i<sub>n−1</sub> に一致）、トルクをなめらかに戻し、C<sub>n−1</sub> を入れる</li>
+</ol>
+<p>回転を上げる量と時間は、目標回転への<b>フィードフォワード＋フィードバック</b>で作ります。</p>
+<div class="eq">T<sub>req</sub> = J<sub>in</sub> · dω<sub>tgt</sub>/dt + K<sub>p</sub>(ω<sub>tgt</sub> − ω<sub>g</sub>) + T<sub>loss</sub>　　ω<sub>tgt</sub> = ω<sub>o</sub> · i<sub>n−1</sub><span class="c">目標回転は出力軸の回転から毎周期計算し直す（車速が変わっても追従する）</span></div>
+<p>この間はトルクが抜けるので、パワーオン・ダウンシフトは<b>完全なシームレスにはなりません</b>。トルクが抜ける時間をどこまで短くできるかが、性能の差になります。</p>
+
+<h2 id="s9">9. 学習制御</h2>
+<p>部品の個体差や摩耗、油温によって、同じ指令でも結果がずれます。TCU は変速のたびに結果を測り、次の変速の指令を補正します（T1 の学習制御と同じ考え方）。</p>
+<div class="tbl"><table>
+<tr><th>学習する量</th><th>測り方</th><th>補正する先</th></tr>
+<tr><td>かみ込みまでの時間</td><td>指令から回転比が変わり始めるまでの時間</td><td>トルクダウンの要求タイミング</td></tr>
+<tr><td>トルクダウンの遅れ</td><td>要求から、CAN で返ってくるエンジントルクが下がるまでの時間</td><td>要求を前倒しする時間</td></tr>
+<tr><td>主クラッチの摩擦係数</td><td>滑っている間のエンジンの減速度から逆算した容量</td><td>容量の指令値（位置・油圧）</td></tr>
+<tr><td>ドラムの位置のずれ</td><td>ディテントの谷に落ち着いたときの角度</td><td>各ギヤ位置の目標角度</td></tr>
+</table></div>
+<div class="eq">x<sub>k+1</sub> = x<sub>k</sub> + K<sub>L</sub> (y<sub>meas</sub> − y<sub>tgt</sub>),　x<sub>min</sub> ≤ x ≤ x<sub>max</sub><span class="c">1 回の補正量を小さく（K<sub>L</sub> = 0.1〜0.3）、上下限を設け、異常な変速の結果では学習しない</span></div>
+<p>学習値は電源を切っても消えないよう、不揮発メモリ（EEPROM・データフラッシュ）に保存します（T6）。</p>
+
+<h2 id="s10">10. 変速品質の指標と制御の目標値</h2>
+<div class="tbl"><table>
+<tr><th>指標</th><th>意味</th><th>目標の例</th></tr>
+<tr><td>変速時間</td><td>指令から新しいギヤで駆動するまで</td><td>アップ 30 ms 以下、パワーオン・ダウン 150 ms 以下</td></tr>
+<tr><td>加速度のピーク・ピーク</td><td>変速中の前後加速度の最大と最小の差</td><td>0.3 G 以下（快適モード）</td></tr>
+<tr><td>加速度の谷</td><td>駆動力が抜けた深さ</td><td>変速前の 50% 以上を保つ</td></tr>
+<tr><td>ジャーク</td><td>加速度の変化の速さ（G/s）。人が「ショック」と感じる量</td><td>10 G/s 以下</td></tr>
+<tr><td>ドライブシャフトの最大トルク</td><td>部品の強度・寿命</td><td>設計の許容値以下</td></tr>
+<tr><td>主クラッチの発熱</td><td>1 回の変速で滑りが生む熱</td><td>数 kJ 以下</td></tr>
+</table></div>
+<p>これらは互いに取り引きの関係にあります（速く変速すれば衝撃が出る、衝撃を抑えればクラッチが熱を持つ）。<b>走行モード（スポーツ／快適）ごとに目標を変える</b>のが一般的です。</p>
+
+<h2 id="s11">11. シミュレーター：シームレス変速</h2>
+<p>T4 の 10 章のプラントモデルと、この章までの TCU の制御で変速を計算します（時刻 0 で変速指令。1 ms ごとに TCU が判断し、エンジンには CAN の遅れの後にトルク要求が届きます）。灰色の線は、比べるために重ねた「対策なし」の結果です。</p>
+<div class="btns" id="pre"><button data-p="none">対策なし</button><button data-p="cut">トルクダウンのみ</button><button data-p="pre">トルクダウンを先に要求</button><button data-p="slip">トルクダウン＋クラッチ滑り</button><button data-p="lateT">かみ込みが遅れた（決め打ち）</button><button data-p="lateD">かみ込みが遅れた（検出して要求）</button><button data-p="down">パワーオン・ダウンシフト</button><button data-p="downHard">ダウン：同期の手前で絞らない</button></div>
+<div class="calc">
+<div><label>変速</label><select id="mMode"><option value="up">アップ（n → n+1）</option><option value="down">ダウン（n → n−1）</option></select></div>
+<div><label>変速前のギヤ n</label><select id="mN"><option>1</option><option selected>2</option><option>3</option><option>4</option><option>5</option><option>6</option></select></div>
+<div><label>変速前のエンジン回転 [rpm]</label><input id="mR" type="number" value="6000" step="100"></div>
+<div><label>エンジントルク（運転者の要求）[N·m]</label><input id="mT" type="number" value="200" step="10"></div>
+<div><label>リングの移動時間 [ms]</label><input id="mMv" type="number" value="12" step="1"></div>
+<div><label>突き当たりによる遅れ [ms]（TCU は知らない）</label><input id="mLt" type="number" value="0" step="1"></div>
+<div><label>リングの動き出しを遅らせる [ms]</label><input id="mRd" type="number" value="0" step="1"></div>
+<div><label>CAN の遅れ [ms]</label><input id="mCan" type="number" value="10" step="1"></div>
+<div><label>トルクダウンのきっかけ</label><select id="mCm"><option value="time">時間で決め打ち</option><option value="detect">かみ込みを検出して</option></select></div>
+<div><label>トルクダウンの要求開始 [ms]（決め打ち）</label><input id="mCs" type="number" value="0" step="1"></div>
+<div><label>トルクダウン量 [%]</label><input id="mCd" type="number" value="50" step="5"></div>
+<div><label>トルクダウンの長さ [ms]</label><input id="mCl" type="number" value="50" step="5"></div>
+<div><label>主クラッチ容量（エンジントルクの倍、0 で滑らせない）</label><input id="mSl" type="number" value="0" step="0.1"></div>
+<div><label>ダウン：ブリッピングのトルク [N·m]</label><input id="mBl" type="number" value="200" step="10"></div>
+<div><label>ダウン：同期の手前で絞る量（要求の倍）</label><input id="mSo" type="number" value="0.3" step="0.1"></div>
+<div><label>ダウン：絞り始める回転の手前 [%]</label><input id="mMg" type="number" value="3" step="1"></div>
+</div>
+<div class="kpi" id="mKpi"></div>
+<div class="chart"><h4>回転数 [rpm]</h4><canvas id="cN" height="230"></canvas><div class="tip"></div><div class="legend"><span><i style="border-top:3px solid var(--acc4)"></i>エンジン</span><span><i style="border-top:3px solid var(--acc)"></i>変速機の入力軸</span><span><i style="border-top:2px dashed var(--muted)"></i>変速前・変速後のギヤで走るときの回転</span><span><b class="sw" style="background:var(--band)"></b>準備・かみ込み／トルクを抜く</span><span><b class="sw" style="background:var(--band2)"></b>旧ギヤを抜く／回転合わせ</span><span><b class="sw" style="background:var(--band3)"></b>同期の手前・トルクを戻す</span></div></div>
+<div class="chart"><h4>トルク [N·m]</h4><canvas id="cT" height="240"></canvas><div class="tip"></div><div class="legend"><span><i style="border-top:2px dashed var(--acc4)"></i>TCU のトルク要求</span><span><i style="border-top:3px solid var(--acc4)"></i>エンジントルク（実際）</span><span><i style="border-top:3px solid var(--acc2)"></i>ドライブシャフト（出力軸換算）</span><span><i style="border-top:2px solid var(--line)"></i>対策なし</span></div></div>
+<div class="chart"><h4>車体の前後加速度 [G]</h4><canvas id="cA" height="220"></canvas><div class="tip"></div><div class="legend"><span><i style="border-top:3px solid var(--acc3)"></i>加速度</span><span><i style="border-top:2px solid var(--line)"></i>対策なし</span></div></div>
+<div class="ex"><b class="t">試してみること</b><br>
+① 「対策なし」→「トルクダウンのみ」：ピークはほとんど変わらず、変速のあとに加速度が 0 より下がる（遅れて効いたトルクダウンが駆動力の谷を作る）。<br>
+② 「トルクダウンを先に要求」：リングの動き出しを 8 ms 遅らせ、トルクダウンを間に合わせる。谷は浅くなるが、ピークは少ししか下がらない。<br>
+③ 「トルクダウン＋クラッチ滑り」：ドライブシャフトのピークが約 4 割下がり、タイヤも滑らない。代わりにクラッチが約 1 kJ の熱を持つ。トルクダウン量を 0 にすると、滑る時間と発熱が増えることも確かめる。<br>
+④ 「かみ込みが遅れた」の 2 つ：決め打ちでは、トルクダウンを長めにとっていたので衝撃には重なったが、かみ込む前から駆動力を抜いている（トルクのグラフで確認）。検出してから要求すると、CAN の遅れのぶん衝撃に間に合わない。9 章の学習で、かみ込みの時刻を予測する精度を上げる理由。<br>
+⑤ 「パワーオン・ダウンシフト」と「同期の手前で絞らない」：手前で絞ると、かみ込みのピークが下がる。トルクが抜ける時間（約 0.15 s）も確認する。</div>
+<h3>TCU とドグの出来事</h3>
+<div class="tbl"><table id="mEv"></table></div>
+<p class="note">モデル：ギヤ比 2.80 / 2.10 / 1.70 / 1.42 / 1.22 / 1.07、終減速比 4.0、車重 1,200 kg、タイヤ半径 0.31 m。慣性 エンジン 0.13・入力軸 0.02 kg·m²、出力軸 0.03・タイヤ 0.15・車体 7.2 kg·m²（出力軸換算）。ドライブシャフト 1,500 N·m/rad、ドグのすき間 0.02 rad。荷重 15 N·m 以上のドグは抜けない。エンジンは CAN の遅れの後、時定数 4 ms で応答し、最小 −25 N·m。タイヤのグリップの限界 1,000 N·m（出力軸換算）。主クラッチの容量は、変速指令から、エンジンと入力軸の回転が再び一致するまで下げる。学習用の簡略モデルで、実在の製品の値ではありません。</p>
+</div>
+
+<script>
+const $=id=>document.getElementById(id);
+const css=n=>getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+const TAU=2*Math.PI,ok=x=>Number.isFinite(x),num=id=>parseFloat($(id).value);
+function prep(cv){const dpr=window.devicePixelRatio||1,w=cv.clientWidth,h=+cv.getAttribute('height');cv.width=w*dpr;cv.height=h*dpr;cv.style.height=h+'px';const c=cv.getContext('2d');c.setTransform(dpr,0,0,dpr,0,0);c.clearRect(0,0,w,h);c.font='12px "Yu Gothic UI",sans-serif';return {c,w,h};}
+const ticks=(lo,hi,n)=>{const st=Math.pow(10,Math.floor(Math.log10((hi-lo)/n)));const s=[1,2,2.5,5,10].map(m=>m*st).find(s=>(hi-lo)/s<=n)||st*10;const a=[];for(let x=Math.ceil(lo/s)*s;x<=hi+1e-9;x+=s)a.push(+x.toFixed(6));return a;};
+function frame(c,box,xr,yr,xl,yl){const {l,t,r,b}=box,X=x=>l+(x-xr[0])/(xr[1]-xr[0])*(r-l),Y=y=>b-(y-yr[0])/(yr[1]-yr[0])*(b-t);
+ c.strokeStyle=css('--grid');c.lineWidth=1;c.fillStyle=css('--muted');c.textAlign='right';c.textBaseline='middle';
+ ticks(yr[0],yr[1],5).forEach(y=>{c.beginPath();c.moveTo(l,Y(y));c.lineTo(r,Y(y));c.stroke();c.fillText(y,l-5,Y(y));});
+ c.textAlign='center';c.textBaseline='top';ticks(xr[0],xr[1],8).forEach(x=>c.fillText(x,X(x),b+5));
+ c.strokeStyle=css('--muted');c.beginPath();c.moveTo(l,b);c.lineTo(r,b);c.stroke();
+ c.fillText(xl,(l+r)/2,b+20);c.save();c.translate(12,(t+b)/2);c.rotate(-Math.PI/2);c.fillText(yl,0,-6);c.restore();return {X,Y};}
+function tip(cv,html,x,y){const t=cv.parentNode.querySelector('.tip');if(!html){t.style.display='none';return;}t.innerHTML=html;t.style.display='block';const pw=cv.parentNode.clientWidth;t.style.left=Math.max(4,Math.min(x+14,pw-t.offsetWidth-4))+'px';t.style.top=(y+10)+'px';}
+function line(c,pts,X,Y,col,w,dash){c.strokeStyle=col;c.lineWidth=w;c.lineJoin='round';c.setLineDash(dash||[]);c.beginPath();pts.forEach(([x,y],k)=>k?c.lineTo(X(x),Y(y)):c.moveTo(X(x),Y(y)));c.stroke();c.setLineDash([]);}
+function dot(c,x,y,col){c.fillStyle=col;c.strokeStyle=css('--bg');c.lineWidth=2;c.beginPath();c.arc(x,y,5,0,7);c.fill();c.stroke();}
+function hover(cv,box,pick,draw){const c=cv.getContext('2d'),snap=c.getImageData(0,0,cv.width,cv.height);
+ cv.onmousemove=e=>{const rc=cv.getBoundingClientRect(),mx=e.clientX-rc.left,my=e.clientY-rc.top;if(mx<box.l||mx>box.r||my<box.t||my>box.b){c.putImageData(snap,0,0);tip(cv);return;}
+  c.putImageData(snap,0,0);const h=draw(c,pick(mx,my),mx,my);tip(cv,h,mx,my);};
+ cv.onmouseleave=()=>{c.putImageData(snap,0,0);tip(cv);};}
+// 時間軸のグラフ。series: {d:[[t,y]...], col, w, dash, name, unit}
+function plotTime(id,series,xr,yl,opt){opt=opt||{};const cv=$(id),{c,w,h}=prep(cv),box={l:52,t:12,r:w-12,b:h-38};let lo=Infinity,hi=-Infinity;
+ series.forEach(s=>s.d.forEach(p=>{if(ok(p[1])){lo=Math.min(lo,p[1]);hi=Math.max(hi,p[1])}}));if(opt.yr){lo=opt.yr[0];hi=opt.yr[1]}else{const m=(hi-lo)*0.1||1;lo-=m;hi+=m}
+ const {X,Y}=frame(c,box,xr,[lo,hi],opt.xl||'時間 [s]',yl);c.save();c.beginPath();c.rect(box.l,box.t,box.r-box.l,box.b-box.t);c.clip();
+ (opt.bands||[]).forEach(b=>{if(b[0]==null||b[1]==null)return;c.fillStyle=css(b[2]);c.fillRect(X(b[0]),box.t,X(b[1])-X(b[0]),box.b-box.t)});
+ (opt.hl||[]).forEach(h=>{line(c,[[xr[0],h[0]],[xr[1],h[0]]],X,Y,css(h[1]),1.5,[6,4])});series.forEach(s=>line(c,s.d,X,Y,s.col,s.w||2.5,s.dash));c.restore();
+ hover(cv,box,mx=>xr[0]+(mx-box.l)/(box.r-box.l)*(xr[1]-xr[0]),(cc,t)=>{let html=`<b>${t.toFixed(3)} s</b>`;series.forEach(s=>{if(!s.name)return;const d=s.d;let i=0;while(i<d.length-1&&d[i+1][0]<=t)i++;const p=d[i];if(!p)return;dot(cc,X(p[0]),Y(p[1]),s.col);html+=`<br>${s.name} ${p[1].toFixed(s.fix??0)}${s.unit||''}`});return html})}
+
+
+// ---------- ドグ式シームレス変速の学習用モデル（T4 の 10 章のモデル） ----------
+// 回転体：エンジン We・変速機入力軸 Wg（主クラッチでつながる）／出力軸 Wo／タイヤ Ww／車体 Wv（すべて出力軸換算）
+// ドグ：ギヤごとに「駆動側 D」「コースト側 C」の一方向の結合。D は出力軸を押す向き（T>0）、C は引き止める向き（T<0）だけトルクを伝える
+const GB={i:[0,2.80,2.10,1.70,1.42,1.22,1.07],fd:4.0,r:0.31,m:1200,Je:0.13,Jg:0.02,Jo:0.03,Jw:0.15,ks:1500,cs:6,kd:5e4,cd:15,b:0.02,Tload:25,Tgrip:1000,Tfric:-25,Trel:15,redline:8000};
+GB.Jv=GB.m*GB.r*GB.r/(GB.fd*GB.fd);
+const RPM=60/TAU;
+function seamSim(o){
+ const P=Object.assign({mode:'up',n:2,rpm:6000,Tdrv:200,tmv:0.012,tlate:0,ringDelay:0,cutMode:'time',cutStart:0,cutDepth:0.5,cutLen:0.05,can:0.010,tauE:0.004,slip:0,blipT:200,soft:0.3,margin:0.03,fault:'none',monitor:true,T0:-0.03,T1:0.35,dt:5e-5},o);
+ const g=GB,n=P.n,m=P.mode==='up'?n+1:n-1,I={[n]:g.i[n],[m]:g.i[m]},dt=P.dt,ev=[],log=(t,s)=>ev.push([t,s]);
+ // 初期状態：変速前のギヤ n で、一定の加速度で加速している
+ let wg=P.rpm/RPM,we=wg,wo=wg/I[n],ww=wo,wv=wo;
+ const Jt=(g.Je+g.Jg)*I[n]**2+g.Jo+g.Jw+g.Jv,a0=(P.Tdrv*I[n]-g.Tload)/Jt,Ts0=(g.Jw+g.Jv)*a0+g.Tload;
+ let th=Ts0/g.ks;const phi={[n]:g.b/2+(Ts0+g.Jo*a0)/g.kd,[m]:0};
+ const E={['D'+n]:true,['C'+n]:true,['D'+m]:false,['C'+m]:false},TQ={};
+ const rel={},eng={};               // rel[key]=抜く指令が出ている／eng[key]=到着時刻
+ let Te=P.Tdrv,Treq=P.Tdrv,clL=true,clDir=1,tyL=true,tyDir=1,st='IDLE',tc0=null,tRec=null,tSt=0,slipOn=false,slipDone=false,hadSlip=false,Q=0,lock=false,tDone=null,tTq=null,av=a0,canFb=false,capLim=null;
+ const reqH=[],TeH=[],d=[],bands=[],cap0=3*P.Tdrv+200;
+ const setSt=(s,t)=>{if(st!==s){bands.push([tSt,t,st]);st=s;tSt=t}};
+ const release=(k,t)=>{rel[k]=t};
+ const engage=(k,ta)=>{eng[k]=ta};
+ const gearOf=k=>+k.slice(1),typ=k=>k[0];
+ function onReleased(k,t){
+  log(t,`${k} が外れた`);
+  if(P.mode==='up'&&k==='D'+n){engage('C'+m,t+P.tmv)}
+  if(P.mode==='down'&&k==='D'+n&&st==='UNLOAD'){setSt('BLIP',t)}
+ }
+ function onEngaged(k,t){
+  log(t,`${k} がかみ合った`);
+  if(k==='C'+m&&P.mode==='up'){tDone=t}
+  if(k==='C'+m&&P.mode==='down'){tDone=t}
+ }
+ function tcu(t){
+  const wom=wo,r=wom>1?wg/wom:0;
+  if(t<0){Treq=P.Tdrv;return}
+  if(st==='IDLE'){
+   if(P.mode==='down'&&P.monitor&&wom*I[m]*RPM>g.redline-200){setSt('REJECT',t);log(t,`監視：変速後の回転 ${(wom*I[m]*RPM).toFixed(0)} rpm がレッドライン超え → ダウンシフト要求を拒否`);return}
+   if(P.fault==='can'){if(P.monitor){capLim=1.15*P.Tdrv;canFb=true;log(t,'監視：エンジン ECU からの CAN 受信が途絶 → トルクダウンが使えない。主クラッチを滑らせる変速に切り替え')}}
+   if(P.mode==='up'){
+    if(P.fault==='lock'&&P.monitor){setSt('ABORT',t);log(t,`インターロック：C${n} が入ったまま D${m} を入れる指令を検出 → 指令を止めて変速を中止`);return}
+    if(P.fault!=='lock')release('C'+n,t);
+    engage('D'+m,t+P.ringDelay+P.tmv+P.tlate);setSt('PRESEL',t);log(t,`変速指令：C${n} を抜いて D${m} へ`);
+   }else{release('C'+n,t);engage('D'+m,t+P.tmv);release('D'+n,t);setSt('UNLOAD',t);log(t,`変速指令：トルクを抜いて D${n} を外す`)}
+  }
+  if(P.mode==='up'){
+   if(st==='PRESEL'||st==='REL'){
+    if(P.cutMode==='time')tc0=P.cutStart;
+    else if(tc0===null&&r>0&&r<I[n]*0.99){tc0=t;log(t,'かみ込みを回転比で検出 → トルクダウン要求')}
+    if(st==='PRESEL'&&r>0&&Math.abs(r-I[m])<0.03*I[m]){setSt('REL',t);release('D'+n,t);log(t,`回転比が ${m} 速に一致 → D${n} を抜く指令`)}
+   }
+   if(st==='REL'&&E['C'+m])setSt('DONE',t);
+   let k=1;if(tc0!==null&&P.cutDepth>0){const u=t-tc0;k=u<0?1:u<P.cutLen?1-P.cutDepth:u<P.cutLen+0.02?1-P.cutDepth*(1-(u-P.cutLen)/0.02):1}
+   Treq=P.Tdrv*k;
+  }else{
+   if(st==='UNLOAD')Treq=0;
+   if(st==='BLIP'){Treq=P.blipT;if(r>=I[m]*(1-P.margin)){setSt('SOFT',t)}}
+   if(st==='SOFT'){Treq=P.soft*P.Tdrv;if(Math.abs(r-I[m])<0.01*I[m]&&E['D'+m]){setSt('RECOV',t);tRec=t;engage('C'+m,t+P.tmv)}}
+   if(st==='RECOV'||st==='DONE'){const u=(t-tRec)/0.04;Treq=P.Tdrv*(P.soft+(1-P.soft)*Math.min(1,u));if(st==='RECOV'&&E['C'+m]&&u>=1)setSt('DONE',t)}
+   if(st==='REJECT')Treq=P.Tdrv;
+  }
+ }
+ const N=Math.round((P.T1-P.T0)/dt);
+ for(let k=0;k<=N;k++){
+  const t=P.T0+k*dt;
+  if(k%20===0){tcu(t);reqH.push(Treq);TeH.push(Te)}
+  // エンジン：CAN の遅れ＋1 次遅れ
+  const lag=Math.round(P.can/0.001),idx=reqH.length-1-lag;let Tcmd=idx>=0?reqH[idx]:P.Tdrv;
+  if(P.fault==='can'&&t>=0)Tcmd=P.Tdrv;
+  Te+=(Tcmd-Te)*dt/P.tauE;if(Te<g.Tfric)Te=g.Tfric;
+  // ドグのトルク（出力軸側の向き）
+  let Tin=0,Tout=0;
+  for(const G of [n,m]){const v=wg/I[G]-wo,p=phi[G];let T=0;
+   if(E['D'+G]&&p>g.b/2)T=Math.max(0,g.kd*(p-g.b/2)+g.cd*v);
+   if(E['C'+G]&&p<-g.b/2)T=Math.min(0,g.kd*(p+g.b/2)+g.cd*v);
+   TQ[G]=T;Tin+=T/I[G];Tout+=T}
+  if(E['D'+m]&&E['C'+n]&&m>n&&TQ[m]>50&&!lock){lock=true;log(t,`ロック：D${m} と C${n} が同時に入っている`)}
+  if(tTq===null&&t>=0&&TQ[m]>0.5*Math.abs(TQ[n]||0)&&TQ[m]>20)tTq=t;
+  // 主クラッチ（容量を超えるとすべる）
+  if(P.slip>0&&t>=0&&!slipDone&&st!=='REJECT'&&st!=='ABORT')slipOn=true;
+  let cap=cap0;if(slipOn)cap=P.slip*P.Tdrv;if(capLim!==null&&t>=0&&!slipDone)cap=Math.min(cap,capLim);
+  if(clL){const a=(Te-Tin)/(g.Je+g.Jg),Tcl=Te-g.Je*a;if(Math.abs(Tcl)<=cap){wg+=a*dt;we=wg}else{clL=false;clDir=Tcl>0?1:-1;hadSlip=true}}
+  if(!clL){const Tcl=clDir*cap;we+=(Te-Tcl)/g.Je*dt;wg+=(Tcl-Tin)/g.Jg*dt;Q+=Math.abs(Tcl*(we-wg))*dt;
+   if((we-wg)*clDir<0){const w=(g.Je*we+g.Jg*wg)/(g.Je+g.Jg);we=wg=w;clL=true;if(hadSlip&&(st==='DONE'||st==='REL'||st==='RECOV'||st==='SOFT')){slipDone=true;slipOn=false}}}
+  if(slipOn&&clL&&hadSlip&&(st==='REL'||st==='DONE'))slipDone=true,slipOn=false;
+  // 出力軸・ドライブシャフト・タイヤ・車体
+  const Ts=g.ks*th+g.cs*(wo-ww);wo+=(Tout-Ts)/g.Jo*dt;
+  if(tyL){const a=(Ts-g.Tload)/(g.Jw+g.Jv),Ft=Ts-g.Jw*a;if(Math.abs(Ft)<=g.Tgrip){ww+=a*dt;wv=ww;av=a}else{tyL=false;tyDir=Ft>0?1:-1;log(t,'タイヤがすべった')}}
+  if(!tyL){const Ft=tyDir*g.Tgrip;ww+=(Ts-Ft)/g.Jw*dt;av=(Ft-g.Tload)/g.Jv;wv+=av*dt;if((ww-wv)*tyDir<0){const w=(g.Jw*ww+g.Jv*wv)/(g.Jw+g.Jv);ww=wv=w;tyL=true}}
+  th+=(wo-ww)*dt;
+  for(const G of [n,m])phi[G]+=(wg/I[G]-wo)*dt;
+  // 抜く・入れる（ドグに荷重がかかっていると抜けない）
+  for(const key in rel){if(!E[key]){delete rel[key];continue}const T=TQ[gearOf(key)],load=typ(key)==='D'?Math.max(0,T):Math.max(0,-T);if(load<g.Trel){E[key]=false;delete rel[key];onReleased(key,t)}}
+  for(const key in eng){if(t<eng[key])continue;const G=gearOf(key),v=wg/I[G]-wo,other=E['D'+G]||E['C'+G];
+   if(typ(key)==='D'){if(other){E[key]=true}else if(v>0){phi[G]=-g.b/2;E[key]=true}else continue}
+   else{if(other){E[key]=true}else if(v<0){phi[G]=g.b/2;E[key]=true}else continue}
+   delete eng[key];onEngaged(key,t)}
+  if(k%4===0)d.push({t,ne:we*RPM,ng:wg*RPM,sn:wo*I[n]*RPM,sm:wo*I[m]*RPM,Te,Treq,Tout,Ts,G:av*g.r/g.fd/9.81,Tn:TQ[n],Tm:TQ[m]});
+ }
+ bands.push([tSt,P.T1,st]);
+ const sh=d.filter(p=>p.t>=0),pk=Math.max(...sh.map(p=>Math.abs(p.Ts))),gs=sh.map(p=>p.G);
+ return {P,n,m,d,ev,bands,lock,tDone,tTq,Q,pk,gmax:Math.max(...gs),gmin:Math.min(...gs),G0:d[0].G,nmax:Math.max(...sh.map(p=>p.ne)),Ts0,st};
+}
+// 状態の名前と帯の色
+const STN={IDLE:'変速前',PRESEL:'準備・かみ込み',REL:'旧ギヤを抜く',DONE:'完了',UNLOAD:'トルクを抜く',BLIP:'回転合わせ（ブリッピング）',SOFT:'同期の手前で絞る',RECOV:'トルクを戻す',REJECT:'要求を拒否',ABORT:'変速を中止'};
+const STB={PRESEL:'--band',REL:'--band2',UNLOAD:'--band',BLIP:'--band2',SOFT:'--band3',RECOV:'--band3'};
+const simBands=R=>R.bands.filter(b=>STB[b[2]]).map(b=>[b[0],b[1],STB[b[2]]]);
+
+function kpiHtml(R){const shift=R.tDone==null||R.lock?'—':(R.tDone*1000).toFixed(0);
+ return `<div><small>変速完了（C の位置まで）</small><b>${shift}</b> ms</div><div><small>ドライブシャフトの最大トルク</small><b>${R.pk.toFixed(0)}</b> N·m<small>変速前 ${R.Ts0.toFixed(0)}</small></div><div><small>加速度の最大・最小</small><b>${R.gmax.toFixed(2)} / ${R.gmin.toFixed(2)}</b> G<small>変速前 ${R.G0.toFixed(2)} G</small></div><div><small>主クラッチの発熱</small><b>${(R.Q/1000).toFixed(2)}</b> kJ</div><div><small>エンジン回転の最大</small><b${R.nmax>GB.redline?' class="warn"':''}>${R.nmax.toFixed(0)}</b> rpm</div>`+(R.lock?'<div><small>危険</small><b class="warn">ロック発生</b></div>':'')+(R.ev.some(e=>e[1].includes('タイヤ'))?'<div><small>注意</small><b class="warn">タイヤが滑った</b></div>':'')}
+function drawSim(R,B,prefix){prefix=prefix||'';const xr=[R.P.T0,R.P.T1],bands=simBands(R),S=(f,src)=>(src||R).d.map(p=>[p.t,f(p)]);
+ const ser=[];if(B)ser.push({d:S(p=>p.ne,B),col:css('--line'),w:2});
+ ser.push({d:S(p=>p.sn),col:css('--muted'),w:1.5,dash:[5,4]},{d:S(p=>p.sm),col:css('--muted'),w:1.5,dash:[5,4]},{d:S(p=>p.ne),col:css('--acc4'),name:'エンジン',unit:' rpm'},{d:S(p=>p.ng),col:css('--acc'),name:'入力軸',unit:' rpm'});
+ plotTime(prefix+'cN',ser,xr,'回転 [rpm]',{bands,hl:R.nmax>GB.redline-500?[[GB.redline,'--acc2']]:[]});
+ const st=[];if(B)st.push({d:S(p=>p.Ts,B),col:css('--line'),w:2});
+ st.push({d:S(p=>p.Treq),col:css('--acc4'),w:1.5,dash:[5,3],name:'要求',unit:' N·m'},{d:S(p=>p.Te),col:css('--acc4'),name:'エンジン',unit:' N·m'},{d:S(p=>p.Ts),col:css('--acc2'),name:'ドライブシャフト',unit:' N·m'});
+ plotTime(prefix+'cT',st,xr,'トルク [N·m]',{bands});
+ const sa=[];if(B)sa.push({d:S(p=>p.G,B),col:css('--line'),w:2,name:B.label||'対策なし',unit:' G',fix:2});
+ sa.push({d:S(p=>p.G),col:css('--acc3'),name:'加速度',unit:' G',fix:2});plotTime(prefix+'cA',sa,xr,'加速度 [G]',{bands});
+ $(prefix+'mEv').innerHTML='<tr><th>時刻 [ms]</th><th>出来事</th></tr>'+R.ev.map(e=>`<tr><td>${(e[0]*1000).toFixed(1)}</td><td>${e[1]}</td></tr>`).join('')}
+
+// ---------- 11 章：シミュレーター ----------
+const PRE={
+ none:{mMode:'up',mN:'2',mR:6000,mLt:0,mRd:0,mCm:'time',mCs:0,mCd:0,mCl:50,mSl:0},
+ cut:{mMode:'up',mN:'2',mR:6000,mLt:0,mRd:0,mCm:'time',mCs:0,mCd:50,mCl:50,mSl:0},
+ pre:{mMode:'up',mN:'2',mR:6000,mLt:0,mRd:8,mCm:'time',mCs:0,mCd:50,mCl:40,mSl:0},
+ slip:{mMode:'up',mN:'2',mR:6000,mLt:0,mRd:0,mCm:'time',mCs:0,mCd:70,mCl:50,mSl:1.3},
+ lateT:{mMode:'up',mN:'2',mR:6000,mLt:15,mRd:8,mCm:'time',mCs:0,mCd:50,mCl:40,mSl:0},
+ lateD:{mMode:'up',mN:'2',mR:6000,mLt:15,mRd:8,mCm:'detect',mCs:0,mCd:50,mCl:40,mSl:0},
+ down:{mMode:'down',mN:'3',mR:5000,mLt:0,mRd:0,mCd:0,mSl:0,mBl:200,mSo:0.3,mMg:3},
+ downHard:{mMode:'down',mN:'3',mR:5000,mLt:0,mRd:0,mCd:0,mSl:0,mBl:200,mSo:1,mMg:0}};
+function readOpt(){const mode=$('mMode').value;let n=+$('mN').value;if(mode==='up'&&n>5)n=5;if(mode==='down'&&n<2)n=2;return {mode,n,rpm:num('mR'),Tdrv:num('mT'),tmv:num('mMv')/1000,tlate:num('mLt')/1000,ringDelay:num('mRd')/1000,can:num('mCan')/1000,cutMode:$('mCm').value,cutStart:num('mCs')/1000,cutDepth:num('mCd')/100,cutLen:num('mCl')/1000,slip:num('mSl'),blipT:num('mBl'),soft:num('mSo'),margin:num('mMg')/100,T1:mode==='down'?0.45:0.3}}
+function runSim(){const o=readOpt(),R=seamSim(o),B=seamSim(Object.assign({},o,{cutDepth:0,slip:0,ringDelay:0,soft:1,margin:0}));$('mKpi').innerHTML=kpiHtml(R);drawSim(R,B)}
+document.querySelectorAll('#pre button').forEach(b=>b.onclick=()=>{const p=PRE[b.dataset.p];for(const k in p)$(k).value=p[k];runSim()});
+document.querySelectorAll('.calc input,.calc select').forEach(e=>e.addEventListener('input',runSim));
+runSim();addEventListener('resize',runSim);matchMedia('(prefers-color-scheme: dark)').addEventListener('change',runSim);
+
+</script>
+</body>
+</html>

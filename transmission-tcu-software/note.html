@@ -1,0 +1,417 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>TCUソフトウェア学習ノート</title>
+<style>
+:root{--bg:#fbfaf7;--fg:#1f2328;--muted:#5b6470;--line:#d9d5cc;--acc:#1f5fa8;--acc2:#b8561d;--acc3:#2f7d4a;--acc4:#7a4fb0;--box:#f1eee7;--eq:#eef3fa;--grid:#e4e0d8;--band:rgba(184,86,29,.13);--band2:rgba(31,95,168,.10);--band3:rgba(47,125,74,.13)}
+@media (prefers-color-scheme:dark){:root{--bg:#17191c;--fg:#e6e6e3;--muted:#a3a9b1;--line:#3a3d42;--acc:#79aef0;--acc2:#f0a06b;--acc3:#6cc58a;--acc4:#b896e8;--box:#212328;--eq:#1d2633;--grid:#2c2f34;--band:rgba(240,160,107,.16);--band2:rgba(121,174,240,.13);--band3:rgba(108,197,138,.15)}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.8 "Yu Gothic UI","Meiryo",sans-serif}
+.wrap{max-width:920px;margin:0 auto;padding:24px 16px 80px}
+h1{font-size:1.9em;margin:.2em 0 .1em}
+h2{font-size:1.4em;margin:2.2em 0 .6em;padding-bottom:.2em;border-bottom:2px solid var(--acc)}
+h3{font-size:1.12em;margin:1.6em 0 .4em;color:var(--acc)}
+.lead{color:var(--muted)}
+nav{background:var(--box);border:1px solid var(--line);border-radius:8px;padding:12px 18px;margin:20px 0}
+nav ol{margin:0;padding-left:1.4em;columns:2}
+nav a,.lead a{color:var(--acc);text-decoration:none}
+.eq{background:var(--eq);border-left:4px solid var(--acc);padding:10px 16px;margin:12px 0;font-family:"Cambria Math","Cambria","Times New Roman",serif;font-size:1.12em;overflow-x:auto;white-space:nowrap}
+.eq .c{font-family:"Yu Gothic UI",sans-serif;font-size:.8em;color:var(--muted);margin-left:1.2em}
+.var{font-size:.92em;color:var(--muted);margin:-4px 0 12px 4px}
+.ex{background:var(--box);border:1px solid var(--line);border-left:4px solid var(--acc2);border-radius:6px;padding:10px 16px;margin:14px 0}
+.ex b.t{color:var(--acc2)}
+table{border-collapse:collapse;width:100%;margin:10px 0;font-size:.95em}
+th,td{border:1px solid var(--line);padding:6px 10px;text-align:left;vertical-align:top}
+th{background:var(--box)}
+.tbl{overflow-x:auto}
+figure{margin:16px 0;text-align:center}
+figure svg{max-width:100%;height:auto}
+figcaption{font-size:.9em;color:var(--muted)}
+svg text{fill:var(--fg);font-family:"Yu Gothic UI",sans-serif}
+.s{stroke:var(--fg);fill:none;stroke-width:2}
+.f1{fill:var(--acc);opacity:.25;stroke:var(--acc);stroke-width:2}
+.f2{fill:var(--acc2);opacity:.25;stroke:var(--acc2);stroke-width:2}
+.f3{fill:var(--acc3);opacity:.25;stroke:var(--acc3);stroke-width:2}
+.f4{fill:var(--acc4);opacity:.25;stroke:var(--acc4);stroke-width:2}
+.calc{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px;background:var(--box);padding:14px;border-radius:8px;border:1px solid var(--line)}
+.calc label{font-size:.9em;color:var(--muted);display:block}
+.calc input,.calc select{width:100%;padding:5px 8px;font-size:1em;border:1px solid var(--line);border-radius:4px;background:var(--bg);color:var(--fg)}
+.calc label.ck{display:flex;gap:6px;align-items:center;color:var(--fg)}
+.calc label.ck input{width:auto}
+.btns{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0}
+.btns button{font:inherit;font-size:.9em;padding:4px 12px;border:1px solid var(--line);border-radius:6px;background:var(--box);color:var(--fg);cursor:pointer}
+.btns button:hover{border-color:var(--acc)}
+.num td:nth-child(n+2){text-align:right;font-variant-numeric:tabular-nums}
+.note{font-size:.9em;color:var(--muted)}
+.chart{position:relative;background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:8px;margin:12px 0}
+.chart h4{margin:0 0 4px;font-size:.95em}
+.chart canvas{width:100%;display:block}
+.tip{position:absolute;pointer-events:none;background:var(--box);border:1px solid var(--line);border-radius:6px;padding:4px 8px;font-size:.82em;line-height:1.5;display:none;white-space:nowrap;box-shadow:0 2px 6px rgba(0,0,0,.15);z-index:2}
+.legend{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:.82em;color:var(--muted);margin-top:4px;align-items:center}
+.legend i{display:inline-block;width:20px;height:0;margin-right:4px;vertical-align:middle}
+.legend b.sw{display:inline-block;width:12px;height:12px;border-radius:2px;margin-right:4px;vertical-align:-1px}
+.kpi{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin:12px 0}
+.kpi div{background:var(--box);border:1px solid var(--line);border-radius:8px;padding:8px 12px}
+.kpi small{display:block;color:var(--muted);font-size:.82em}
+.kpi b{font-size:1.5em;font-variant-numeric:tabular-nums}
+.warn{color:#d0402c;font-weight:bold}
+.eq .c{display:block;margin:4px 0 0;white-space:normal}
+@media print{.eq{white-space:normal;overflow:visible}.tbl{overflow:visible}.chart,.kpi div,.calc,.eq,.tbl,table tr,figure,svg{break-inside:avoid}h2,h3,h4{break-after:avoid}.btns{display:none}}
+pre{background:var(--box);border:1px solid var(--line);border-radius:6px;padding:10px 14px;overflow-x:auto;font-size:.84em;line-height:1.55;margin:12px 0}
+code{font-family:Consolas,"BIZ UDGothic",monospace}
+pre .cm{color:var(--acc3)}
+@media print{pre{white-space:pre-wrap;break-inside:avoid}}
+</style>
+</head>
+<body>
+<div class="wrap">
+<div style="font-size:.9em;margin:0 0 4px"><a href="../index.html" style="color:var(--acc);text-decoration:none">← トップ（目次）へ戻る</a></div>
+<h1>トランスミッション応用編 T6：TCU ソフトウェアの構成と実装 学習ノート</h1>
+<p class="lead">T5 で設計した制御を、車載 ECU で動くソフトウェアにします。このノートでは、<b>要求仕様の書き方</b>、<b>ソフトウェアの構成（AUTOSAR の部品分け）</b>、<b>タスクと周期の設計</b>、<b>状態遷移の実装</b>、<b>アクチュエータ制御の実装</b>、<b>回転センサーの信号処理</b>、<b>遅れの積み上げ</b>、<b>固定小数点</b>、<b>キャリブレーションと学習値の保存</b>、<b>MBD とコード生成</b>を扱います。最後に、<b>回転の測り方でかみ込みの検出がどれだけ遅れるか</b>を試すシミュレーターと、遅れの積み上げの計算ツールがあります。<br>
+前に読む：<b><a href="../transmission-seamless-control/note.html">T5 制御ロジックの設計</a></b>、制御工学 <b>B8 ディジタル制御と実装</b>、<b>EEArchitecture</b>（ECU と制御周期、CAN、AUTOSAR）<br>
+次に読む：<b><a href="../transmission-safety-verification/note.html">T7 安全・診断・検証</a></b></p>
+
+<nav><b>目次</b><ol>
+<li><a href="#s1">開発の流れ（V 字モデル）</a></li>
+<li><a href="#s2">要求仕様の書き方</a></li>
+<li><a href="#s3">ソフトウェアの構成</a></li>
+<li><a href="#s4">タスクと周期の設計</a></li>
+<li><a href="#s5">状態遷移の実装</a></li>
+<li><a href="#s6">アクチュエータ制御の実装</a></li>
+<li><a href="#s7">回転センサーの信号処理</a></li>
+<li><a href="#s8">遅れの積み上げ</a></li>
+<li><a href="#s9">固定小数点とデータ型</a></li>
+<li><a href="#s10">キャリブレーションと学習値の保存</a></li>
+<li><a href="#s11">MBD とコード生成、コーディング規約</a></li>
+<li><a href="#s12">計算ツール：回転の測り方と検出の遅れ</a></li>
+</ol></nav>
+
+<h2 id="s1">1. 開発の流れ（V 字モデル）</h2>
+<p>車載ソフトは <b>V 字モデル</b>（左側で要求から設計へ細かくし、右側で小さい単位から順に試験して組み上げる開発の流れ）で作ります。左側の各段階が、右側の試験と 1 対 1 で対応します。</p>
+<figure><svg viewBox="0 0 660 230" width="660">
+<g font-size="12">
+<rect x="10" y="10" width="170" height="34" rx="5" class="f1"/><text x="18" y="32">システム要求（車両・変速機）</text>
+<rect x="60" y="60" width="160" height="34" rx="5" class="f1"/><text x="68" y="82">ソフトウェア要求</text>
+<rect x="110" y="110" width="160" height="34" rx="5" class="f1"/><text x="118" y="132">アーキテクチャ設計</text>
+<rect x="160" y="160" width="160" height="34" rx="5" class="f1"/><text x="168" y="182">詳細設計・モデル</text>
+<rect x="250" y="196" width="160" height="30" rx="5" class="f4"/><text x="270" y="216">実装（コード生成）</text>
+<rect x="340" y="160" width="160" height="34" rx="5" class="f3"/><text x="348" y="182">単体試験（MIL・SIL）</text>
+<rect x="390" y="110" width="160" height="34" rx="5" class="f3"/><text x="398" y="132">結合試験</text>
+<rect x="440" y="60" width="170" height="34" rx="5" class="f3"/><text x="448" y="82">ソフト適格性試験（HILS）</text>
+<rect x="480" y="10" width="170" height="34" rx="5" class="f3"/><text x="488" y="32">システム試験（実車）</text>
+</g>
+<g stroke="var(--muted)" stroke-dasharray="4 4"><line x1="180" y1="27" x2="480" y2="27"/><line x1="220" y1="77" x2="440" y2="77"/><line x1="270" y1="127" x2="390" y2="127"/><line x1="320" y1="177" x2="340" y2="177"/></g>
+</svg><figcaption>図1 V 字モデル。破線は「この設計を、この試験で確かめる」の対応</figcaption></figure>
+<p>シームレス変速の TCU は、変速が数十ミリ秒で終わり、間違えるとロックという重大な危険があるため、<b>時間の要求と安全の要求をはじめから仕様に書き込む</b>ことが特に重要です。</p>
+
+<h2 id="s2">2. 要求仕様の書き方</h2>
+<p>よい要求は、<b>1 つの文に 1 つの要求</b>、<b>試験で確かめられる（数値と条件がある）</b>、<b>ID が付いていて追跡できる</b>ものです。</p>
+<div class="tbl"><table>
+<tr><th>ID</th><th>要求</th><th>確かめ方</th></tr>
+<tr><td>SW-SFT-010</td><td>TCU は、パワーオン・アップシフトの変速要求を受け付けてから 2 ms 以内に、C<sub>n</sub> の解放指令を出力すること。</td><td>HILS で指令の時刻を測る</td></tr>
+<tr><td>SW-SFT-020</td><td>TCU は、回転比が i<sub>n+1</sub> の ±3% に 2 ms 続けて入ったとき、「新ギヤで駆動」と判定すること。</td><td>MIL・SIL で境界値の試験</td></tr>
+<tr><td>SW-SFT-030</td><td>「準備・かみ込み」状態が 60 ms を超えて続いたとき、TCU は変速を中止し、元のギヤの C<sub>n</sub> を入れ直すこと。</td><td>故障注入（かみ込まない）</td></tr>
+<tr><td>SW-SAF-001</td><td>TCU は、D<sub>k</sub> と C<sub>j</sub>（j &gt; k）が同時に入る指令を、どの状態でも出力しないこと。</td><td>すべての遷移の網羅試験、静的解析</td></tr>
+<tr><td>SW-TQ-010</td><td>TCU は、トルクダウン要求を、かみ込み予測時刻の t<sub>lat</sub>（学習値）前に CAN へ送信すること。</td><td>CAN のログで確認</td></tr>
+</table></div>
+<div class="ex"><b class="t">悪い例と直し方</b><br>
+✕「変速はなめらかに行うこと」→ 試験できない。<br>
+○「快適モードで、パワーオン・アップシフト中の前後加速度のピーク・ピークは 0.3 G 以下であること（車両試験、条件：2→3 速、4,000〜6,000 rpm、アクセル 50〜100%）」</div>
+<p>要求からアーキテクチャ、コード、試験までを ID で結ぶことを<b>トレーサビリティ</b>（追跡できること）と呼びます。機能安全（T7）でも求められます。</p>
+
+<h2 id="s3">3. ソフトウェアの構成</h2>
+<p>車載 ECU では <b>AUTOSAR</b>（車載ソフトの部品の分け方と、部品どうしのやり取りの方法を決めた業界標準）の構成がよく使われます。制御の中身は<b>アプリケーション層の SWC</b>（Software Component：ソフト部品）に分け、ハードウェアに近い処理は<b>BSW</b>（Basic Software：基盤ソフト）に任せます。</p>
+<figure><svg viewBox="0 0 660 300" width="660">
+<rect x="10" y="10" width="640" height="150" rx="6" fill="none" stroke="var(--line)"/><text x="18" y="28" font-size="12" fill="var(--muted)">アプリケーション層（SWC）</text>
+<g font-size="11">
+<rect x="20" y="38" width="120" height="50" rx="5" class="f1"/><text x="28" y="58">ShiftScheduler</text><text x="28" y="76">変速の判断</text>
+<rect x="150" y="38" width="120" height="50" rx="5" class="f1"/><text x="158" y="58">ShiftSequencer</text><text x="158" y="76">状態遷移</text>
+<rect x="280" y="38" width="120" height="50" rx="5" class="f2"/><text x="288" y="58">DrumPosCtrl</text><text x="288" y="76">ドラム位置制御</text>
+<rect x="410" y="38" width="120" height="50" rx="5" class="f2"/><text x="418" y="58">ClutchCtrl</text><text x="418" y="76">主クラッチ容量</text>
+<rect x="540" y="38" width="100" height="50" rx="5" class="f4"/><text x="548" y="58">TorqueCoord</text><text x="548" y="76">エンジン協調</text>
+<rect x="20" y="98" width="120" height="50" rx="5" class="f3"/><text x="28" y="118">SpeedProc</text><text x="28" y="136">回転・回転比</text>
+<rect x="150" y="98" width="120" height="50" rx="5" class="f3"/><text x="158" y="118">GearStateEst</text><text x="158" y="136">かみ込みの推定</text>
+<rect x="280" y="98" width="120" height="50" rx="5" class="f3"/><text x="288" y="118">Adaptation</text><text x="288" y="136">学習</text>
+<rect x="410" y="98" width="230" height="50" rx="5" style="fill:rgba(208,64,44,.15);stroke:#d0402c"/><text x="418" y="118">SafetyMonitor（T7）</text><text x="418" y="136">インターロック・妥当性の確認（独立）</text>
+</g>
+<rect x="10" y="170" width="640" height="30" rx="5" fill="var(--box)" stroke="var(--line)"/><text x="230" y="190" font-size="12">RTE（部品間のデータのやり取り）</text>
+<rect x="10" y="210" width="640" height="80" rx="6" fill="none" stroke="var(--line)"/><text x="18" y="228" font-size="12" fill="var(--muted)">BSW（基盤ソフト）</text>
+<g font-size="11">
+<rect x="20" y="236" width="95" height="44" rx="5" fill="var(--box)" stroke="var(--line)"/><text x="26" y="262">OS（タスク）</text>
+<rect x="125" y="236" width="95" height="44" rx="5" fill="var(--box)" stroke="var(--line)"/><text x="131" y="254">CAN 通信</text><text x="131" y="270">COM・CanIf</text>
+<rect x="230" y="236" width="95" height="44" rx="5" fill="var(--box)" stroke="var(--line)"/><text x="236" y="254">ICU</text><text x="236" y="270">パルス計測</text>
+<rect x="335" y="236" width="95" height="44" rx="5" fill="var(--box)" stroke="var(--line)"/><text x="341" y="254">ADC・PWM</text><text x="341" y="270">AD 変換・駆動</text>
+<rect x="440" y="236" width="95" height="44" rx="5" fill="var(--box)" stroke="var(--line)"/><text x="446" y="254">NvM</text><text x="446" y="270">学習値の保存</text>
+<rect x="545" y="236" width="95" height="44" rx="5" fill="var(--box)" stroke="var(--line)"/><text x="551" y="254">Dem・Dcm</text><text x="551" y="270">故障記録・診断</text>
+</g>
+</svg><figcaption>図2 TCU ソフトウェアの構成の例（SWC の名前は説明用）</figcaption></figure>
+<div class="ex"><b class="t">部品の分け方のコツ</b><br>
+① <b>「何を決めるか」と「どう動かすか」を分ける</b>：ShiftSequencer は「ドラムを 3 速の C の位置へ」と決めるだけで、モーターの電流は DrumPosCtrl が決める。アクチュエータが変わっても、シーケンスは変えずに済む。<br>
+② <b>推定は 1 か所にまとめる</b>：回転比やかみ込みの判定を各部品が別々に計算すると、判定が食い違う。GearStateEst が出した結果をみんなが使う。<br>
+③ <b>安全監視は制御と独立させる</b>：SafetyMonitor は制御の計算結果を信用せず、センサー値から自分で計算し直す（T7）。</div>
+
+<h2 id="s4">4. タスクと周期の設計</h2>
+<p>ECU の OS は、決まった周期で処理（<b>タスク</b>）を呼び出します。処理ごとに必要な速さが違うので、周期を分けます。</p>
+<div class="tbl"><table>
+<tr><th>周期</th><th>処理</th><th>理由</th></tr>
+<tr><td>割り込み（パルスごと）</td><td>回転センサーのパルスの時刻を記録（ICU）</td><td>パルスは 1 ms に数回〜数十回来る。取りこぼさない</td></tr>
+<tr><td><b>100 μs</b></td><td>モーターの電流制御</td><td>電流の応答は 1 ms より速い</td></tr>
+<tr><td><b>1 ms</b></td><td>回転の計算、かみ込みの推定、<b>変速シーケンス</b>、ドラム位置制御、クラッチ制御、安全監視</td><td>変速全体が 30 ms。1 ms ごとに判断しないと、状態の切り替えが遅れる</td></tr>
+<tr><td>10 ms</td><td>変速の判断、CAN の送受信、故障の判定（デバウンス）</td><td>運転者の操作や車速の変化は遅い。CAN の周期に合わせる</td></tr>
+<tr><td>100 ms</td><td>学習値の更新、油温の補正、不揮発メモリへの書き込みの予約</td><td>ゆっくり変わる量</td></tr>
+</table></div>
+<p>周期の短いタスクほど優先度を高くするのが基本です（レートモノトニック）。設計のときは次を確認します。</p>
+<ul>
+<li><b>CPU 負荷率</b> U = Σ (実行時間 C<sub>i</sub> / 周期 T<sub>i</sub>)。余裕を見て 60〜70% 以下に抑える（将来の機能追加のため）</li>
+<li><b>最悪実行時間</b>（WCET）：条件分岐で処理が重くなる場合も含めて、周期内に終わるか</li>
+<li><b>データの一貫性</b>：1 ms タスクと 10 ms タスクが同じ変数を読み書きするとき、途中で書き換わらないように、コピーしてから使う</li>
+</ul>
+<div class="eq">U = 0.02/0.1 + 0.35/1 + 1.2/10 + 3/100 = 0.20 + 0.35 + 0.12 + 0.03 = 0.70<span class="c">例：実行時間 [ms] / 周期 [ms] の合計。この例では 70% で、上限ぎりぎり</span></div>
+
+<h2 id="s5">5. 状態遷移の実装</h2>
+<p>T5 の 3 章の状態遷移は、C 言語では <b>switch 文</b>で書くのが一般的です（Stateflow などのモデルから自動生成する場合も、生成されるコードはこの形に近くなります）。</p>
+<pre><code><span class="cm">/* 1 ms タスクから呼ぶ。入力はすべて、このタスクの先頭でコピーした値を使う */</span>
+void ShiftSeq_Main1ms(const SeqIn_t *in, SeqOut_t *out)
+{
+    switch (s_state) {
+    case ST_IDLE:
+        if (in-&gt;shiftReq != SHIFT_NONE &amp;&amp; in-&gt;shiftAllowed) {
+            s_target = in-&gt;targetGear;
+            enter(ST_PRESEL);                     <span class="cm">/* 入るときの処理は enter() にまとめる */</span>
+        }
+        break;
+    case ST_PRESEL:
+        if (in-&gt;ratioMatch[s_target]) {           <span class="cm">/* 結果で判定（指令ではなく） */</span>
+            enter(ST_RELEASE);
+        } else if (s_timer &gt;= CAL_tPreselMax) {   <span class="cm">/* すべての状態に時間切れ */</span>
+            enter(ST_ABORT);
+        }
+        break;
+    case ST_RELEASE:
+        if (in-&gt;drumPos == POS_C(s_target)) {
+            enter(ST_RECOVER);
+        } else if (s_timer &gt;= CAL_tReleaseMax) {
+            Dem_Report(DTC_RING_STUCK);           <span class="cm">/* 故障として記録（T7） */</span>
+            enter(ST_ABORT);
+        }
+        break;
+    <span class="cm">/* ... ST_RECOVER, ST_ABORT ... */</span>
+    default:                                     <span class="cm">/* ありえない値 → 安全側へ */</span>
+        enter(ST_ABORT);
+        break;
+    }
+    s_timer++;
+    out-&gt;drumTarget = s_drumTarget;              <span class="cm">/* 出力は最後にまとめて */</span>
+}</code></pre>
+<div class="ex"><b class="t">実装のポイント</b><br>
+① <b>入力は先頭で 1 回だけコピー</b>し、処理の途中で値が変わらないようにする。<br>
+② <b>状態に入るときの処理を 1 か所</b>（enter 関数）にまとめ、タイマーのリセットなどの漏れを防ぐ。<br>
+③ <b>default を必ず書く</b>。メモリ化け（放射線や電気の雑音でメモリの値が変わること）で状態変数がありえない値になっても、安全側に戻る。<br>
+④ 時間切れなどの値は <b>CAL_ で始まる適合定数</b>にして、コードを変えずに調整できるようにする（10 章）。</div>
+
+<h2 id="s6">6. アクチュエータ制御の実装</h2>
+<p>T5 の 4 章のカスケード制御を、ディジタル制御（B8）として実装します。電流制御は 100 μs、位置制御は 1 ms で動かします。</p>
+<pre><code><span class="cm">/* 位置制御（1 ms）：P ＋ 速度フィードバック ＋ 速度フィードフォワード、出力は目標電流 */</span>
+int16_t DrumPos_Ctrl(int16_t posRef, int16_t velRef, int16_t pos, int16_t vel)
+{
+    int32_t iRef = ((int32_t)CAL_Kp  * (posRef - pos)
+                  + (int32_t)CAL_Kv  * (velRef - vel)
+                  + (int32_t)CAL_Kff * velRef) &gt;&gt; 8;    <span class="cm">/* 係数は Q8（1/256 単位）*/</span>
+    return SAT(iRef, -CAL_iMax, CAL_iMax);             <span class="cm">/* 電流の上限：突き当たりで押しすぎない */</span>
+}
+
+<span class="cm">/* 電流制御（100 μs）：PI。出力が上限に張り付いている間は積分を止める（ワインドアップ対策） */</span>
+int16_t Motor_CurCtrl(int16_t iRef, int16_t iMeas)
+{
+    int16_t e = iRef - iMeas;
+    int32_t u = ((int32_t)CAL_KpI * e &gt;&gt; 8) + (s_integ &gt;&gt; 8);
+    if ((u &lt; DUTY_MAX || e &lt; 0) &amp;&amp; (u &gt; -DUTY_MAX || e &gt; 0)) {
+        s_integ += (int32_t)CAL_KiI * e;               <span class="cm">/* 飽和していない向きのときだけ積分 */</span>
+    }
+    return (int16_t)SAT(u, -DUTY_MAX, DUTY_MAX);       <span class="cm">/* PWM のデューティ（正負で正転・逆転） */</span>
+}</code></pre>
+<p>位置の微分（速度）は、角度センサーの値をそのまま差分すると雑音が大きいので、1 次のフィルタを通すか、数サンプルの差分を使います。ここでも<b>遅れと雑音の取り引き</b>があります（7 章）。</p>
+
+<h2 id="s7">7. 回転センサーの信号処理</h2>
+<p>回転センサーは、軸に付けた歯車（センサー用の歯）が通るたびにパルスを出します。パルスから回転数を求める方法は 2 つあります。</p>
+<div class="tbl"><table>
+<tr><th>方法</th><th>計算</th><th>長所</th><th>短所</th></tr>
+<tr><td><b>周期計測</b></td><td>ω = (2π/N) / (パルスの時間間隔)。ICU がパルスの時刻を μs 単位で記録</td><td>高い回転でも精度がよい。パルスごとに新しい値</td><td>低い回転ではパルスが来ず、値が古くなる。歯の形の誤差がそのまま出る</td></tr>
+<tr><td><b>個数計測</b></td><td>ω = (2π/N) × (周期内のパルス数) / T<sub>s</sub></td><td>計算が簡単</td><td>分解能が粗い（1 パルス分の誤差）。かみ込みの検出には向かない</td></tr>
+</table></div>
+<div class="ex"><b class="t">例</b> 出力軸 2,857 rpm、センサーの歯 30 枚。1 ms の間に来るパルスは 2857/60 × 30 / 1000 ≈ 1.4 個。個数計測では「1 個か 2 個か」しか分からず、回転数の誤差は −30%〜＋40% にもなります。周期計測なら、パルスの間隔 0.70 ms を 1 μs の分解能で測れるので、誤差は約 0.14% です。</div>
+<p>周期計測でも、歯の間隔のわずかな誤差（製造のばらつき）が<b>歯ごとに周期的な雑音</b>になります。対策は、<b>1 回転分（N 枚分）の平均をとる</b>、または<b>歯ごとの誤差を学習して補正する</b>ことです。ただし平均をとると遅れが増えます。</p>
+<p>かみ込みの検出（T5 の 5 章）は、2 つの回転数の比をとるので、両方の遅れと雑音が効きます。12 章のシミュレーターで、測り方と平均の数を変えて、<b>検出の遅れと誤検出の起こりやすさ</b>を比べてみてください。</p>
+
+<h2 id="s8">8. 遅れの積み上げ</h2>
+<p>シームレス変速は 30 ms で終わるので、ミリ秒単位の遅れが制御の結果を変えます。<b>センサーからアクチュエータ（またはエンジン）までの遅れを、すべて書き出して足し合わせる</b>のが設計の基本です。</p>
+<figure><svg viewBox="0 0 660 120" width="660">
+<g font-size="11">
+<rect x="10" y="40" width="90" height="40" rx="5" class="f3"/><text x="16" y="58">回転センサー</text><text x="16" y="73">パルス間隔</text>
+<rect x="115" y="40" width="90" height="40" rx="5" class="f1"/><text x="121" y="58">TCU タスク</text><text x="121" y="73">1 ms 周期</text>
+<rect x="220" y="40" width="90" height="40" rx="5" class="f1"/><text x="226" y="58">CAN 送信</text><text x="226" y="73">周期を待つ</text>
+<rect x="325" y="40" width="90" height="40" rx="5" class="f2"/><text x="331" y="58">CAN の伝送</text><text x="331" y="73">0.2〜0.5 ms</text>
+<rect x="430" y="40" width="100" height="40" rx="5" class="f4"/><text x="436" y="58">エンジン ECU</text><text x="436" y="73">タスク周期</text>
+<rect x="545" y="40" width="105" height="40" rx="5" class="f4"/><text x="551" y="58">次の点火</text><text x="551" y="73">燃焼の間隔</text>
+</g>
+<g class="s" stroke-width="1.5"><line x1="100" y1="60" x2="115" y2="60"/><line x1="205" y1="60" x2="220" y2="60"/><line x1="310" y1="60" x2="325" y2="60"/><line x1="415" y1="60" x2="430" y2="60"/><line x1="530" y1="60" x2="545" y2="60"/></g>
+<text x="10" y="110" font-size="11" fill="var(--muted)">それぞれ「最小（ちょうど間に合った）」「平均」「最大（直前に取り逃した）」がある。最悪の場合は全部の最大が重なる</text>
+</svg><figcaption>図3 かみ込みを検出してから、エンジンのトルクが下がるまでの遅れ</figcaption></figure>
+<p>遅れを減らす方法は、<b>周期を短くする</b>だけではありません。</p>
+<ul>
+<li><b>イベント駆動の送信</b>：トルク要求の CAN メッセージを周期を待たずにすぐ送る（CAN FD や専用のメッセージ）</li>
+<li><b>予測して先に送る</b>（T5 の 6 章）</li>
+<li><b>同期させる</b>：TCU のタスクと CAN の送信、エンジン ECU の受信のタイミングをそろえ、「直前に取り逃す」を防ぐ</li>
+<li><b>直接の信号線</b>：レース車両などでは、点火カットを TCU から配線で直接指示することもある</li>
+</ul>
+<p>12 章の計算ツールの後半で、遅れの合計を計算できます。</p>
+
+<h2 id="s9">9. 固定小数点とデータ型</h2>
+<p>小数の計算ができる FPU（浮動小数点演算器）を持つマイコンも増えましたが、計算時間を確実に見積もるため、また古い資産との互換のため、<b>固定小数点</b>（整数に「1 ビットあたりの値」を決めて小数を表す方法、B8）もよく使います。</p>
+<div class="tbl"><table>
+<tr><th>信号</th><th>型</th><th>1 ビットの値（分解能）</th><th>範囲</th></tr>
+<tr><td>回転数</td><td>uint16</td><td>0.5 rpm</td><td>0〜32,767 rpm</td></tr>
+<tr><td>回転比</td><td>uint16</td><td>1/4096（Q12）</td><td>0〜15.99</td></tr>
+<tr><td>トルク</td><td>int16</td><td>0.1 N·m</td><td>−3,276〜3,276 N·m</td></tr>
+<tr><td>ドラム角度</td><td>int16</td><td>0.01°</td><td>−327〜327°</td></tr>
+<tr><td>時間（タイマー）</td><td>uint16</td><td>1 ms</td><td>0〜65 s</td></tr>
+</table></div>
+<pre><code><span class="cm">/* 回転比 r = Ng / No を Q12 で求める。No が小さいときの 0 割り・あふれを必ず防ぐ */</span>
+uint16_t Ratio_Q12(uint16_t ng_halfrpm, uint16_t no_halfrpm)
+{
+    if (no_halfrpm &lt; NO_MIN) { return RATIO_INVALID; }       <span class="cm">/* 低速では回転比を使わない */</span>
+    uint32_t r = ((uint32_t)ng_halfrpm &lt;&lt; 12) / no_halfrpm;  <span class="cm">/* 32 ビットで計算してから戻す */</span>
+    return (r &gt; 0xFFFEu) ? 0xFFFEu : (uint16_t)r;            <span class="cm">/* 飽和させる（0xFFFF は無効値に予約） */</span>
+}</code></pre>
+<div class="ex"><b class="t">よくある誤り</b><br>
+① 掛け算の結果が 16 ビットを超えてあふれる → <b>32 ビットに広げてから掛ける</b>。<br>
+② 割り算で 0 割り → <b>分母の下限を確認</b>し、無効値を返す。<br>
+③ 符号付きと符号なしの混在で、負の値が大きな正の値になる → 型をそろえ、静的解析で検出する。<br>
+④ 分解能が粗く、しきい値の比較がずれる → しきい値の ±3% が何ビットに当たるかを確認する（Q12 で 1.70 の 3% は 209 ビット分。十分細かい）。</div>
+
+<h2 id="s10">10. キャリブレーションと学習値の保存</h2>
+<p>変速のタイミングやしきい値などの数値は、コードに直接書かず、<b>適合定数</b>（キャリブレーションパラメータ）として ROM の決まった場所に置きます。試験車では、計測・適合ツール（CANape、INCA など）から <b>XCP</b>（ECU のメモリを外から読み書きする通信規格）で値を書き換えながら、変速を調整します。</p>
+<div class="tbl"><table>
+<tr><th>種類</th><th>例</th><th>形</th></tr>
+<tr><td>定数</td><td>CAL_tPreselMax（準備の時間切れ）= 60 ms</td><td>1 つの値</td></tr>
+<tr><td>カーブ（1 次元の表）</td><td>トルクダウン量 ← エンジン回転</td><td>8〜16 点の表、間は直線補間</td></tr>
+<tr><td>マップ（2 次元の表）</td><td>主クラッチの容量の倍率 ← 変速の種類 × エンジントルク</td><td>8 × 8 などの表</td></tr>
+</table></div>
+<p>どの変数がどの番地にあり、何の単位かは <b>A2L ファイル</b>（ASAM MCD-2 MC 形式の説明ファイル）にまとめ、ビルドのたびに自動で作ります。</p>
+<p><b>学習値</b>（T5 の 9 章）は、走行中は RAM で更新し、電源を切るとき（またはときどき）<b>不揮発メモリ</b>に書き込みます。</p>
+<ul>
+<li>書き込み回数に寿命があるので、<b>変わったときだけ、間隔をあけて</b>書く</li>
+<li>書き込み中の電源断に備え、<b>2 面に交互に書き、チェックサム（データの誤りを検出する値）</b>を付ける</li>
+<li>読み出した値が壊れていたら、<b>初期値（学習前の標準値）に戻す</b>。学習値の範囲の上下限も、読み出すときに確認する</li>
+<li>部品を交換したときに<b>学習値を消す診断コマンド</b>を用意する</li>
+</ul>
+
+<h2 id="s11">11. MBD とコード生成、コーディング規約</h2>
+<p><b>MBD</b>（Model-Based Development：モデルベース開発）では、制御を Simulink・Stateflow などのモデルで設計し、T4 のようなプラントモデルとつないでシミュレーションで確かめてから、<b>コードを自動生成</b>します。</p>
+<div class="tbl"><table>
+<tr><th>段階</th><th>やること</th><th>シームレス TCU での注意</th></tr>
+<tr><td>MIL（Model in the Loop）</td><td>制御モデル＋プラントモデルをパソコンで動かす</td><td>ドグのすき間・一方向の結合をプラントに入れる。プラントの刻み時間は 10〜50 μs と細かく</td></tr>
+<tr><td>SIL（Software in the Loop）</td><td>生成したコードをパソコンで動かし、MIL と結果を比べる（バック・ツー・バック試験）</td><td>固定小数点の誤差で、しきい値の判定が 1 ms ずれていないか</td></tr>
+<tr><td>PIL（Processor in the Loop）</td><td>実際のマイコンでコードを動かす</td><td>実行時間（WCET）を測る</td></tr>
+<tr><td>HILS（Hardware in the Loop）</td><td>実物の ECU を、リアルタイムのプラントモデルにつなぐ</td><td>回転センサーのパルスを模擬するハードが必要。故障注入の試験（T7）</td></tr>
+</table></div>
+<p>手で書くコードも生成されたコードも、<b>MISRA C</b>（安全なコードを書くための C 言語の規則集）などのコーディング規約に従い、静的解析ツールで確認します。例えば「再帰呼び出しを使わない」「動的なメモリ確保をしない」「暗黙の型変換を避ける」などで、どれも<b>実行時間とメモリ使用量を事前に確定させ、予期しない動きをなくす</b>ための規則です。</p>
+
+<h2 id="s12">12. 計算ツール：回転の測り方と検出の遅れ</h2>
+<p>パワーオン・アップシフト（2 速 → 3 速、6,000 rpm）で、時刻 0 にかみ込んで入力軸の回転が急に下がったとき、回転比がどう測れるかを計算します。TCU は 1 ms ごとに回転比を計算し、「i<sub>3</sub> = 1.70 の ±3% に 2 回続けて入った」で新ギヤでの駆動と判定します。細い線は本当の回転比です。</p>
+<div class="calc">
+<div><label>センサーの歯の数（入力軸・出力軸とも）</label><input id="sN" type="number" value="30" step="1" min="4"></div>
+<div><label>周期計測で平均するパルスの数</label><input id="sM" type="number" value="1" step="1" min="1"></div>
+<div><label>歯の間隔の誤差 [%]</label><input id="sE" type="number" value="1" step="0.1"></div>
+<div><label>TCU の周期 [ms]</label><input id="sT" type="number" value="1" step="0.5" min="0.5"></div>
+<div><label>判定の幅 ±[%]</label><input id="sW" type="number" value="3" step="0.5"></div>
+<div><label>判定に必要な連続回数</label><input id="sK" type="number" value="2" step="1" min="1"></div>
+</div>
+<div class="kpi" id="sKpi"></div>
+<div class="chart"><h4>回転比（入力軸 / 出力軸）</h4><canvas id="cR" height="250"></canvas><div class="tip"></div><div class="legend"><span><i style="border-top:2px solid var(--muted)"></i>本当の値</span><span><i style="border-top:3px solid var(--acc)"></i>周期計測</span><span><i style="border-top:3px solid var(--acc2)"></i>個数計測</span><span><i style="border-top:2px dashed var(--acc3)"></i>判定の幅</span></div></div>
+<p class="note">本当の回転：入力軸は 628 rad/s から、時刻 0 のかみ込みで時定数 1.5 ms で 508 rad/s へ下がり、150 Hz の減衰振動が重なる。出力軸は 299 rad/s に 8 Hz の小さな揺れ。歯の間隔の誤差は、歯ごとに決まった乱数（毎回同じ）です。周期計測は TCU の周期の時点で、最新のパルスまでの平均を使います。</p>
+<div class="ex"><b class="t">試してみること</b><br>
+① 初期値（周期計測、平均 1 パルス、歯の誤差 1%）：本当に幅に入ってから約 2 ms で判定できる。ただし変速前の回転比は ±1.6% ばらつき、判定の幅 ±3% の半分を使ってしまう。<br>
+② 平均するパルスを 30（1 回転分）にする：ばらつきは ±0.2% に下がるが、判定が 10 ms 以上遅れる。5 程度が折り合いの点。<br>
+③ 歯の誤差を 0 にする：平均 1 パルスのままでも、ばらつきが大きく下がる（残るのはタイマーの分解能 1 μs による誤差）。<b>歯ごとの誤差を学習して補正する</b>価値が分かる。<br>
+④ 個数計測：1 ms に 1〜2 パルスしか来ないので、回転比が ±20〜90% も暴れ、かみ込みの検出には使えない。</div>
+<h3>遅れの積み上げ（8 章）</h3>
+<div class="calc">
+<div><label>回転の検出の遅れ [ms]（上の結果）</label><input id="lD" type="number" value="2" step="0.5"></div>
+<div><label>TCU のタスク周期 [ms]</label><input id="lT" type="number" value="1" step="0.5"></div>
+<div><label>CAN の送信周期 [ms]（0 でイベント送信）</label><input id="lC" type="number" value="10" step="1"></div>
+<div><label>CAN の伝送時間 [ms]</label><input id="lX" type="number" value="0.3" step="0.1"></div>
+<div><label>エンジン ECU のタスク周期 [ms]</label><input id="lE" type="number" value="5" step="1"></div>
+<div><label>エンジン回転 [rpm]</label><input id="lR" type="number" value="6000" step="500"></div>
+<div><label>気筒数</label><input id="lZ" type="number" value="4" step="1"></div>
+</div>
+<div class="kpi" id="lKpi"></div>
+<div class="tbl"><table id="lTab"></table></div>
+</div>
+
+<script>
+const $=id=>document.getElementById(id);
+const css=n=>getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+const TAU=2*Math.PI,ok=x=>Number.isFinite(x),num=id=>parseFloat($(id).value);
+function prep(cv){const dpr=window.devicePixelRatio||1,w=cv.clientWidth,h=+cv.getAttribute('height');cv.width=w*dpr;cv.height=h*dpr;cv.style.height=h+'px';const c=cv.getContext('2d');c.setTransform(dpr,0,0,dpr,0,0);c.clearRect(0,0,w,h);c.font='12px "Yu Gothic UI",sans-serif';return {c,w,h};}
+const ticks=(lo,hi,n)=>{const st=Math.pow(10,Math.floor(Math.log10((hi-lo)/n)));const s=[1,2,2.5,5,10].map(m=>m*st).find(s=>(hi-lo)/s<=n)||st*10;const a=[];for(let x=Math.ceil(lo/s)*s;x<=hi+1e-9;x+=s)a.push(+x.toFixed(6));return a;};
+function frame(c,box,xr,yr,xl,yl){const {l,t,r,b}=box,X=x=>l+(x-xr[0])/(xr[1]-xr[0])*(r-l),Y=y=>b-(y-yr[0])/(yr[1]-yr[0])*(b-t);
+ c.strokeStyle=css('--grid');c.lineWidth=1;c.fillStyle=css('--muted');c.textAlign='right';c.textBaseline='middle';
+ ticks(yr[0],yr[1],5).forEach(y=>{c.beginPath();c.moveTo(l,Y(y));c.lineTo(r,Y(y));c.stroke();c.fillText(y,l-5,Y(y));});
+ c.textAlign='center';c.textBaseline='top';ticks(xr[0],xr[1],8).forEach(x=>c.fillText(x,X(x),b+5));
+ c.strokeStyle=css('--muted');c.beginPath();c.moveTo(l,b);c.lineTo(r,b);c.stroke();
+ c.fillText(xl,(l+r)/2,b+20);c.save();c.translate(12,(t+b)/2);c.rotate(-Math.PI/2);c.fillText(yl,0,-6);c.restore();return {X,Y};}
+function tip(cv,html,x,y){const t=cv.parentNode.querySelector('.tip');if(!html){t.style.display='none';return;}t.innerHTML=html;t.style.display='block';const pw=cv.parentNode.clientWidth;t.style.left=Math.max(4,Math.min(x+14,pw-t.offsetWidth-4))+'px';t.style.top=(y+10)+'px';}
+function line(c,pts,X,Y,col,w,dash){c.strokeStyle=col;c.lineWidth=w;c.lineJoin='round';c.setLineDash(dash||[]);c.beginPath();pts.forEach(([x,y],k)=>k?c.lineTo(X(x),Y(y)):c.moveTo(X(x),Y(y)));c.stroke();c.setLineDash([]);}
+function dot(c,x,y,col){c.fillStyle=col;c.strokeStyle=css('--bg');c.lineWidth=2;c.beginPath();c.arc(x,y,5,0,7);c.fill();c.stroke();}
+function hover(cv,box,pick,draw){const c=cv.getContext('2d'),snap=c.getImageData(0,0,cv.width,cv.height);
+ cv.onmousemove=e=>{const rc=cv.getBoundingClientRect(),mx=e.clientX-rc.left,my=e.clientY-rc.top;if(mx<box.l||mx>box.r||my<box.t||my>box.b){c.putImageData(snap,0,0);tip(cv);return;}
+  c.putImageData(snap,0,0);const h=draw(c,pick(mx,my),mx,my);tip(cv,h,mx,my);};
+ cv.onmouseleave=()=>{c.putImageData(snap,0,0);tip(cv);};}
+// 時間軸のグラフ。series: {d:[[t,y]...], col, w, dash, name, unit}
+function plotTime(id,series,xr,yl,opt){opt=opt||{};const cv=$(id),{c,w,h}=prep(cv),box={l:52,t:12,r:w-12,b:h-38};let lo=Infinity,hi=-Infinity;
+ series.forEach(s=>s.d.forEach(p=>{if(ok(p[1])){lo=Math.min(lo,p[1]);hi=Math.max(hi,p[1])}}));if(opt.yr){lo=opt.yr[0];hi=opt.yr[1]}else{const m=(hi-lo)*0.1||1;lo-=m;hi+=m}
+ const {X,Y}=frame(c,box,xr,[lo,hi],opt.xl||'時間 [s]',yl);c.save();c.beginPath();c.rect(box.l,box.t,box.r-box.l,box.b-box.t);c.clip();
+ (opt.bands||[]).forEach(b=>{if(b[0]==null||b[1]==null)return;c.fillStyle=css(b[2]);c.fillRect(X(b[0]),box.t,X(b[1])-X(b[0]),box.b-box.t)});
+ (opt.hl||[]).forEach(h=>{line(c,[[xr[0],h[0]],[xr[1],h[0]]],X,Y,css(h[1]),1.5,[6,4])});series.forEach(s=>line(c,s.d,X,Y,s.col,s.w||2.5,s.dash));c.restore();
+ hover(cv,box,mx=>xr[0]+(mx-box.l)/(box.r-box.l)*(xr[1]-xr[0]),(cc,t)=>{let html=`<b>${t.toFixed(3)} s</b>`;series.forEach(s=>{if(!s.name)return;const d=s.d;let i=0;while(i<d.length-1&&d[i+1][0]<=t)i++;const p=d[i];if(!p)return;dot(cc,X(p[0]),Y(p[1]),s.col);html+=`<br>${s.name} ${p[1].toFixed(s.fix??0)}${s.unit||''}`});return html})}
+
+
+// ---------- 12 章：回転の測り方と検出の遅れ ----------
+const wgT=t=>t<0?628.3:508+120.3*Math.exp(-t/0.0015)+15*Math.exp(-t/0.01)*Math.sin(TAU*150*t);
+const woT=t=>299.2*(1+0.003*Math.sin(TAU*8*t));
+function edges(wf,N,E,seed){let s=seed;const rnd=()=>{s=(s*1103515245+12345)%2147483648;return s/2147483648};
+ const off=[];for(let k=0;k<N;k++)off.push((rnd()-0.5)*E/100);const pit=TAU/N,ev=[];let th=0,k=1,dt=1e-6;
+ for(let t=-0.03;t<=0.02;t+=dt){th+=wf(t)*dt;while(th>=pit*(k+off[k%N])){ev.push(Math.floor((t+0.03)*1e6)/1e6-0.03);k++}}
+ return ev}
+function measure(ev,N,M,Ts,t0,t1){const per=[],cnt=[],pit=TAU/N;let j=0;
+ for(let t=t0;t<=t1+1e-9;t+=Ts){while(j<ev.length&&ev[j]<=t)j++;const last=j-1;
+  per.push(last-M>=0?M*pit/(ev[last]-ev[last-M]):NaN);
+  let c=0;for(let q=last;q>=0&&ev[q]>t-Ts;q--)c++;cnt.push(c*pit/Ts)}
+ return {per,cnt}}
+function calcS(){const N=Math.max(4,Math.round(num('sN'))),M=Math.max(1,Math.round(num('sM'))),E=num('sE'),Ts=num('sT')/1000,W=num('sW')/100,K=Math.max(1,Math.round(num('sK')));
+ const eg=edges(wgT,N,E,7),eo=edges(woT,N,E,13),t0=-0.006,t1=0.016,g=measure(eg,N,M,Ts,t0,t1),o=measure(eo,N,M,Ts,t0,t1),i3=1.70;
+ const tt=[],rp=[],rc=[],tr=[];let k=0;for(let t=t0;t<=t1+1e-9;t+=Ts,k++){tt.push(t);rp.push(g.per[k]/o.per[k]);rc.push(g.cnt[k]/o.cnt[k])}
+ for(let t=t0;t<=t1;t+=0.0001)tr.push([t*1000,wgT(t)/woT(t)]);
+ const inb=r=>Number.isFinite(r)&&Math.abs(r-i3)<W*i3;
+ const det=arr=>{let c=0;for(let q=0;q<tt.length;q++){if(tt[q]<0){c=0;continue}c=inb(arr[q])?c+1:0;if(c>=K)return tt[q]}return null};
+ let tTrue=null;for(let t=0;t<=t1;t+=0.0001){let okk=true;for(let u=t;u<=t1;u+=0.0005)if(!inb(wgT(u)/woT(u))){okk=false;break}if(okk){tTrue=t;break}}
+ const dP=det(rp),dC=det(rc),nz=arr=>{let m=0;for(let q=0;q<tt.length;q++)if(tt[q]<0&&Number.isFinite(arr[q]))m=Math.max(m,Math.abs(arr[q]/2.1-1));return m*100};
+ const f=x=>x==null?'検出せず':(x*1000).toFixed(1)+' ms';
+ $('sKpi').innerHTML=`<div><small>本当に幅に入った時刻</small><b>${f(tTrue)}</b></div><div><small>周期計測で判定</small><b>${f(dP)}</b></div><div><small>個数計測で判定</small><b>${f(dC)}</b></div><div><small>変速前の回転比のばらつき（周期）</small><b${nz(rp)>W*100?' class="warn"':''}>±${nz(rp).toFixed(2)}</b> %</div><div><small>変速前の回転比のばらつき（個数）</small><b${nz(rc)>W*100?' class="warn"':''}>±${nz(rc).toFixed(1)}</b> %</div>`;
+ const step=a=>{const d=[];tt.forEach((t,q)=>{if(Number.isFinite(a[q])){d.push([t*1000,a[q]]);if(q<tt.length-1)d.push([tt[q+1]*1000-1e-6,a[q]])}});return d};
+ plotTime('cR',[{d:tr,col:css('--muted'),w:1.5},{d:step(rc),col:css('--acc2'),name:'個数計測',fix:3},{d:step(rp),col:css('--acc'),name:'周期計測',fix:3}],[t0*1000,t1*1000],'回転比',{xl:'時間 [ms]',yr:[1.3,2.5],hl:[[i3*(1+W),'--acc3'],[i3*(1-W),'--acc3']]});
+ $('lD').value=dP!=null&&tTrue!=null?((dP-tTrue)*1000).toFixed(1):$('lD').value;calcL()}
+function calcL(){const D=num('lD'),T=num('lT'),C=num('lC'),X=num('lX'),E=num('lE'),R=num('lR'),Z=num('lZ'),I=120000/(R*Z);
+ const rows=[['回転の検出',D,D,D],['TCU のタスク待ち',0,T/2,T],['CAN の送信待ち',0,C/2,C],['CAN の伝送',X,X,X],['エンジン ECU のタスク待ち',0,E/2,E],['次の燃焼まで',0,I/2,I]],s=[0,1,2].map(k=>rows.reduce((a,r)=>a+r[k+1],0));
+ $('lTab').innerHTML='<tr><th>遅れの要素</th><th>最小 [ms]</th><th>平均 [ms]</th><th>最大 [ms]</th></tr>'+rows.map(r=>`<tr><td>${r[0]}</td><td>${r[1].toFixed(1)}</td><td>${r[2].toFixed(1)}</td><td>${r[3].toFixed(1)}</td></tr>`).join('')+`<tr><th>合計</th><th>${s[0].toFixed(1)}</th><th>${s[1].toFixed(1)}</th><th>${s[2].toFixed(1)}</th></tr>`;
+ $('lKpi').innerHTML=`<div><small>燃焼の間隔</small><b>${I.toFixed(1)}</b> ms</div><div><small>遅れの平均</small><b>${s[1].toFixed(1)}</b> ms</div><div><small>遅れの最大</small><b${s[2]>12?' class="warn"':''}>${s[2].toFixed(1)}</b> ms<small>かみ込みは指令から約 12 ms</small></div>`}
+['sN','sM','sE','sT','sW','sK'].forEach(id=>$(id).addEventListener('input',calcS));
+['lD','lT','lC','lX','lE','lR','lZ'].forEach(id=>$(id).addEventListener('input',calcL));
+calcS();addEventListener('resize',calcS);matchMedia('(prefers-color-scheme: dark)').addEventListener('change',calcS);
+
+</script>
+</body>
+</html>

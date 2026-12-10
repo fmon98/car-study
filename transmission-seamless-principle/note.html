@@ -1,0 +1,380 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>シームレス変速の原理学習ノート</title>
+<style>
+:root{--bg:#fbfaf7;--fg:#1f2328;--muted:#5b6470;--line:#d9d5cc;--acc:#1f5fa8;--acc2:#b8561d;--acc3:#2f7d4a;--acc4:#7a4fb0;--box:#f1eee7;--eq:#eef3fa;--grid:#e4e0d8;--band:rgba(184,86,29,.13);--band2:rgba(31,95,168,.10);--band3:rgba(47,125,74,.13)}
+@media (prefers-color-scheme:dark){:root{--bg:#17191c;--fg:#e6e6e3;--muted:#a3a9b1;--line:#3a3d42;--acc:#79aef0;--acc2:#f0a06b;--acc3:#6cc58a;--acc4:#b896e8;--box:#212328;--eq:#1d2633;--grid:#2c2f34;--band:rgba(240,160,107,.16);--band2:rgba(121,174,240,.13);--band3:rgba(108,197,138,.15)}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.8 "Yu Gothic UI","Meiryo",sans-serif}
+.wrap{max-width:920px;margin:0 auto;padding:24px 16px 80px}
+h1{font-size:1.9em;margin:.2em 0 .1em}
+h2{font-size:1.4em;margin:2.2em 0 .6em;padding-bottom:.2em;border-bottom:2px solid var(--acc)}
+h3{font-size:1.12em;margin:1.6em 0 .4em;color:var(--acc)}
+.lead{color:var(--muted)}
+nav{background:var(--box);border:1px solid var(--line);border-radius:8px;padding:12px 18px;margin:20px 0}
+nav ol{margin:0;padding-left:1.4em;columns:2}
+nav a,.lead a{color:var(--acc);text-decoration:none}
+.eq{background:var(--eq);border-left:4px solid var(--acc);padding:10px 16px;margin:12px 0;font-family:"Cambria Math","Cambria","Times New Roman",serif;font-size:1.12em;overflow-x:auto;white-space:nowrap}
+.eq .c{font-family:"Yu Gothic UI",sans-serif;font-size:.8em;color:var(--muted);margin-left:1.2em}
+.var{font-size:.92em;color:var(--muted);margin:-4px 0 12px 4px}
+.ex{background:var(--box);border:1px solid var(--line);border-left:4px solid var(--acc2);border-radius:6px;padding:10px 16px;margin:14px 0}
+.ex b.t{color:var(--acc2)}
+table{border-collapse:collapse;width:100%;margin:10px 0;font-size:.95em}
+th,td{border:1px solid var(--line);padding:6px 10px;text-align:left;vertical-align:top}
+th{background:var(--box)}
+.tbl{overflow-x:auto}
+figure{margin:16px 0;text-align:center}
+figure svg{max-width:100%;height:auto}
+figcaption{font-size:.9em;color:var(--muted)}
+svg text{fill:var(--fg);font-family:"Yu Gothic UI",sans-serif}
+.s{stroke:var(--fg);fill:none;stroke-width:2}
+.f1{fill:var(--acc);opacity:.25;stroke:var(--acc);stroke-width:2}
+.f2{fill:var(--acc2);opacity:.25;stroke:var(--acc2);stroke-width:2}
+.f3{fill:var(--acc3);opacity:.25;stroke:var(--acc3);stroke-width:2}
+.f4{fill:var(--acc4);opacity:.25;stroke:var(--acc4);stroke-width:2}
+.calc{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px;background:var(--box);padding:14px;border-radius:8px;border:1px solid var(--line)}
+.calc label{font-size:.9em;color:var(--muted);display:block}
+.calc input,.calc select{width:100%;padding:5px 8px;font-size:1em;border:1px solid var(--line);border-radius:4px;background:var(--bg);color:var(--fg)}
+.calc label.ck{display:flex;gap:6px;align-items:center;color:var(--fg)}
+.calc label.ck input{width:auto}
+.btns{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0}
+.btns button{font:inherit;font-size:.9em;padding:4px 12px;border:1px solid var(--line);border-radius:6px;background:var(--box);color:var(--fg);cursor:pointer}
+.btns button:hover{border-color:var(--acc)}
+.num td:nth-child(n+2){text-align:right;font-variant-numeric:tabular-nums}
+.note{font-size:.9em;color:var(--muted)}
+.chart{position:relative;background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:8px;margin:12px 0}
+.chart h4{margin:0 0 4px;font-size:.95em}
+.chart canvas{width:100%;display:block}
+.tip{position:absolute;pointer-events:none;background:var(--box);border:1px solid var(--line);border-radius:6px;padding:4px 8px;font-size:.82em;line-height:1.5;display:none;white-space:nowrap;box-shadow:0 2px 6px rgba(0,0,0,.15);z-index:2}
+.legend{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:.82em;color:var(--muted);margin-top:4px;align-items:center}
+.legend i{display:inline-block;width:20px;height:0;margin-right:4px;vertical-align:middle}
+.legend b.sw{display:inline-block;width:12px;height:12px;border-radius:2px;margin-right:4px;vertical-align:-1px}
+.kpi{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin:12px 0}
+.kpi div{background:var(--box);border:1px solid var(--line);border-radius:8px;padding:8px 12px}
+.kpi small{display:block;color:var(--muted);font-size:.82em}
+.kpi b{font-size:1.5em;font-variant-numeric:tabular-nums}
+.warn{color:#d0402c;font-weight:bold}
+.eq .c{display:block;margin:4px 0 0;white-space:normal}
+@media print{.eq{white-space:normal;overflow:visible}.tbl{overflow:visible}.chart,.kpi div,.calc,.eq,.tbl,table tr,figure,svg{break-inside:avoid}h2,h3,h4{break-after:avoid}.btns{display:none}}
+pre{background:var(--box);border:1px solid var(--line);border-radius:6px;padding:10px 14px;overflow-x:auto;font-size:.84em;line-height:1.55;margin:12px 0}
+code{font-family:Consolas,"BIZ UDGothic",monospace}
+pre .cm{color:var(--acc3)}
+@media print{pre{white-space:pre-wrap;break-inside:avoid}}
+</style>
+</head>
+<body>
+<div class="wrap">
+<div style="font-size:.9em;margin:0 0 4px"><a href="../index.html" style="color:var(--acc);text-decoration:none">← トップ（目次）へ戻る</a></div>
+<h1>トランスミッション応用編 T4：シームレス変速の原理 学習ノート</h1>
+<p class="lead">ドグ式シームレストランスミッションは、摩擦クラッチを使わずに、<b>ドグ</b>（爪どうしをかみ合わせてトルクを伝える部品）だけで<b>駆動力を途切れさせずに</b>変速します。滑る部品がないので、変速は数十ミリ秒で終わり、効率も高い一方で、<b>衝撃をやわらげるのはすべて制御の仕事</b>になります。このノートでは、T5〜T7 で ECU のソフトウェアを設計するための土台として、ドグがかみ合う条件、一方向にだけトルクを伝えるドグの働き、変速の流れ、<b>絶対に作ってはいけない組み合わせ（ロック）</b>、かみ込みの衝撃、アクチュエータとセンサー、ソフトから見たプラントモデルを学びます。<br>
+前に読む：<b><a href="../transmission/note.html">トランスミッション学習ノート</a></b>（スリーブとドグ）、<b><a href="../transmission-shift-control/note.html">T1 変速制御</a></b>（トルクフェーズとイナーシャフェーズ）<br>
+次に読む：<b><a href="../transmission-seamless-control/note.html">T5 制御ロジックの設計</a></b></p>
+<div class="ex"><b class="t">このシリーズ（T4〜T7）の位置づけ</b><br>T4 原理（制御する対象）→ T5 制御ロジック → T6 ソフトウェアの構成と実装 → T7 安全・診断・検証。シームレス機構の実際の形は各社で異なり、特許で守られている部分も多いので、このシリーズでは<b>一般的な原理を説明するための学習用モデル</b>を使います。実在の製品の寸法や制御仕様ではありません。</div>
+
+<nav><b>目次</b><ol>
+<li><a href="#s1">シームレス変速とは</a></li>
+<li><a href="#s2">ドグのかみ込みの条件</a></li>
+<li><a href="#s3">一方向にだけトルクを伝えるドグ</a></li>
+<li><a href="#s4">2 組のドグリングと学習用モデル</a></li>
+<li><a href="#s5">パワーオン・アップシフトの流れ</a></li>
+<li><a href="#s6">変速の 4 つの型</a></li>
+<li><a href="#s7">ロックが起きる組み合わせ</a></li>
+<li><a href="#s8">かみ込みの衝撃</a></li>
+<li><a href="#s9">アクチュエータとセンサー</a></li>
+<li><a href="#s10">ソフトから見たプラントモデル</a></li>
+<li><a href="#s11">計算ツール：AMT とシームレスの加速の比較</a></li>
+</ol></nav>
+
+<h2 id="s1">1. シームレス変速とは</h2>
+<p>手動の MT を機械で自動に操作する <b>AMT</b>（Automated Manual Transmission：自動化 MT）は、変速のたびに「クラッチを切る → ギヤを抜く → 回転を合わせる → ギヤを入れる → クラッチをつなぐ」を順に行います。その間の 0.2〜0.5 秒は、エンジンの力がタイヤに届きません。これを<b>トルク切れ</b>（トルク抜け）と呼びます。</p>
+<p><b>シームレス</b>（継ぎ目のない）変速は、このトルク切れをなくす変速です。方式は大きく 3 つあります。</p>
+<div class="tbl"><table>
+<tr><th>方式</th><th>トルク切れをなくす仕組み</th><th>変速時間</th><th>強み</th><th>弱み</th></tr>
+<tr><td>AT（遊星歯車＋湿式クラッチ）</td><td>2 つのクラッチを滑らせながら掛け替える</td><td>0.3〜0.8 s</td><td>なめらか</td><td>重い、滑りの損失</td></tr>
+<tr><td>DCT（デュアルクラッチ）</td><td>奇数段と偶数段のクラッチを掛け替える</td><td>0.1〜0.3 s</td><td>速くてなめらか</td><td>クラッチ 2 つで重く高価</td></tr>
+<tr><td><b>ドグ式シームレス</b></td><td>新しいギヤのドグが入った瞬間に、古いギヤのドグが自然に外れる</td><td><b>0.01〜0.05 s</b></td><td>軽い、速い、損失が少ない</td><td><b>滑る部品がないので衝撃が出やすい</b></td></tr>
+</table></div>
+<figure><svg viewBox="0 0 640 210" width="640">
+<line x1="50" y1="170" x2="620" y2="170" class="s" stroke-width="1"/><line x1="50" y1="20" x2="50" y2="170" class="s" stroke-width="1"/>
+<text x="560" y="190" font-size="12">時間</text><text x="8" y="16" font-size="12">駆動力</text>
+<line x1="150" y1="20" x2="150" y2="170" stroke="var(--line)" stroke-dasharray="4 4"/><text x="122" y="196" font-size="12">変速開始</text>
+<path d="M50 60 H150 L170 165 H330 L350 85 H620" stroke="var(--muted)" stroke-width="2.5" fill="none"/>
+<path d="M50 60 H150 Q190 70 230 100 Q250 95 270 88 H620" stroke="var(--acc)" stroke-width="2.5" fill="none"/>
+<path d="M50 60 H150 L162 60 L166 25 L172 120 L180 65 L188 100 L198 80 L210 90 H620" stroke="var(--acc2)" stroke-width="2.5" fill="none"/>
+<text x="250" y="160" font-size="12" fill="var(--muted)">AMT：トルク切れ 0.2〜0.5 s</text>
+<text x="380" y="78" font-size="12" style="fill:var(--acc)">DCT：滑らせて掛け替え</text>
+<text x="200" y="40" font-size="12" style="fill:var(--acc2)">ドグ式シームレス：一瞬で掛け替え（衝撃が出やすい）</text>
+</svg><figcaption>図1 変速中の駆動力のイメージ（アップシフト）。変速後は低いギヤになるので駆動力は下がる</figcaption></figure>
+<p>ドグ式シームレスは、レース車両や二輪車のレース、一部の電動車の多段変速機で使われています。<b>機構は単純で、難しさのほとんどは制御とソフトウェア</b>にあります。ECU が担う仕事は次のとおりです。</p>
+<ul>
+<li>いつ、どのドグリングを、どの順番で動かすかを決める（変速シーケンス）</li>
+<li>アクチュエータ（ドグリングを動かすモーターなど）を正確な位置・タイミングで動かす</li>
+<li>エンジン ECU にトルクダウンやブリッピング（回転を上げるための空ぶかし）を頼み、衝撃をやわらげる</li>
+<li><b>ロック</b>（2 つのギヤが同時にかみ合って駆動輪が止まる）などの危険な状態を、絶対に作らない</li>
+</ul>
+
+<h2 id="s2">2. ドグのかみ込みの条件</h2>
+<p>ドグクラッチは、ギヤの側面にある爪（<b>ギヤ側のドグ</b>）と、軸方向に動くリングの爪（<b>リング側のドグ</b>）をかみ合わせます。MT のシンクロ（回転を合わせる摩擦の部品）を使わないので、<b>回転差があるまま</b>かみ合わせることになります。</p>
+<figure><svg viewBox="0 0 640 200" width="640">
+<text x="20" y="30" font-size="12">ギヤ側</text><text x="20" y="160" font-size="12">リング側</text>
+<line x1="70" y1="70" x2="620" y2="70" class="s" stroke-width="1"/>
+<rect x="100" y="40" width="40" height="30" class="f1"/><rect x="260" y="40" width="40" height="30" class="f1"/><rect x="420" y="40" width="40" height="30" class="f1"/><rect x="580" y="40" width="40" height="30" class="f1"/>
+<rect x="190" y="110" width="40" height="30" class="f2"/><rect x="350" y="110" width="40" height="30" class="f2"/><rect x="510" y="110" width="40" height="30" class="f2"/>
+<line x1="140" y1="88" x2="260" y2="88" stroke="var(--acc3)" stroke-width="2"/><text x="262" y="102" font-size="12" style="fill:var(--acc3)">← ギヤのドグの間（すき間）</text>
+<path d="M210 108 V78" stroke="var(--acc2)" stroke-width="2" marker-end="url(#ar)"/><text x="236" y="128" font-size="12">軸方向に押し込む</text>
+<path d="M360 170 H460" stroke="var(--fg)" stroke-width="1.5" marker-end="url(#ar)"/><text x="360" y="190" font-size="12">相対回転 Δω（リングから見たギヤの動き）</text>
+<line x1="300" y1="80" x2="380" y2="80" stroke="var(--acc4)" stroke-width="3"/><text x="296" y="20" font-size="12" style="fill:var(--acc4)">入れる窓 θw（すき間 − リングのドグの幅）</text>
+<defs><marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="currentColor"/></marker></defs>
+</svg><figcaption>図2 ドグを円周方向に切り開いて見た図。リングのドグは、ギヤのドグのすき間に入る</figcaption></figure>
+<p>リングのドグがすき間に入るには、<b>軸方向に押し込んでいる間に、相対回転で窓を通り過ぎない</b>ことが必要です。</p>
+<div class="eq">θ<sub>w</sub> = 360°/N − w<sub>g</sub> − w<sub>r</sub>　　t<sub>ax</sub> = h / v　　θ<sub>ax</sub> = Δω · t<sub>ax</sub><span class="c">入れる窓・かかり代まで押し込む時間・その間に回る角度</span></div>
+<p class="var">N：ドグの数、w<sub>g</sub>・w<sub>r</sub>：ギヤ側・リング側のドグの幅 [°]、h：トルクを伝えるのに必要なかかり代（かみ合いの深さ）[mm]、v：リングの軸方向の速さ [m/s]、Δω：相対回転速度</p>
+<p>押し込み始める角度はばらばらなので、<b>1 回目の窓でかみ合う確率</b>は次のとおりです。かみ合わないときは、リングのドグがギヤのドグの頭に当たって待ち（<b>突き当たり</b>）、次の窓が来たときに入ります。そのため、かみ込みのタイミングは<b>最大で 1 ピッチ分（ドグ 1 つ分回る時間）遅れます</b>。</p>
+<div class="eq">P<sub>1</sub> = max(0, θ<sub>w</sub> − θ<sub>ax</sub>) / (360°/N)　　T<sub>p</sub> = (360°/N) / Δω<span class="c">1 回目の窓でかみ合う確率・1 ピッチの時間（遅れの最大値）</span></div>
+<div class="ex"><b class="t">例</b> 2 速 → 3 速（i<sub>2</sub> = 2.10 → i<sub>3</sub> = 1.70）、エンジン 6,000 rpm。出力軸は 6000/2.10 = 2,857 rpm、3 速のギヤは 6000/1.70 = 3,529 rpm で、相対回転は 672 rpm（70.4 rad/s）。N = 6、ドグの幅 15° ずつなら窓は 60 − 30 = 30°。かかり代 1.5 mm を 0.6 m/s で押し込むと 2.5 ms で、その間に 10° 回るので、P<sub>1</sub> = (30 − 10)/60 ≈ 33%。1 ピッチは 14.9 ms です。<br>→ <b>ECU から見ると、かみ込みの時刻は 0〜15 ms ばらつく</b>。T5 で「時間で決め打ちの制御」と「かみ込みを検出してからの制御」を比べる理由です。</div>
+<div class="calc">
+<div><label>ドグの数 N</label><input id="wN" type="number" value="6" min="2" step="1"></div>
+<div><label>ギヤ側＋リング側のドグの幅 [°]</label><input id="wW" type="number" value="30" step="1"></div>
+<div><label>相対回転 [rpm]</label><input id="wD" type="number" value="672" step="10"></div>
+<div><label>かかり代 h [mm]</label><input id="wH" type="number" value="1.5" step="0.1"></div>
+<div><label>リングの速さ v [m/s]</label><input id="wV" type="number" value="0.6" step="0.05"></div>
+</div>
+<div class="kpi" id="wK"></div>
+
+<h2 id="s3">3. 一方向にだけトルクを伝えるドグ</h2>
+<p>シームレス機構のかぎは、ドグの片側を垂直な面（<b>駆動面</b>）、反対側を斜めの面（<b>ランプ面</b>）にしておくことです。駆動面どうしが当たる向きにはトルクを伝え、逆向きに回ろうとするとランプ面に沿ってリングが押し出され、かみ合いが外れます（または空回りします）。自転車の後輪のラチェット（ペダルを止めても車輪は回り続ける仕組み）と同じ<b>一方向クラッチ</b>の考え方です。</p>
+<figure><svg viewBox="0 0 640 200" width="640">
+<text x="40" y="20" font-size="12" font-weight="bold">① ギヤが押す向き</text>
+<path d="M60 40 H160 V100 H120 L60 40Z" class="f1"/><text x="70" y="60" font-size="11">ギヤのドグ</text>
+<path d="M164 100 V150 H244 L204 100Z" class="f2"/><text x="180" y="168" font-size="11">リングのドグ</text>
+<line x1="162" y1="60" x2="162" y2="145" stroke="var(--acc3)" stroke-width="3"/><text x="20" y="128" font-size="11" style="fill:var(--acc3)">駆動面どうしが当たる</text>
+<path d="M60 180 H140" stroke="var(--fg)" stroke-width="2" marker-end="url(#ar)"/><text x="150" y="185" font-size="11">トルクが伝わる</text>
+<text x="360" y="20" font-size="12" font-weight="bold">② 逆向きに回ろうとする</text>
+<path d="M380 40 H480 V100 H440 L380 40Z" class="f1"/>
+<path d="M500 108 V158 H580 L540 108Z" class="f2"/>
+<line x1="380" y1="40" x2="440" y2="100" stroke="var(--acc2)" stroke-width="3"/><text x="360" y="128" font-size="11" style="fill:var(--acc2)">ランプ面（斜めの面）</text>
+<path d="M470 180 H390" stroke="var(--fg)" stroke-width="2" marker-end="url(#ar)"/><text x="480" y="185" font-size="11">ランプ面に沿って押し出され、外れる</text>
+</svg><figcaption>図3 一方向にだけトルクを伝えるドグ（概念図）</figcaption></figure>
+<p>これにより、<b>新しいギヤのドグがトルクを受け持った瞬間に、古いギヤのドグは荷重がなくなり、自然に外れる</b>ようになります。2 つのギヤに同時にトルクがかかって「引っ張り合う」状態を、機構が避けてくれるのです。ただし、どちら向きのドグをどのギヤに入れるかを間違えると、逆に引っ張り合いが起きます（7 章）。</p>
+
+<h2 id="s4">4. 2 組のドグリングと学習用モデル</h2>
+<p>一方向のドグだけでは、加速（エンジンがタイヤを押す）か減速（タイヤがエンジンを回す＝エンジンブレーキ）のどちらか一方しか伝えられません。そこで、ハブ（軸に固定された部品）の上に、<b>向きの違うドグリングを 2 組</b>置き、別々に動かせるようにします。</p>
+<p>このシリーズでは、ソフトの設計に必要なことだけを残した、次の<b>学習用モデル</b>を使います。</p>
+<div class="tbl"><table>
+<tr><th>記号</th><th>意味</th><th>伝えるトルクの向き</th></tr>
+<tr><td><b>D<sub>k</sub></b>（駆動側）</td><td>k 速のギヤに、駆動向きのドグが入っている</td><td>ギヤが出力軸を<b>押す</b>向きだけ（加速、T &gt; 0）</td></tr>
+<tr><td><b>C<sub>k</sub></b>（コースト側）</td><td>k 速のギヤに、コースト向きのドグが入っている</td><td>ギヤが出力軸を<b>引き止める</b>向きだけ（エンジンブレーキ、T &lt; 0）</td></tr>
+</table></div>
+<ul>
+<li>ふつうに走っているとき：D<sub>k</sub> と C<sub>k</sub> の両方が入っていて、加速も減速もできる</li>
+<li>2 組のリングは「片方が D<sub>n</sub> と C<sub>n+1</sub> を担当、もう片方が C<sub>n</sub> と D<sub>n+1</sub> を担当」のように、隣のギヤとの間を行き来する</li>
+<li><b>荷重がかかっているドグは、摩擦で押さえられて抜けない</b>。抜けるのは、トルクがほぼ 0 になったときだけ</li>
+</ul>
+<figure><svg viewBox="0 0 640 170" width="640">
+<rect x="60" y="40" width="90" height="90" rx="6" class="f1"/><text x="70" y="150" font-size="12">n 速のギヤ</text>
+<rect x="490" y="40" width="90" height="90" rx="6" class="f1"/><text x="490" y="150" font-size="12">n+1 速のギヤ</text>
+<rect x="250" y="70" width="140" height="30" fill="var(--box)" stroke="var(--line)"/><text x="292" y="90" font-size="12">ハブ（軸に固定）</text>
+<rect x="160" y="45" width="60" height="22" class="f2"/><text x="166" y="38" font-size="11">リング A</text>
+<rect x="160" y="103" width="60" height="22" class="f3"/><text x="166" y="142" font-size="11">リング B</text>
+<text x="226" y="60" font-size="11" style="fill:var(--acc2)">A：n 速では C、n+1 速では D</text>
+<text x="226" y="122" font-size="11" style="fill:var(--acc3)">B：n 速では D、n+1 速では C</text>
+</svg><figcaption>図4 学習用モデルのドグリング。実際の機構は各社で異なる</figcaption></figure>
+
+<h2 id="s5">5. パワーオン・アップシフトの流れ</h2>
+<p>アクセルを踏んで加速しながら n 速 → n+1 速に上げる<b>パワーオン・アップシフト</b>は、シームレス機構がいちばん得意な変速です。</p>
+<div class="tbl"><table>
+<tr><th>段階</th><th>ドグの状態</th><th>何が起きるか</th></tr>
+<tr><td>① 準備</td><td>D<sub>n</sub>, C<sub>n</sub> → <b>C<sub>n</sub> を抜く</b></td><td>加速中なので C<sub>n</sub> には荷重がない。リング A を n+1 速の側へ動かす</td></tr>
+<tr><td>② かみ込み</td><td>D<sub>n</sub>, <b>D<sub>n+1</sub></b></td><td>n+1 速のギヤは出力軸より速く回っているので、D<sub>n+1</sub> が入るとすぐに出力軸を押し始める</td></tr>
+<tr><td>③ 回転の強制同期</td><td>D<sub>n+1</sub> がトルクを受け持つ</td><td>エンジンと入力軸の回転が、ドグに引きずられて<b>数ミリ秒で</b>新しいギヤの回転まで下がる（T1 のイナーシャフェーズを一瞬で済ませる）</td></tr>
+<tr><td>④ 古いドグが外れる</td><td>D<sub>n</sub> の荷重が 0 に</td><td>入力軸が遅くなったので、n 速のギヤは出力軸を押せなくなる。D<sub>n</sub> は荷重がなくなり抜ける</td></tr>
+<tr><td>⑤ 完了</td><td>D<sub>n+1</sub>, <b>C<sub>n+1</sub></b></td><td>リング B を n+1 速の側へ動かし、エンジンブレーキも伝えられる状態に戻す</td></tr>
+</table></div>
+<figure><svg viewBox="0 0 640 220" width="640">
+<line x1="60" y1="180" x2="620" y2="180" class="s" stroke-width="1"/><line x1="60" y1="20" x2="60" y2="180" class="s" stroke-width="1"/>
+<text x="580" y="200" font-size="12">時間</text><text x="8" y="16" font-size="12">回転数（入力軸）</text>
+<line x1="60" y1="50" x2="620" y2="50" stroke="var(--muted)" stroke-dasharray="5 4"/><text x="470" y="44" font-size="12" fill="var(--muted)">n 速で走るときの回転</text>
+<line x1="60" y1="120" x2="620" y2="120" stroke="var(--muted)" stroke-dasharray="5 4"/><text x="460" y="138" font-size="12" fill="var(--muted)">n+1 速で走るときの回転</text>
+<path d="M60 52 H250 C258 52 262 90 268 118 Q272 128 278 118 Q284 112 290 120 H620" stroke="var(--acc)" stroke-width="2.5" fill="none"/>
+<rect x="130" y="20" width="120" height="160" style="fill:var(--band)"/><text x="140" y="34" font-size="12">① 準備</text>
+<rect x="250" y="20" width="40" height="160" style="fill:var(--band2)"/><text x="248" y="200" font-size="12">②③④</text>
+<text x="300" y="80" font-size="12">数ミリ秒で回転が落ちる</text>
+<text x="300" y="100" font-size="12">（入力側の慣性の勢いがドグに衝撃として出る）</text>
+</svg><figcaption>図5 パワーオン・アップシフトの回転数</figcaption></figure>
+<p>ここでのポイントは、<b>③ の回転の落ち方を決めているのは、制御ではなく機構と慣性</b>だということです。AT なら油圧でクラッチを滑らせて回転の落ち方を調整できますが、ドグは滑りません。入力側の慣性の勢いは、そのままドライブシャフトの衝撃になります（8 章）。</p>
+
+<h2 id="s6">6. 変速の 4 つの型</h2>
+<p>T1 と同じく、「上げるか下げるか」と「アクセルを踏んでいるか（パワーオン）、離しているか（パワーオフ）」で 4 つに分かれます。シームレス機構で<b>自然にトルクが移る</b>のは 2 つだけです。</p>
+<div class="tbl"><table>
+<tr><th>型</th><th>新しいギヤの回転</th><th>自然に移るか</th><th>ECU がすること</th></tr>
+<tr><td><b>パワーオン・アップ</b></td><td>出力軸より速い → 入れたらすぐ押す</td><td>◎ 移る</td><td>リングの順番を守る。衝撃をやわらげる（トルクダウン、主クラッチを少し滑らせる）</td></tr>
+<tr><td><b>パワーオフ・ダウン</b></td><td>出力軸より遅い → 入れたらすぐ引き止める</td><td>◎ 移る</td><td>リングの順番を守る（D を先に動かし、C<sub>n−1</sub> を入れる）。エンジンが引き上げられる衝撃をブリッピングでやわらげる</td></tr>
+<tr><td><b>パワーオン・ダウン</b></td><td>出力軸より遅い → 押せない</td><td>✕ 移らない</td><td>トルクを抜いて D<sub>n</sub> を外し、<b>ブリッピングで回転を上げ</b>、D<sub>n−1</sub> が追いついてかみ合うのを待つ。<b>短いトルク切れが出る</b></td></tr>
+<tr><td><b>パワーオフ・アップ</b></td><td>出力軸より速い → 引き止められない</td><td>✕ 移らない</td><td>C<sub>n</sub> を外し、エンジン回転が新しいギヤまで下がるのを待って C<sub>n+1</sub> を入れる</td></tr>
+</table></div>
+<div class="ex"><b class="t">覚え方</b> どの型でも、<b>荷重がかかっていないほうのリングを先に動かす</b>。トルクの向き（加速か減速か）と、新しいギヤが出力軸より速いか遅いかが一致すれば、トルクは自然に移る。一致しなければ、エンジンの回転を動かして一致させるまで待つ。</div>
+
+<h2 id="s7">7. ロックが起きる組み合わせ</h2>
+<p>一方向のドグは、それぞれ出力軸の回転に条件を付けます。入力軸の角速度を ω<sub>in</sub>、出力軸を ω<sub>o</sub> とすると、</p>
+<div class="eq">D<sub>k</sub>：ω<sub>o</sub> ≥ ω<sub>in</sub> / i<sub>k</sub>（ギヤ k より遅く回れない）　　C<sub>k</sub>：ω<sub>o</sub> ≤ ω<sub>in</sub> / i<sub>k</sub>（ギヤ k より速く回れない）</div>
+<p>D と C が同じギヤなら「ちょうど ω<sub>in</sub>/i<sub>k</sub>」になり、ふつうのかみ合いです。問題は、<b>高いギヤ（i が小さい）の D と、低いギヤ（i が大きい）の C が同時に入る</b>場合です。</p>
+<div class="eq">D<sub>n+1</sub>：ω<sub>o</sub> ≥ ω<sub>in</sub>/i<sub>n+1</sub>　かつ　C<sub>n</sub>：ω<sub>o</sub> ≤ ω<sub>in</sub>/i<sub>n</sub>　（i<sub>n</sub> &gt; i<sub>n+1</sub> なので ω<sub>in</sub>/i<sub>n</sub> &lt; ω<sub>in</sub>/i<sub>n+1</sub>）</div>
+<p>2 つを同時に満たせるのは ω<sub>in</sub> = ω<sub>o</sub> = 0 のときだけです。つまり、<b>変速機の中で 2 つのギヤが引っ張り合い、入力軸も出力軸も止められます</b>。これを<b>ロック</b>（インターロック状態、二重かみ合い）と呼びます。走行中に起きると、駆動輪が急に止められてスリップし、四輪車ならスピン、二輪車なら後輪が滑って転倒につながります。</p>
+<div class="tbl"><table>
+<tr><th>組み合わせ</th><th>結果</th></tr>
+<tr><td>D<sub>n</sub> ＋ C<sub>n</sub></td><td>ふつうのかみ合い（n 速）</td></tr>
+<tr><td>D<sub>n</sub> ＋ D<sub>n+1</sub></td><td>速いほうのギヤが押す（アップシフトの途中で使う）</td></tr>
+<tr><td>C<sub>n</sub> ＋ C<sub>n+1</sub></td><td>遅いほうのギヤが引き止める（ダウンシフトの途中で使う）</td></tr>
+<tr><td>D<sub>n</sub> ＋ C<sub>n+1</sub></td><td>出力軸は 2 つのギヤの回転の間で自由（実害なし）</td></tr>
+<tr><td><b>D<sub>n+1</sub> ＋ C<sub>n</sub></b></td><td><b class="warn">ロック（絶対に作ってはいけない）</b></td></tr>
+</table></div>
+<p>図4 のように 1 つのリングが「C<sub>n</sub> と D<sub>n+1</sub>」を担当していれば、同じハブ上の隣どうしでは機構的にこの組み合わせは作れません。しかし、<b>別のハブにまたがる変速</b>（例：2 速と 3 速が別のハブ）や、アクチュエータ・センサーの故障、ソフトの誤りがあると起こり得ます。そのため T7 では、<b>ソフトで「この組み合わせになる指令を出さない」監視（インターロック）</b>を作ります。</p>
+
+<h2 id="s8">8. かみ込みの衝撃</h2>
+<p>パワーオン・アップシフトでは、入力側（エンジン・入力軸）の回転を、ドグが一瞬で ω<sub>1</sub> から ω<sub>2</sub> まで下げます。そのとき出る衝撃は、<b>入力側の慣性 × 回転差</b>と、<b>駆動系のねじれやすさ</b>で決まります。出力軸換算で、入力側の慣性を J<sub>1</sub> = J<sub>in</sub>·i<sub>n+1</sub><sup>2</sup>、車両側を J<sub>2</sub>、ドライブシャフトのねじり剛性を k とすると、ばねでつながった 2 つの慣性がぶつかるときの最大トルクの目安は次のとおりです（減衰を無視した上限側の見積もり）。</p>
+<div class="eq">Δω<sub>o</sub> = ω<sub>in</sub>(1 − i<sub>n+1</sub>/i<sub>n</sub>) / i<sub>n+1</sub>　　J<sub>eq</sub> = J<sub>1</sub>J<sub>2</sub>/(J<sub>1</sub>+J<sub>2</sub>)　　ΔT<sub>max</sub> ≈ Δω<sub>o</sub> √(k·J<sub>eq</sub>)</div>
+<div class="ex"><b class="t">例</b> 2 速 → 3 速、6,000 rpm、J<sub>in</sub> = 0.15 kg·m²、車重 1,200 kg、タイヤ半径 0.31 m、終減速比 4.0、k = 1,500 N·m/rad（出力軸換算）。Δω<sub>o</sub> = 70.4 rad/s、J<sub>1</sub> = 0.43、J<sub>2</sub> = 7.4、J<sub>eq</sub> = 0.41 kg·m² → ΔT<sub>max</sub> ≈ 1,750 N·m。変速後のふだんのトルク（約 320 N·m）の<b>5 倍以上</b>です。</div>
+<p>エンジンのトルクダウンでは、<b>すでに回っている慣性の勢いは消せません</b>。衝撃を小さくする手段は次の 4 つで、T5 で制御として組み立てます。</p>
+<ol>
+<li><b>主クラッチを一瞬だけ滑らせる</b>：クラッチの容量（伝えられる最大トルク）をわずかに下げると、エンジンの慣性が切り離され、ドグが一瞬で止めるのは入力軸の小さな慣性だけになる。エンジンは滑りながら決まったトルクで減速する（AT のイナーシャフェーズと同じ考え方）</li>
+<li><b>トルクダウン</b>：ドグを通るトルクの定常分を下げ、合計のピークと、そのあとの揺れを小さくする。<b>遅れて効くと逆に駆動力の谷を作る</b>ので、タイミングが重要</li>
+<li><b>ねじりダンパ</b>：ばねとダンパーで衝撃を吸収する（機構の設計）</li>
+<li><b>変速する条件を選ぶ</b>：快適性を優先するモードでは、低い回転・低いトルクで変速する</li>
+</ol>
+<div class="calc">
+<div><label>変速前のエンジン回転 [rpm]</label><input id="iN" type="number" value="6000" step="100"></div>
+<div><label>変速 [n → n+1]</label><select id="iG"><option value="1">1 → 2</option><option value="2" selected>2 → 3</option><option value="3">3 → 4</option><option value="4">4 → 5</option><option value="5">5 → 6</option></select></div>
+<div><label>入力側の慣性 J<sub>in</sub> [kg·m²]</label><input id="iJ" type="number" value="0.15" step="0.01"></div>
+<div><label>ねじり剛性 k [N·m/rad]（出力軸換算）</label><input id="iK" type="number" value="1500" step="100"></div>
+<div><label>減衰比 ζ</label><input id="iZ" type="number" value="0.12" step="0.02"></div>
+<div><label>エンジントルク [N·m]</label><input id="iT" type="number" value="200" step="10"></div>
+</div>
+<div class="kpi" id="iKpi"></div>
+<div class="chart"><h4>かみ込み後のドライブシャフトのトルク [N·m]（出力軸換算）</h4><canvas id="cI" height="220"></canvas><div class="tip"></div><div class="legend"><span><i style="border-top:3px solid var(--acc2)"></i>ドライブシャフトのトルク</span><span><i style="border-top:2px dashed var(--muted)"></i>変速前・変速後のふだんのトルク</span></div></div>
+<p class="note">ギヤ比 1 速 2.80、2 速 2.10、3 速 1.70、4 速 1.42、5 速 1.22、6 速 1.07。2 慣性・ばね・ダンパーのモデルを数値計算（減衰を入れた値）。変速前はふだんの加速状態、かみ込んだ瞬間に入力側だけ回転差 Δω<sub>o</sub> を持つとします。</p>
+
+<h2 id="s9">9. アクチュエータとセンサー</h2>
+<p>ドグリングは<b>シフトフォーク</b>（リングをはさんで軸方向に動かす部品）で動かします。フォークは<b>シフトドラム</b>（表面に溝を切った円筒。回すと溝に沿ってフォークが左右に動く）でまとめて動かすのが一般的で、ドラムを電動モーター（または油圧・空圧）で回します。</p>
+<div class="tbl"><table>
+<tr><th>部品</th><th>役割</th><th>ソフトから見た注意点</th></tr>
+<tr><td>シフトドラム＋DC モーター</td><td>フォークを順番どおりに動かす。溝の形で「リング A を先、B を後」の順番が機構で決まる</td><td>位置制御（T6）。ドラムの角度でどのリングがどこにいるかが決まる</td></tr>
+<tr><td>ばね付きのフォーク（ロストモーション）</td><td>ドグが突き当たっても、ばねで押し付けておけば、次の窓で自動的に入る</td><td>「ドラムは回り切ったのにリングはまだ入っていない」状態がある → 位置センサーだけでは、かみ込みを判定できない</td></tr>
+<tr><td>H ブリッジとモーター駆動回路</td><td>モーターを正転・逆転させる。PWM（パルス幅変調：オン・オフの時間の比で電圧を調整）で駆動</td><td>電流センサーで過電流（ロック・短絡）を見張る</td></tr>
+</table></div>
+<div class="tbl"><table>
+<tr><th>センサー</th><th>使いみち</th><th>典型的な周期・分解能</th></tr>
+<tr><td>ドラム角度（ポテンショメータ、ホール IC）</td><td>ギヤの位置、リングの動きの完了の判定</td><td>1 ms ごとに AD 変換、0.1° 程度</td></tr>
+<tr><td>入力軸の回転（ホール式・歯車の歯を数える）</td><td>回転比（＝いまどのギヤで駆動しているか）、かみ込みの検出</td><td>歯ごとのパルスの時間間隔を μs で測る</td></tr>
+<tr><td>出力軸の回転</td><td>回転比、車速</td><td>同上</td></tr>
+<tr><td>エンジン回転・トルク（CAN で受信）</td><td>主クラッチの滑り、トルクダウンの効き具合</td><td>CAN で 10 ms ごと（遅れあり）</td></tr>
+<tr><td>主クラッチの位置・油圧</td><td>クラッチの容量</td><td>1 ms ごと</td></tr>
+</table></div>
+<p><b>かみ込みを直接測るセンサーはない</b>のがふつうです。ECU は「ドラムの位置」と「回転比の変化」を組み合わせて、どのドグがいま力を伝えているかを推定します。これが T5・T6 の中心のテーマです。</p>
+
+<h2 id="s10">10. ソフトから見たプラントモデル</h2>
+<p><b>プラント</b>（制御する対象）のモデルは、ソフトの設計、シミュレーションによる検証（MIL・SIL、T7）、適合（パラメータの調整）の土台になります。このシリーズでは、次の 5 つの回転体のモデルを使います（すべて出力軸換算）。</p>
+<figure><svg viewBox="0 0 660 150" width="660">
+<rect x="10" y="50" width="90" height="50" rx="6" class="f4"/><text x="22" y="80" font-size="12">エンジン Je</text>
+<rect x="130" y="50" width="80" height="50" rx="6" fill="var(--box)" stroke="var(--line)"/><text x="138" y="72" font-size="12">主クラッチ</text><text x="138" y="90" font-size="11">容量で滑る</text>
+<rect x="240" y="50" width="80" height="50" rx="6" class="f1"/><text x="248" y="80" font-size="12">入力軸 Jg</text>
+<rect x="350" y="40" width="80" height="70" rx="6" fill="var(--box)" stroke="var(--line)"/><text x="358" y="62" font-size="12">ドグ</text><text x="358" y="80" font-size="11">D・C の一方向</text><text x="358" y="96" font-size="11">ばね＋すき間</text>
+<rect x="460" y="50" width="70" height="50" rx="6" class="f1"/><text x="466" y="80" font-size="12">出力軸 Jo</text>
+<path d="M530 75 l10 -10 l10 20 l10 -20 l10 20 l10 -10" class="s"/><text x="530" y="120" font-size="11">ドライブシャフト k</text>
+<rect x="590" y="50" width="60" height="50" rx="6" class="f3"/><text x="594" y="72" font-size="11">タイヤ Jw</text><text x="594" y="90" font-size="11">＋車体 Jv</text>
+<line x1="100" y1="75" x2="130" y2="75" class="s"/><line x1="210" y1="75" x2="240" y2="75" class="s"/><line x1="320" y1="75" x2="350" y2="75" class="s"/><line x1="430" y1="75" x2="460" y2="75" class="s"/>
+<text x="10" y="140" font-size="11" fill="var(--muted)">タイヤは路面とのグリップの限界を超えると滑る（車体とタイヤを分ける）</text>
+</svg><figcaption>図6 学習用のプラントモデル</figcaption></figure>
+<div class="eq">J<sub>g</sub> ω̇<sub>g</sub> = T<sub>cl</sub> − Σ T<sub>k</sub>/i<sub>k</sub>　　J<sub>o</sub> ω̇<sub>o</sub> = Σ T<sub>k</sub> − T<sub>s</sub>　　T<sub>s</sub> = kθ<sub>s</sub> + c(ω<sub>o</sub> − ω<sub>w</sub>)</div>
+<div class="eq">T<sub>k</sub> = k<sub>d</sub>(φ<sub>k</sub> − b/2) ≥ 0（D<sub>k</sub> が入り、駆動面に当たっている）　　φ̇<sub>k</sub> = ω<sub>g</sub>/i<sub>k</sub> − ω<sub>o</sub><span class="c">φ<sub>k</sub>：ギヤ k と出力軸のずれの角度、b：ドグのすき間（バックラッシ）、k<sub>d</sub>：ドグの接触の剛性。C<sub>k</sub> は反対側の面（φ<sub>k</sub> &lt; −b/2）で T<sub>k</sub> ≤ 0</span></div>
+<div class="tbl"><table>
+<tr><th>量</th><th>ECU で測れるか</th><th>使い方</th></tr>
+<tr><td>ω<sub>g</sub>、ω<sub>o</sub>（回転数）</td><td>○ センサー</td><td>回転比 ω<sub>g</sub>/ω<sub>o</sub> で駆動中のギヤを判定</td></tr>
+<tr><td>エンジントルク T<sub>e</sub></td><td>△ エンジン ECU の推定値を CAN で受信（遅れあり）</td><td>トルクダウンの効き具合の確認</td></tr>
+<tr><td>ドグのトルク T<sub>k</sub></td><td>✕ 測れない</td><td>回転の変化から推定する。リングを抜いてよいかの判断に必要</td></tr>
+<tr><td>ドライブシャフトのトルク T<sub>s</sub></td><td>✕ ふつうは測れない</td><td>変速品質の評価は、試験車の加速度センサーで行う</td></tr>
+</table></div>
+
+<h2 id="s11">11. 計算ツール：AMT とシームレスの加速の比較</h2>
+<p>全開で加速しながら 1 速から順に変速したとき、トルク切れの時間の違いで速さがどれだけ変わるかを計算します（10 km/h から 20 秒間）。</p>
+<div class="calc">
+<div><label>エンジントルク [N·m]</label><input id="aT" type="number" value="200" step="10"></div>
+<div><label>シフトアップ回転 [rpm]</label><input id="aS" type="number" value="7500" step="100"></div>
+<div><label>AMT のトルク切れ [s]</label><input id="aA" type="number" value="0.35" step="0.05"></div>
+<div><label>シームレスの変速時間 [s]</label><input id="aB" type="number" value="0.03" step="0.01"></div>
+</div>
+<div class="kpi" id="aKpi"></div>
+<div class="chart"><h4>車速 [km/h]</h4><canvas id="cV" height="220"></canvas><div class="tip"></div><div class="legend"><span><i style="border-top:3px solid var(--muted)"></i>AMT</span><span><i style="border-top:3px solid var(--acc2)"></i>ドグ式シームレス</span></div></div>
+<div class="chart"><h4>前後加速度 [G]</h4><canvas id="cG" height="200"></canvas><div class="tip"></div><div class="legend"><span><i style="border-top:3px solid var(--muted)"></i>AMT</span><span><i style="border-top:3px solid var(--acc2)"></i>ドグ式シームレス</span></div></div>
+<p class="note">車重 1,200 kg、タイヤ半径 0.31 m、終減速比 4.0、伝達効率 0.92、空気抵抗 C<sub>d</sub>A = 0.65 m²、転がり抵抗係数 0.012、エンジンなど回転部分の慣性 0.15 kg·m²。トルクは 7,000 rpm から 8,000 rpm にかけて 20% 下がるとします。AMT はトルク切れの間は駆動力 0 で、エンジン回転はその間に次のギヤの回転まで下がるとします。シームレスは変速時間の間だけ駆動力が半分になるとします（衝撃は無視）。</p>
+</div>
+
+<script>
+const $=id=>document.getElementById(id);
+const css=n=>getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+const TAU=2*Math.PI,ok=x=>Number.isFinite(x),num=id=>parseFloat($(id).value);
+function prep(cv){const dpr=window.devicePixelRatio||1,w=cv.clientWidth,h=+cv.getAttribute('height');cv.width=w*dpr;cv.height=h*dpr;cv.style.height=h+'px';const c=cv.getContext('2d');c.setTransform(dpr,0,0,dpr,0,0);c.clearRect(0,0,w,h);c.font='12px "Yu Gothic UI",sans-serif';return {c,w,h};}
+const ticks=(lo,hi,n)=>{const st=Math.pow(10,Math.floor(Math.log10((hi-lo)/n)));const s=[1,2,2.5,5,10].map(m=>m*st).find(s=>(hi-lo)/s<=n)||st*10;const a=[];for(let x=Math.ceil(lo/s)*s;x<=hi+1e-9;x+=s)a.push(+x.toFixed(6));return a;};
+function frame(c,box,xr,yr,xl,yl){const {l,t,r,b}=box,X=x=>l+(x-xr[0])/(xr[1]-xr[0])*(r-l),Y=y=>b-(y-yr[0])/(yr[1]-yr[0])*(b-t);
+ c.strokeStyle=css('--grid');c.lineWidth=1;c.fillStyle=css('--muted');c.textAlign='right';c.textBaseline='middle';
+ ticks(yr[0],yr[1],5).forEach(y=>{c.beginPath();c.moveTo(l,Y(y));c.lineTo(r,Y(y));c.stroke();c.fillText(y,l-5,Y(y));});
+ c.textAlign='center';c.textBaseline='top';ticks(xr[0],xr[1],8).forEach(x=>c.fillText(x,X(x),b+5));
+ c.strokeStyle=css('--muted');c.beginPath();c.moveTo(l,b);c.lineTo(r,b);c.stroke();
+ c.fillText(xl,(l+r)/2,b+20);c.save();c.translate(12,(t+b)/2);c.rotate(-Math.PI/2);c.fillText(yl,0,-6);c.restore();return {X,Y};}
+function tip(cv,html,x,y){const t=cv.parentNode.querySelector('.tip');if(!html){t.style.display='none';return;}t.innerHTML=html;t.style.display='block';const pw=cv.parentNode.clientWidth;t.style.left=Math.max(4,Math.min(x+14,pw-t.offsetWidth-4))+'px';t.style.top=(y+10)+'px';}
+function line(c,pts,X,Y,col,w,dash){c.strokeStyle=col;c.lineWidth=w;c.lineJoin='round';c.setLineDash(dash||[]);c.beginPath();pts.forEach(([x,y],k)=>k?c.lineTo(X(x),Y(y)):c.moveTo(X(x),Y(y)));c.stroke();c.setLineDash([]);}
+function dot(c,x,y,col){c.fillStyle=col;c.strokeStyle=css('--bg');c.lineWidth=2;c.beginPath();c.arc(x,y,5,0,7);c.fill();c.stroke();}
+function hover(cv,box,pick,draw){const c=cv.getContext('2d'),snap=c.getImageData(0,0,cv.width,cv.height);
+ cv.onmousemove=e=>{const rc=cv.getBoundingClientRect(),mx=e.clientX-rc.left,my=e.clientY-rc.top;if(mx<box.l||mx>box.r||my<box.t||my>box.b){c.putImageData(snap,0,0);tip(cv);return;}
+  c.putImageData(snap,0,0);const h=draw(c,pick(mx,my),mx,my);tip(cv,h,mx,my);};
+ cv.onmouseleave=()=>{c.putImageData(snap,0,0);tip(cv);};}
+// 時間軸のグラフ。series: {d:[[t,y]...], col, w, dash, name, unit}
+function plotTime(id,series,xr,yl,opt){opt=opt||{};const cv=$(id),{c,w,h}=prep(cv),box={l:52,t:12,r:w-12,b:h-38};let lo=Infinity,hi=-Infinity;
+ series.forEach(s=>s.d.forEach(p=>{if(ok(p[1])){lo=Math.min(lo,p[1]);hi=Math.max(hi,p[1])}}));if(opt.yr){lo=opt.yr[0];hi=opt.yr[1]}else{const m=(hi-lo)*0.1||1;lo-=m;hi+=m}
+ const {X,Y}=frame(c,box,xr,[lo,hi],opt.xl||'時間 [s]',yl);c.save();c.beginPath();c.rect(box.l,box.t,box.r-box.l,box.b-box.t);c.clip();
+ (opt.bands||[]).forEach(b=>{if(b[0]==null||b[1]==null)return;c.fillStyle=css(b[2]);c.fillRect(X(b[0]),box.t,X(b[1])-X(b[0]),box.b-box.t)});
+ (opt.hl||[]).forEach(h=>{line(c,[[xr[0],h[0]],[xr[1],h[0]]],X,Y,css(h[1]),1.5,[6,4])});series.forEach(s=>line(c,s.d,X,Y,s.col,s.w||2.5,s.dash));c.restore();
+ hover(cv,box,mx=>xr[0]+(mx-box.l)/(box.r-box.l)*(xr[1]-xr[0]),(cc,t)=>{let html=`<b>${t.toFixed(3)} s</b>`;series.forEach(s=>{if(!s.name)return;const d=s.d;let i=0;while(i<d.length-1&&d[i+1][0]<=t)i++;const p=d[i];if(!p)return;dot(cc,X(p[0]),Y(p[1]),s.col);html+=`<br>${s.name} ${p[1].toFixed(s.fix??0)}${s.unit||''}`});return html})}
+
+
+// ---------- 2 章：かみ込みの窓 ----------
+function calcW(){const N=num('wN'),W=num('wW'),dn=num('wD'),h=num('wH'),v=num('wV');
+ const pitch=360/N,win=pitch-W,dw=dn*TAU/60,tax=h/1000/v,thax=dw*tax*180/Math.PI,P1=Math.max(0,win-thax)/pitch,Tp=pitch*Math.PI/180/dw;
+ $('wK').innerHTML=`<div><small>入れる窓 θw</small><b>${win.toFixed(0)}</b> °</div><div><small>押し込む時間 t<sub>ax</sub></small><b>${(tax*1000).toFixed(1)}</b> ms</div><div><small>その間に回る角度</small><b>${thax.toFixed(1)}</b> °</div><div><small>1 回目でかみ合う確率</small><b>${(P1*100).toFixed(0)}</b> %</div><div><small>かみ込みの遅れ（最大）</small><b>${(Tp*1000).toFixed(1)}</b> ms</div>`+(win<=0?'<div><small>注意</small><b class="warn">窓がない</b></div>':'')}
+
+// ---------- 8 章：かみ込みの衝撃 ----------
+const GI=[0,2.80,2.10,1.70,1.42,1.22,1.07],J2=0.03+0.15+1200*0.31*0.31/16;
+function calcI(){const n=+$('iG').value,m=n+1,Ni=num('iN'),Jin=num('iJ'),k=num('iK'),z=num('iZ'),Te=num('iT');
+ const wi=Ni*TAU/60,dwo=wi*(1-GI[m]/GI[n])/GI[m],J1=Jin*GI[m]**2,Jeq=J1*J2/(J1+J2),c=2*z*Math.sqrt(k*Jeq);
+ const st=i=>{const a=(Te*i-25)/(Jin*i*i+J2);return (J2-0.03)*a+25},Tb=st(GI[n]),Ta=st(GI[m]);
+ let x=Tb/k,w1=dwo,w2=0,pk=-1e9,tpk=0;const d=[],dt=1e-4;
+ for(let t=0;t<=0.4;t+=dt){const T=k*x+c*(w1-w2);if(T>pk){pk=T;tpk=t}if(Math.round(t/dt)%5===0)d.push([t,T]);w1+=(Te*GI[m]-T)/J1*dt;w2+=(T-25)/J2*dt;x+=(w1-w2)*dt}
+ $('iKpi').innerHTML=`<div><small>回転差 Δω<sub>o</sub>（出力軸換算）</small><b>${dwo.toFixed(1)}</b> rad/s</div><div><small>目安 Δω√(kJ)（減衰なし）</small><b>${(dwo*Math.sqrt(k*Jeq)).toFixed(0)}</b> N·m</div><div><small>最大トルク（数値計算）</small><b>${pk.toFixed(0)}</b> N·m<small>${(tpk*1000).toFixed(1)} ms 後</small></div><div><small>変速後のふだんのトルク</small><b>${Ta.toFixed(0)}</b> N·m<small>最大はその ${(pk/Ta).toFixed(1)} 倍</small></div><div><small>ねじれ振動の周波数</small><b>${(Math.sqrt(k/Jeq)/TAU).toFixed(1)}</b> Hz</div>`;
+ plotTime('cI',[{d,col:css('--acc2'),name:'T<sub>s</sub>',unit:' N·m'}],[0,0.4],'トルク [N·m]',{hl:[[Tb,'--muted'],[Ta,'--muted']]})}
+
+// ---------- 11 章：AMT とシームレスの加速の比較 ----------
+function accel(Tq,nUp,tShift,amt){const m=1200,r=0.31,fd=4,eta=0.92,dt=0.002,d=[],dv=[];let v=10/3.6,g=1,ts=-1,x=0,t100=null;
+ const Tc=n=>n<7000?Tq:Tq*(1-0.2*Math.min(1,(n-7000)/1000));
+ for(let t=0;t<=20;t+=dt){const n=v/r*fd*GI[g]*60/TAU;let F=0,me=m+4*0.9/(r*r);const shifting=ts>=0&&t-ts<tShift;
+  if(!shifting&&ts>=0){ts=-1}
+  if(ts<0&&n>=nUp&&g<6){ts=t;g++}
+  const sh=ts>=0&&t-ts<tShift;
+  if(sh&&amt){F=0}else{const n2=v/r*fd*GI[g]*60/TAU;F=Tc(n2)*GI[g]*fd*eta/r*(sh?0.5:1);me+=0.15*(GI[g]*fd/r)**2}
+  const a=(F-0.5*1.2*0.65*v*v-0.012*m*9.81)/me;v+=a*dt;x+=v*dt;if(t100===null&&v>=100/3.6)t100=t;
+  if(Math.round(t/dt)%10===0){d.push([t,v*3.6]);dv.push([t,a/9.81])}}
+ return {d,dv,t100,v:v*3.6,x}}
+function calcA(){const T=num('aT'),S=num('aS'),A=accel(T,S,num('aA'),true),B=accel(T,S,num('aB'),false);
+ $('aKpi').innerHTML=`<div><small>10→100 km/h（AMT）</small><b>${A.t100?A.t100.toFixed(2):'—'}</b> s</div><div><small>10→100 km/h（シームレス）</small><b>${B.t100?B.t100.toFixed(2):'—'}</b> s</div><div><small>20 秒後の速度の差</small><b>${(B.v-A.v).toFixed(1)}</b> km/h</div><div><small>20 秒間に進む距離の差</small><b>${(B.x-A.x).toFixed(0)}</b> m</div>`;
+ plotTime('cV',[{d:A.d,col:css('--muted'),name:'AMT',unit:' km/h',fix:1},{d:B.d,col:css('--acc2'),name:'シームレス',unit:' km/h',fix:1}],[0,20],'車速 [km/h]');
+ plotTime('cG',[{d:A.dv,col:css('--muted'),name:'AMT',unit:' G',fix:2},{d:B.dv,col:css('--acc2'),name:'シームレス',unit:' G',fix:2}],[0,20],'加速度 [G]')}
+['wN','wW','wD','wH','wV'].forEach(id=>$(id).addEventListener('input',calcW));
+['iN','iG','iJ','iK','iZ','iT'].forEach(id=>$(id).addEventListener('input',calcI));
+['aT','aS','aA','aB'].forEach(id=>$(id).addEventListener('input',calcA));
+function drawAll(){calcW();calcI();calcA()}
+drawAll();addEventListener('resize',drawAll);matchMedia('(prefers-color-scheme: dark)').addEventListener('change',drawAll);
+
+</script>
+</body>
+</html>
